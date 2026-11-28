@@ -1,0 +1,108 @@
+#pragma once
+
+// DW.37 F6: puntos decontrol HF, secante reutilizada y D-RAP declarado.
+//
+// NO reimplementa la secante: usa hfmath::mFactor (M(D) estilo P.1240)
+// y hfmath::hopCountForDistance de Utils/HfMath.h, ya verificados.
+// El LUF base es RadioPropagationAdapter::deriveLUF (Sauer-Wilkinson
+// simplificado, verificado M7); aqui solo se añade una correccion
+// D-RAP PARAMETRICA DECLARADA, no el algoritmo ITU-R oficial.
+// fbEs = 1,6*foEs es una convencion declarada, no una medida.
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <vector>
+
+#include "Utils/HfMath.h"
+#include "Data/GiroAdapter.h"
+
+namespace hfp533 {
+
+struct ControlPoint {
+    double latDeg = 0.0;
+    double lonDeg = 0.0;
+    double distanceKm = 0.0;
+};
+
+// Interpolacion en gran circulo (declared), con distancia acumulada.
+inline std::vector<ControlPoint> controlPoints(double txLat, double txLon,
+                                               double rxLat, double rxLon, int n) {
+    std::vector<ControlPoint> out;
+    if (n < 2) return out;
+    const double toRad = 3.14159265358979323846 / 180.0;
+    const double p1 = txLat * toRad, l1 = txLon * toRad;
+    const double p2 = rxLat * toRad, l2 = rxLon * toRad;
+    const double dlon = l2 - l1, dphi = p2 - p1;
+    const double a = std::sin(dphi / 2) * std::sin(dphi / 2) +
+                     std::cos(p1) * std::cos(p2) * std::sin(dlon / 2) * std::sin(dlon / 2);
+    const double d = 2.0 * std::atan2(std::sqrt(a), std::sqrt(std::max(0.0, 1.0 - a)));
+    out.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        const double f = (n == 1) ? 0.0 : (double)i / (n - 1);
+        double lat, lon;
+        if (d < 1e-9) { lat = p1; lon = l1; }
+        else {
+            const double A = std::sin((1 - f) * d) / std::sin(d);
+            const double B = std::sin(f * d) / std::sin(d);
+            const double x = A * std::cos(p1) * std::cos(l1) + B * std::cos(p2) * std::cos(l2);
+            const double y = A * std::cos(p1) * std::sin(l1) + B * std::cos(p2) * std::sin(l2);
+            const double z = A * std::sin(p1) + B * std::sin(p2);
+            lat = std::atan2(z, std::sqrt(x * x + y * y));
+            lon = std::atan2(y, x);
+        }
+        out.push_back({lat / toRad, lon / toRad, f * d * hfmath::kEarthRadiusKm});
+    }
+    return out;
+}
+
+inline double secantMuf(double foF2MHz, double hopKm, double hmF2Km) {
+    return foF2MHz * hfmath::mFactor(hmF2Km, hopKm);
+}
+
+// D-RAP parametrico declarado: multiplicador sobre el LUF base.
+inline double dRapLuf(double lufBase, double xrayFlux) {
+    const double f = std::max(0.0, xrayFlux);
+    return lufBase * std::sqrt(1.0 + f / 1.0e-6);
+}
+
+struct EsSummary {
+    int n = 0;
+    float foEsMedian = 0.0f;
+    float fbEs = 0.0f;
+};
+
+inline EsSummary foEsFbEs(const std::vector<StationSample>& samples) {
+    EsSummary s;
+    std::vector<float> vals;
+    for (const auto& p : samples)
+        if (p.valid && !p.stale && std::isfinite(p.foEs) && p.foEs > 0.0f)
+            vals.push_back(p.foEs);
+    if (vals.empty()) return s;
+    std::sort(vals.begin(), vals.end());
+    s.n = (int)vals.size();
+    s.foEsMedian = vals[vals.size() / 2];
+    s.fbEs = 1.6f * s.foEsMedian;   // convencion declarada
+    return s;
+}
+
+// Misma semantica que hfc::bandState (DW.18): open hasta FOT, marginal
+// hasta MUF, LUF gatea antes que MUF. No sustituye al bandState del HUD.
+struct PathResult {
+    bool open = false;         // LUF <= f <= FOT
+    bool marginal = false;     // LUF <= f <= MUF (fuera de open)
+    bool esSupported = false;  // f <= fbEs (modo Es declarado)
+    bool lufGate = false;      // f < LUF -> cerrado por abajo (DW.18)
+};
+
+inline PathResult pathOpen(double freqMHz, double luf, double fot, double muf, double fbEs) {
+    PathResult r;
+    r.lufGate = freqMHz < luf;
+    const bool aboveLuf = !r.lufGate;
+    r.open = aboveLuf && (freqMHz <= fot);
+    r.marginal = aboveLuf && (freqMHz <= muf) && !r.open;
+    r.esSupported = aboveLuf && (freqMHz <= fbEs);
+    return r;
+}
+
+}  // namespace hfp533

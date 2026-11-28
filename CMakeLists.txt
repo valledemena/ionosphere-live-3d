@@ -596,6 +596,11 @@ add_test(NAME idw_residual COMMAND test_idw_residual)
 add_executable(test_topside_nequick tests/test_topside_nequick.cpp)
 target_include_directories(test_topside_nequick PRIVATE src libs/glad/include libs/glm)
 add_test(NAME topside_nequick COMMAND test_topside_nequick)
+
+# DW.37 F6: HF puntos de control P.533 + D-RAP + WSPR (puro).
+add_executable(test_hf_p533 tests/test_hf_p533.cpp)
+target_include_directories(test_hf_p533 PRIVATE src libs/glad/include libs/glm)
+add_test(NAME hf_p533 COMMAND test_hf_p533)
 add_executable(test_hdr_irtambracket tests/test_hdr_irtambracket.cpp src/Data/IrtamCoeffCache.cpp src/Data/IrtamCoeffParse.cpp src/Data/IrtamGridEval.cpp src/Data/IrtamState.cpp)
 target_include_directories(test_hdr_irtambracket PRIVATE src libs/glad/include libs/glm)
 add_test(NAME hdr_irtambracket COMMAND test_hdr_irtambracket)
