@@ -12,7 +12,7 @@ in vec3 vWorldPos;   // P1: mundo POST-escala — rd exacto
 uniform vec3 u_sunDir;
 uniform vec3 u_cameraPos;
 uniform float u_intensity;   // slider 0.25-2 (plan 9.4, default 1.0)
-uniform int u_lutMode;       // 0 = High (raymarch 14x5), 1 = LUT (12 + tabla)
+uniform int u_lutMode;       // 0 = High, 1 = LUT, 2 = physical sky (DW.42)
 uniform sampler2D u_lutTex;  // 256x64 GL_RG32F: (odR, odM) punto->sol (Atmosphere::init)
 
 out vec4 fragColor;
@@ -79,7 +79,7 @@ void main() {
     if (tPlanet >= 0.0) tExit = min(tExit, tPlanet);
     if (tExit <= tEnter) { fragColor = vec4(0.0); return; }
 
-    int steps = (u_lutMode == 1) ? 12 : 14;   // plan 9.4: LUT = 12, High = 14
+    int steps = (u_lutMode == 2) ? 16 : ((u_lutMode == 1) ? 12 : 14);
     float dt = (tExit - tEnter) / float(steps);
 
     vec3 sumR = vec3(0.0);
@@ -98,7 +98,7 @@ void main() {
         // luz directa si el rayo muestra->sol toca el planeta.
         if (raySphereNear(p, sun, PLANET_R) < 0.0) {
             float sunOdR = 0.0, sunOdM = 0.0;
-            if (u_lutMode == 1) {
+            if (u_lutMode == 1 || u_lutMode == 2) {
                 // LUT: mismos ejes que el bake de Atmosphere::init
                 // (u = cos del cenit solar, v = altura normalizada).
                 vec2 uv = vec2(dot(normalize(p), sun) * 0.5 + 0.5,
@@ -126,6 +126,12 @@ void main() {
     float mu = dot(rd, sun);   // coseno del angulo de dispersion
     vec3 col = (sumR * BETA_R * phaseR(mu) + sumM * BETA_M * phaseM(mu))
                * u_intensity * 20.0;   // factor 20 calibrado en la demo (plan 9.1)
+    // DW.42 V4: modo 2 = cielo fisico (multi-scatter PARAMETRICO declarado,
+    // no Bruneton/Hillaire completo). Anade luz ambiental azul acorde
+    // a la luminancia; con u_lutMode 0/1 la salida es byte-identica.
+    if (u_lutMode == 2) {
+        col += vec3(0.06, 0.10, 0.18) * dot(col, vec3(0.2126, 0.7152, 0.0722));
+    }
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
     fragColor = vec4(col, lum);   // alpha = luminancia (plan 9.1)
 }
