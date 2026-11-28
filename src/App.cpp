@@ -331,6 +331,8 @@ struct App::Impl {
     float gradeVignette = 0.35f;   // intensidad de la vineta (LDR)
     float gradeCA = 0.003f;        // offset radial por canal (LDR)
     bool lut3dEnabled = false;     // DW.27 V5b: flag OFF por defecto
+    bool dofEnabled = false;       // DW.43 V6: flag OFF por defecto
+    float dofStrength = 4.0f;      // pixeles de desenfoque radial
     float lutContrast = 1.0f;
     float lutSaturation = 1.0f;
     float lutLift = 0.0f;
@@ -1157,6 +1159,8 @@ uniform float u_time;
 uniform vec2 u_resolution;
 uniform bool u_lutEnabled;        // DW.27 V5b: OFF por defecto
 uniform sampler3D u_lut3d;
+uniform bool u_dofEnabled;        // DW.43 V6: OFF por defecto
+uniform float u_dofStrength;      // pixeles, radial
 out vec4 fragColor;
 
 vec3 acesFilm(vec3 x) {
@@ -1217,6 +1221,23 @@ void main() {
             col += (n - 0.5) * u_grain;
         }
         col = clamp(col, 0.0, 1.0);
+    }
+
+    // DW.43 V6: DOF APROXIMADO sin textura de profundidad (no existe en
+    // el Framebuffer del proyecto) y sin historia de camara (DW.22 la
+    // descarta al girar). Desenfoque RADIAL declarado, no depth-of-field
+    // fisico; 4 taps, centro nitido. Solo se activa en modo tour/cine.
+    if (u_dofEnabled && u_dofStrength > 0.0) {
+        vec2 texel = 1.0 / u_resolution;
+        vec2 dir = normalize(vUV - 0.5 + vec2(1e-5));
+        vec2 off = dir * u_dofStrength * texel;
+        vec2 perp = vec2(-off.y, off.x);
+        vec3 blur = (texture(u_scene, vUV + off).rgb
+                   + texture(u_scene, vUV - off).rgb
+                   + texture(u_scene, vUV + perp).rgb
+                   + texture(u_scene, vUV - perp).rgb) * 0.25;
+        float w = smoothstep(0.2, 0.8, length(vUV - 0.5) * 2.0);
+        col = mix(col, clamp(blur, 0.0, 1.0), w);
     }
 
     // DW.27 V5b: LUT 3D al FINAL de la cadena (ya en LDR). El mapeo a centro
@@ -3165,6 +3186,8 @@ void App::saveSettings() {
     fprintf(f, "gradeVignette %g\n", (double)impl->gradeVignette);
     fprintf(f, "gradeCA %g\n", (double)impl->gradeCA);
     fprintf(f, "lut3dEnabled %d\n", impl->lut3dEnabled ? 1 : 0);
+    fprintf(f, "dofEnabled %d\n", impl->dofEnabled ? 1 : 0);
+    fprintf(f, "dofStrength %g\n", (double)impl->dofStrength);
     fprintf(f, "lutContrast %g\n", (double)impl->lutContrast);
     fprintf(f, "lutSaturation %g\n", (double)impl->lutSaturation);
     fprintf(f, "lutLift %g\n", (double)impl->lutLift);
@@ -3357,6 +3380,8 @@ void App::loadSettings() {
         else if (k == "gradeVignette") impl->gradeVignette = glm::clamp((float)v, 0.0f, 1.0f);
         else if (k == "gradeCA") impl->gradeCA = glm::clamp((float)v, 0.0f, 0.02f);
         else if (k == "lut3dEnabled") impl->lut3dEnabled = clB(v);
+        else if (k == "dofEnabled") impl->dofEnabled = clB(v);
+        else if (k == "dofStrength") impl->dofStrength = glm::clamp((float)v, 0.0f, 12.0f);
         else if (k == "lutContrast") { impl->lutContrast = glm::clamp((float)v, 0.5f, 2.0f); buildLut3dTexture(impl->lut3dTexture, impl->lutContrast, impl->lutSaturation, impl->lutLift); }
         else if (k == "lutSaturation") { impl->lutSaturation = glm::clamp((float)v, 0.0f, 2.0f); buildLut3dTexture(impl->lut3dTexture, impl->lutContrast, impl->lutSaturation, impl->lutLift); }
         else if (k == "lutLift") { impl->lutLift = glm::clamp((float)v, 0.0f, 0.25f); buildLut3dTexture(impl->lut3dTexture, impl->lutContrast, impl->lutSaturation, impl->lutLift); }
@@ -4813,6 +4838,9 @@ void App::render() {
     glBindTexture(GL_TEXTURE_3D, impl->lut3dTexture);
     impl->compositeShader.setInt("u_lut3d", 2);
     impl->compositeShader.setBool("u_lutEnabled", impl->lut3dEnabled);
+    // V6 solo en tour/cine (cineMode), nunca en la vista interactiva.
+    impl->compositeShader.setBool("u_dofEnabled", impl->dofEnabled && impl->cineMode);
+    impl->compositeShader.setFloat("u_dofStrength", impl->dofStrength);
     glActiveTexture(GL_TEXTURE0);
 
     // Draw fullscreen quad with persistent VAO
@@ -4995,6 +5023,11 @@ void App::render() {
         impl->gradeVignette = glm::clamp(impl->gradeVignette, 0.0f, 1.0f);
         impl->gradeCA = glm::clamp(impl->gradeCA, 0.0f, 0.02f);
     }
+    ImGui::Checkbox("Tour DOF (approx.)", &impl->dofEnabled);
+    if (ImGui::IsItemHovered())
+        ImGui::SetItemTooltip("DW.43 V6: off by default. Only active in tour/cinema mode. Approximate radial blur (4 taps), NOT true depth-of-field: the project has no depth texture and DW.22 discards history on camera motion.");
+    if (impl->dofEnabled)
+        ImGui::SliderFloat("DOF strength", &impl->dofStrength, 0.0f, 12.0f);
     ImGui::Checkbox("3D LUT", &impl->lut3dEnabled);
     if (ImGui::IsItemHovered())
         ImGui::SetItemTooltip("DW.27 V5b: off by default. On = procedural 32^3 RGBA16F LUT applied at the very end of the composite, in LDR. Identity at defaults (contrast 1, saturation 1, lift 0); no external asset.");
