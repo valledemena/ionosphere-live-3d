@@ -4127,18 +4127,35 @@ void App::restoreKc2gCache() {
            n, nSt, c0, c1);
 }
 
-void App::pushHistoryFrame(const GridData& grid, double ts, bool simulated) {    if (!grid.valid || grid.values.empty()) return;
-    std::lock_guard<std::mutex> lk(impl->tecHistMutex);
-    for (const auto& e : impl->tecHist) {
-        if (fabs(e.timestamp - ts) < 240.0) return;  // dedup ~4 min
+void App::pushHistoryFrame(const GridData& grid, double ts, bool simulated) {
+    if (!grid.valid || grid.values.empty()) return;
+    // DW.38: la E/S de disco NO puede ocurrir bajo tecHistMutex. El preload
+    // de arranque (hasta 90,8 MB) mantenia el mutex mientras escribia cada
+    // frame y el hilo de render se bloqueaba en consumeBundles(). Ahora el
+    // mutex solo Cubre la memoria; save/remove se hacen fuera.
+    bool doSave = teccache::shouldCacheFrame(grid.valid, simulated,
+                                             impl->tecCacheEnabled);
+    bool doRemove = false;
+    double dropTs = 0.0;
+    {
+        std::lock_guard<std::mutex> lk(impl->tecHistMutex);
+        for (const auto& e : impl->tecHist) {
+            if (fabs(e.timestamp - ts) < 240.0) return;  // dedup ~4 min
+        }
+        GridData fr = grid;
+        fr.timestamp = ts;
+        size_t pos = 0;
+        while (pos < impl->tecHist.size() && impl->tecHist[pos].timestamp < ts) pos++;
+        impl->tecHist.insert(impl->tecHist.begin() + pos, fr);
+        if (impl->tecHist.size() > (std::size_t)teccache::kCapFrames) {
+            dropTs = impl->tecHist.begin()->timestamp;
+            impl->tecHist.erase(impl->tecHist.begin());
+            doRemove = true;
+        }   // TEC-ext 034: cap 432 = 72 h @ 10 min
     }
-    GridData fr = grid;
-    fr.timestamp = ts;
-    // M10: todo frame real persiste ANTES del cap (simulated/ESA excluidos).
-    // El pop expulsa el mas viejo — incluido el recien insertado si es viejo
-    // (gaps viejos de preload): al guardar primero, su fichero existe cuando
-    // el delete lo alcanza. Neto en disco 0 por frame (P1, particion 102).
-    if (teccache::shouldCacheFrame(grid.valid, simulated, impl->tecCacheEnabled)) {
+    // Fuera del mutex: mismo archivo, mismo orden logico (guardar antes de
+    // borrar el mas viejo), solo sin bloquear al render.
+    if (doSave) {
         teccache::Frame f;
         f.epoch = ts;
         f.w = grid.width;
@@ -4146,14 +4163,7 @@ void App::pushHistoryFrame(const GridData& grid, double ts, bool simulated) {   
         f.v = grid.values;
         teccache::saveFrame(paths::cacheRootString(), f);
     }
-    size_t pos = 0;
-    while (pos < impl->tecHist.size() && impl->tecHist[pos].timestamp < ts) pos++;
-    impl->tecHist.insert(impl->tecHist.begin() + pos, fr);
-    while (impl->tecHist.size() > (std::size_t)teccache::kCapFrames) {
-        const double dropTs = impl->tecHist.begin()->timestamp;
-        impl->tecHist.erase(impl->tecHist.begin());
-        teccache::removeFrame(paths::cacheRootString(), dropTs);   // P1 delete-on-pop (particion 102)
-    }   // TEC-ext 034: cap 432 = 72 h @ 10 min
+    if (doRemove) teccache::removeFrame(paths::cacheRootString(), dropTs);
 }
 
 // M11: subida GL de la imagen SDO (render thread, patron Earth.cpp:14-31
