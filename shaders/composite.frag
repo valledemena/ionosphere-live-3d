@@ -14,6 +14,8 @@ uniform float u_time;
 uniform vec2 u_resolution;
 uniform bool u_lutEnabled;        // DW.27 V5b: OFF por defecto
 uniform sampler3D u_lut3d;
+uniform bool u_dofEnabled;        // DW.43 V6: OFF por defecto
+uniform float u_dofStrength;      // pixeles, radial
 out vec4 fragColor;
 
 vec3 acesFilm(vec3 x) {
@@ -74,6 +76,23 @@ void main() {
             col += (n - 0.5) * u_grain;
         }
         col = clamp(col, 0.0, 1.0);
+    }
+
+    // DW.43 V6: DOF APROXIMADO sin textura de profundidad (no existe en
+    // el Framebuffer del proyecto) y sin historia de camara (DW.22 la
+    // descarta al girar). Desenfoque RADIAL declarado, no depth-of-field
+    // fisico; 4 taps, centro nitido. Solo se activa en modo tour/cine.
+    if (u_dofEnabled && u_dofStrength > 0.0) {
+        vec2 texel = 1.0 / u_resolution;
+        vec2 dir = normalize(vUV - 0.5 + vec2(1e-5));
+        vec2 off = dir * u_dofStrength * texel;
+        vec2 perp = vec2(-off.y, off.x);
+        vec3 blur = (texture(u_scene, vUV + off).rgb
+                   + texture(u_scene, vUV - off).rgb
+                   + texture(u_scene, vUV + perp).rgb
+                   + texture(u_scene, vUV - perp).rgb) * 0.25;
+        float w = smoothstep(0.2, 0.8, length(vUV - 0.5) * 2.0);
+        col = mix(col, clamp(blur, 0.0, 1.0), w);
     }
 
     // DW.27 V5b: LUT 3D al FINAL de la cadena (ya en LDR). El mapeo a centro
