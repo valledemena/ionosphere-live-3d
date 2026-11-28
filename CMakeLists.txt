@@ -591,6 +591,11 @@ add_test(NAME hdr_idwinterp COMMAND test_hdr_idwinterp)
 add_executable(test_idw_residual tests/test_idw_residual.cpp src/Data/IrtamGridEval.cpp src/Data/IrtamCoeffParse.cpp)
 target_include_directories(test_idw_residual PRIVATE src libs/glad/include libs/glm)
 add_test(NAME idw_residual COMMAND test_idw_residual)
+
+# DW.36 F5: perfil topside parametrico + mapa bias/RMSE (puro).
+add_executable(test_topside_nequick tests/test_topside_nequick.cpp)
+target_include_directories(test_topside_nequick PRIVATE src libs/glad/include libs/glm)
+add_test(NAME topside_nequick COMMAND test_topside_nequick)
 add_executable(test_hdr_irtambracket tests/test_hdr_irtambracket.cpp src/Data/IrtamCoeffCache.cpp src/Data/IrtamCoeffParse.cpp src/Data/IrtamGridEval.cpp src/Data/IrtamState.cpp)
 target_include_directories(test_hdr_irtambracket PRIVATE src libs/glad/include libs/glm)
 add_test(NAME hdr_irtambracket COMMAND test_hdr_irtambracket)
