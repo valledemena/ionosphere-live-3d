@@ -90,7 +90,7 @@ one re-implements natively.** Both draw only real data, both keep an explicit
 - 3D relief: the data shell deforms radially with the local value and
   "breathes" with Kp (storm swell), plus a nested outer shell with its own
   opacity/colormap controls.
-- Reference altitude rings E/F1/F2 (E fixed, F1/F2 follow measured hmF2).
+- Reference altitude rings E/F1/F2 (E fixed; F2 follows measured hmF2; F1 is an estimate at 0.8 x hmF2, not a measurement).
   Cinema mode (auto-rotate, `C`), guided tour in English or Spanish (`T`) and
   full UI hide (`H`).
 
