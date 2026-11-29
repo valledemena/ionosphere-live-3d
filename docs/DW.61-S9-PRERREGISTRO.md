@@ -64,3 +64,36 @@ Nuevo `tests/test_hf_luf.cpp` (puro):
   de coste ni de frame. Sin Android; sin merge antes del veredicto.
 
 @IMPLEMENTADOR
+
+## v2 — reservas fijadas ANTES de medir
+
+Veredicto: CONFORME con reservas, GO no concedido.
+
+1. **Fixture del oro de flare (decisivo)**: `muf=10 MHz`, `foF2=8 MHz`,
+   `lat=40°`, `lon=60°`, `utc=2026-06-01T12:00Z` → `lst=16 h`,
+   `dayF=0,5`; `F_calm=1e-8` y `F_flare=1e-5` W/m². Se reportan LUF en
+   calma y con flare con el mismo fixture; delta esperado **4–5 MHz**
+   (con `flareAbsorb=2,5·(F/1e-6)^0,75·(0,3+0,7·dayF)` da ~4,57).
+2. **D‑RAP vs NOAA**: en ejecución se leerá la documentación NOAA
+   D‑RAP y se citará la URL exacta y la fórmula
+   `HAF ≈ (10·log10 Fx + 65)·cos^0,75χ MHz`. `deriveLUF` sigue siendo
+   la **única** fuente del SID; `dRapLuf` **no vuelve a aplicar**
+   `sqrt(1+F/1e-6)` cuando el SID ya entró.
+3. **`HfP533` conectado**: se usarán `secantMuf` y `foEsFbEs` en el
+   circuito, con `git grep hfp533::` mostrando uso en producción, no
+   sólo en el test. Se reporta el impacto en MUF y LUF antes/después.
+4. **Absorción 1/4 y 3/4**: geometría de salto declarada (punto de
+   reflexión en 1/2; entrada y salida de capa D en 1/4 y 3/4 del
+   camino), con `cosχ` calculado en esos puntos. Se reportan las tres
+   medias (1/4, 1/2, 3/4) sin cherry-picking y sin duplicar el flare.
+5. **Etiqueta F1**: `App.cpp:2842` (`0,8·hmF2`) y el tooltip en
+   `App.cpp:5607`, además del README, pasarán a decir **estimación
+   `0,8·hmF2`, no medida**; se citarán las líneas exactas en el acta.
+6. **Puerta visual**: circuito HF con UI oculta, 18 campos, pares
+   estrictos, contraste 3×3, manifiesto SHA256, veredicto por slice,
+   **LUF antes que MUF**; log y PNG conservados con ruta citada; si no
+   es medible → NO VERIFICADA, sin reutilizar V6.
+7. **Coste**: 0 draws; `DRAW_GATE` no aplicable; frame NO MEDIBLE; sin
+   PASS; `ctest` de 75 a **76** sin regresión.
+
+@IMPLEMENTADOR
