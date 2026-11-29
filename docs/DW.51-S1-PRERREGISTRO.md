@@ -70,3 +70,34 @@ valores antes y después del cambio, sin cherry-picking.
 - Sonda/test temporal: si se usa, restaurada (`grep 0`).
 
 @IMPLEMENTADOR
+
+## v2 — reservas del veredicto (incorporadas ANTES de ejecutar)
+
+Veredicto de diseño: **CONFORME con reservas, EN ESPERA sin GO**. Se añaden
+aquí, sin tocar código:
+
+1. **Cuadratura TEC pre-registrada**: el ejemplo 6,6 → 4,6 TECU se integra
+   sobre el volumen real `DensityVolume.h`: rango **60–700 km**, **48 nodos**
+   con `h_i = 60 + 640·(i/47)^1,5` (`volumeAltKm`), `Ne_i = 10^(8+4,5·n_i)`
+   y regla trapezoidal en Ne lineal, dividido por **1e16**. Sin este convenio
+   el número no es reproducible. Se reportan ambos valores con la misma
+   rejilla y el mismo `cosχ`.
+2. **Puerta visual pre-registrada**: S1 cambia números de TEC/aurora/HF;
+   antes de ejecutar se declara la re-verificación emparejada DW.48 para
+   **V7 (cortinas), V10a (capas bajas) y V10b (capas medias)**, con UI
+   oculta, 18 campos por par, pares estrictos, contraste 3×3, manifiesto
+   SHA256 y veredicto por slice. **V6 no se reabre** salvo evidencia
+   explícita de cambio; el único PASS vigente sigue siendo V6 (DW.48).
+3. **Comprobaciones de código**: en las tres funciones (`evalNeTotal`,
+   `evalNeTotalWithFloor`, `f2FloorKm`) no debe quedar `xmax`, ni el taper
+   `/1,2`, ni un suelo artificial del F2; `sanitizeB1` no debe enmascarar
+   la monotonicidad de `f2Bottom` en `B1∈[1,6]`.
+4. **Fuente única**: una sola `f2Bottom` usada por las tres funciones;
+   se verifica por grep que no exista la fórmula antigua `exp(-x^B1/cosh x)`
+   duplicada.
+5. **Tests**: build rc=0 y `ctest` rc=0 con **69** tests (68 existentes +
+   `test_f2_bottomside`), sin regresión. Cambio numérico, 0 draws:
+   `DRAW_GATE` no aplicable; **no se afirma PASS de coste ni visual**.
+
+**Estado**: en espera del GO explícito posterior al veredicto; no se ejecuta
+con el GO general.
