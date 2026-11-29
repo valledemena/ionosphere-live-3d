@@ -44,6 +44,7 @@
 #include "Ionosphere/GridLayer.h"
 #include "Data/Alerts.h"
 #include "Utils/Exporter.h"
+#include "stb_image_write.h"   // DW.45 captura F9
 #include "Utils/Godrays.h"
 #include "Utils/Tour.h"
 #include "Ionosphere/IonosondeLayer.h"
@@ -327,6 +328,8 @@ struct App::Impl {
     bool toneMap = true;           // ACES en composite (bypass exacto si off)
     float exposure = 1.12f;        // M1: calibrado para ACES+sRGB (era 1.0 a mano)
     bool cinematicGrade = false;   // DW.25 V5a: flag OFF por defecto
+    bool captureRequested = false; // DW.45: F9
+    bool captureHeld = false;
     float gradeGrain = 0.03f;      // amplitud del grano (LDR)
     float gradeVignette = 0.35f;   // intensidad de la vineta (LDR)
     float gradeCA = 0.003f;        // offset radial por canal (LDR)
@@ -2092,6 +2095,11 @@ void App::run() {
 }
 
 void App::processInput() {
+    // DW.45: F9 guarda un PNG del framebuffer por defecto (sin depender
+    // del escritorio; gdigrab da negro en este entorno).
+    const bool f9 = glfwGetKey(window, GLFW_KEY_F9) == GLFW_PRESS;
+    if (f9 && !impl->captureHeld) impl->captureRequested = true;
+    impl->captureHeld = f9;
 
     // Cinema (C): solo auto-rotacion. Hide UI (H): oculta todo (opcion aparte).
     bool cDown = glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS;
@@ -7331,6 +7339,30 @@ void App::render() {
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     }   // !uiHidden
+
+    // DW.45: captura en proceso bajo demanda (F9).
+    if (impl->captureRequested) {
+        impl->captureRequested = false;
+        const int w = winW, h = winH;
+        std::vector<unsigned char> px((size_t)w * h * 4), flip((size_t)w * h * 4);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glReadBuffer(GL_BACK);
+        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        for (int y = 0; y < h; ++y)
+            memcpy(&flip[(size_t)(h - 1 - y) * w * 4], &px[(size_t)y * w * 4], (size_t)w * 4);
+        std::filesystem::create_directories("captures");
+        char name[256];
+        const std::time_t tt = std::time(nullptr);
+        std::tm tm{};
+#if defined(_WIN32)
+        gmtime_s(&tm, &tt);
+#else
+        gmtime_r(&tt, &tm);
+#endif
+        std::strftime(name, sizeof(name), "captures/app_%Y%m%d_%H%M%S.png", &tm);
+        const int ok = stbi_write_png(name, w, h, 4, flip.data(), w * 4);
+        std::fprintf(stderr, "[Capture] %s ok=%d %dx%d\n", name, ok, w, h);
+    }
 }
 
 void App::shutdown() {
