@@ -639,3 +639,7 @@ add_test(NAME grid_coords COMMAND test_grid_coords)
 add_executable(test_grid_wrap tests/test_grid_wrap.cpp)
 target_include_directories(test_grid_wrap PRIVATE src libs/glad/include libs/glm)
 add_test(NAME grid_wrap COMMAND test_grid_wrap)
+# DW.59-S7: rayo-esfera del picking de ionosondas.
+add_executable(test_hit_sphere tests/test_hit_sphere.cpp)
+target_include_directories(test_hit_sphere PRIVATE src libs/glad/include libs/glm)
+add_test(NAME hit_sphere COMMAND test_hit_sphere)

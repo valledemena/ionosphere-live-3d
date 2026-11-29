@@ -1,4 +1,5 @@
 #include "IonosondeLayer.h"
+#include "HitTestMath.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <cmath>
@@ -236,21 +237,18 @@ int IonosondeLayer::hitTest(float ndcX, float ndcY, const glm::mat4& view,
     glm::vec3 f = glm::vec3(farP)  / farP.w;
     glm::vec3 dir = glm::normalize(f - n);
 
-    // Interseccion rayo-esfera unitaria (el globo ~ radio 1).
-    float b = glm::dot(n, dir);
-    float cc = glm::dot(n, n) - 1.0f;
-    float disc = b * b - cc;
-    if (disc < 0.0f) return -1;
-    float tHit = -b - sqrtf(disc);
+    // DW.59-S7: interseccion con la esfera de los marcadores (r=1+offset),
+    // la misma que usa la busqueda de estaciones mas abajo.
+    const float r = 1.0f + heightOffset_;
+    const float tHit = hittest::raySphereHitT(n, dir, r);
     if (tHit < 0.0f) return -1;
-    glm::vec3 hit = n + dir * tHit;   // punto sobre la esfera unitaria
+    glm::vec3 hit = n + dir * tHit;   // punto sobre la esfera r=1+offset
 
     float hitLat = 90.0f - glm::degrees(acosf(glm::clamp(hit.y, -1.0f, 1.0f)));
     // Inversa de la conversion de render (theta = pi - lon) => lon = pi - atan2(z,x).
     float hitLon = glm::degrees(3.14159265f - atan2f(hit.z, hit.x));
 
-    // Buscar la estacion valida angularmente mas cercana.
-    float r = 1.0f + heightOffset_;
+    // Buscar la estacion valida angularmente mas cercana (mismo r).
     int best = -1;
     float bestAng = radius;   // umbral en radianes
     for (int i = 0; i < (int)samples_.size(); i++) {
@@ -267,7 +265,6 @@ int IonosondeLayer::hitTest(float ndcX, float ndcY, const glm::mat4& view,
         float ang = 2.0f * asinf(sqrtf(a));
         if (ang < bestAng) { bestAng = ang; best = i; }
     }
-    (void)r;
     return best;
 }
 
