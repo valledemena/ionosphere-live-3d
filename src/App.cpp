@@ -5,6 +5,7 @@
 #include "Utils/FieldFormat.h"
 #include "Utils/IrtamBracket.h"
 #include "Utils/IdwInterp.h"
+#include "Utils/IdwResidual.h"
 #include "Utils/GridBlend.h"
 #include "Utils/GiroHelpers.h"
 #include "Utils/StationMerge.h"
@@ -2218,6 +2219,15 @@ void App::processInput() {
                                        impl->heliosphereView ? 200.0f : 45.0f);
 }
 
+// DW.56-S4: grid operativo = IDW de residuo para foF2/hmF2; las demas
+// variables siguen con el interpolador historico.
+static GridData s4OperativeGrid(const std::vector<StationSample>& samples, int var,
+                                int w, int h, double epoch, float f107) {
+    if (var == 0 || var == 2)
+        return idwres::giroResidualGridVar(samples, epoch, f107, w, h, var);
+    return giroInterpGrid(samples, var, w, h);
+}
+
 void App::update(float dt) {
     // Catalogo GIRO listo (hilo background) -> aplicar puntos y arrancar datos.
     if (impl->catalogReady.load() && !impl->catalogApplied) {
@@ -2562,7 +2572,12 @@ void App::update(float dt) {
         bool centered = (impl->mapVariable == 3);  // hmF2: relieve de alturas reales
         impl->tecLayer.setDisplaceCentered(centered);
         impl->shellLayer.setDisplaceCentered(centered);
-        updateMainGrid(giroInterpGrid(gsAct, impl->mapVariable - 1, 72, 72));
+        const double s4ep = (impl->replayMode && impl->replayEpoch > 0.0)
+            ? impl->replayEpoch : (double)std::time(nullptr);
+        float s4f = 120.0f;
+        auto s4idx = impl->getIndices();
+        if (s4idx) s4f = (double)s4idx->snap.f107;
+        updateMainGrid(s4OperativeGrid(gsAct, impl->mapVariable - 1, 72, 72, s4ep, s4f));
     } else if (impl->mapVariable >= 5 && impl->mapVariable <= 7) {
         float kpProxy = currentKp();
         double epoch = (impl->replayMode && impl->replayEpoch > 0.0) ? impl->replayEpoch
@@ -2711,8 +2726,13 @@ void App::update(float dt) {
             float hfKp = currentKp();
             float hfFlux = (impl->lastXray && impl->lastXray->latest.valid)
                 ? impl->lastXray->latest.flux : 0.0f;
-            impl->hfFoF2Grid = giroInterpGrid(gsAct, 0, 72, 72);   // var de mapa 1 = foF2
-            impl->hfHmF2Grid = giroInterpGrid(gsAct, 2, 72, 72);   // var de mapa 3 = hmF2
+            const double s4ep = (impl->replayMode && impl->replayEpoch > 0.0)
+                ? impl->replayEpoch : (double)hfEpoch;
+            float s4f = 120.0f;
+            auto s4idx = impl->getIndices();
+            if (s4idx) s4f = (double)s4idx->snap.f107;
+            impl->hfFoF2Grid = s4OperativeGrid(gsAct, 0, 72, 72, s4ep, s4f);  // foF2
+            impl->hfHmF2Grid = s4OperativeGrid(gsAct, 2, 72, 72, s4ep, s4f);  // hmF2
             impl->hfLufGrid  = radioInterpGrid(gsAct, 0, 72, 72, hfEpoch, hfKp, hfFlux);  // LUF M7
             impl->hfGridStamp++;
             // Resolver TX/RX por codigo sobre gsAct (coords del catalogo):
@@ -4456,7 +4476,12 @@ void App::applyColorLayer() {    // 0 = TEC (GloTEC real). 1-4 = GIRO. 5-7 = der
         }
     } else if (impl->mapVariable >= 1 && impl->mapVariable <= 4) {
         int var = impl->mapVariable - 1;   // 0=foF2,1=MUF,2=hmF2,3=NmF2
-        GridData g = giroInterpGrid(gsSrc, var, 72, 72);   // M4R-A
+        const double s4ep = (impl->replayMode && impl->replayEpoch > 0.0)
+            ? impl->replayEpoch : (double)std::time(nullptr);
+        float s4f = 120.0f;
+        auto s4idx = impl->getIndices();
+        if (s4idx) s4f = (double)s4idx->snap.f107;
+        GridData g = s4OperativeGrid(gsSrc, var, 72, 72, s4ep, s4f);   // M4R-A
         if (!g.valid) return;
         bool centered = (var == 2);   // hmF2: relieve de alturas reales
         impl->tecLayer.setDisplaceCentered(centered);
