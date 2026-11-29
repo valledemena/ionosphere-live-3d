@@ -53,3 +53,40 @@ Nuevo `tests/test_grid_wrap.cpp` (puro):
   antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — corrección del oro BLOQUEANTE y reservas (ANTES de medir)
+
+Veredicto: CONFORME con una reserva bloqueante. **Sin GO.**
+
+### Oro corregido (sustituye al de la sección 3)
+
+El oro `sampleGrid(179,9°) ≈ sampleGrid(−179,9°)` con 1e-9 era
+**imposible**: son longitudes distintas (separadas 0,2°). Con `w=72`,
+`fx(179,9)=71,48` y `fx(−179,9)=71,52`. Se sustituye por:
+
+1. **Identidad exacta en el corte**: `sampleGrid(180°) ==
+   sampleGrid(−180°)` con tolerancia **1e-9** (`fx=71,5` en ambos).
+   Éste es el oro correcto.
+2. **Continuidad sin salto**: comparar `sampleGrid(179,9999°)` contra
+   `sampleGrid(−179,9999°)`; la diferencia permitida se **deriva del
+   perfil** antes de medir (0,0002° de separación × la pendiente local
+   del perfil interpolado), no se exige igualdad exacta. Se reportan
+   ambos valores y la tolerancia derivada.
+3. El perfil de prueba se declara explícitamente (`sin(2π·j/w)`) y se
+   reporta también con `sin(2π·(j+0,5)/w)`; la vieja comparación a
+   1e-9 se retira.
+
+### Otras reservas fijadas antes de medir
+
+- `x1=(x0+1)%w`: en `lon=179,9°` → `x0=71, x1=0`; pin J6 en 175° →
+  `x0=70, x1=71`, **sin cambio** (verificado en test_hf_circuit).
+- `fmod` negativo: si `fx<0` se suma `w`; siempre `0 ≤ fx < w`.
+- Latitud: clamp intacto, sin wrap en los polos.
+- Puerta visual: circuito HF en ruta Pacífico (VK/ZL/KH6), UI oculta,
+  18 campos, pares estrictos, contraste 3×3, manifiesto SHA256,
+  veredicto por slice; **log y PNG conservados con ruta citada**; si
+  no es medible → NO VERIFICADA; sin reutilizar V6.
+- Coste: 0 draws, `DRAW_GATE` no aplicable, frame NO MEDIBLE, sin
+  PASS; build rc=0 y `ctest` sin regresión sobre la base de 72 tests.
+
+@IMPLEMENTADOR
