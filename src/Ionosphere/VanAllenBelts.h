@@ -37,8 +37,8 @@ inline float beltOuterLForKp(float kp) {
 // modulado por cos(3*(u - fase))); la malla no gira.
 //
 // Simplificaciones declaradas:
-//   - Eje del toro = +Y geografico (ecuador geometrico): se ignoran la
-//     inclinacion y el desplazamiento del dipolo real (~11 grados).
+//   - Eje del toro = eje dipolar IGRF-14 grado 1 (marco Tierra, 9,21°
+//     de tilt). Antes era +Y geografico (~11° era una cota declarada).
 //   - No hay feed RBE en vivo: App.cpp calcula rbeGlow (decaida a 14 dias
 //     en la demo web) y lo empuja aqui.
 //   - Sin AE9/AP9: forma parametrica por Kp (v1 de la demo web).
@@ -62,6 +62,7 @@ public:
     void setKp(float kp);             // clamps 0..9, non-finite ignored
     void setRbeGlow(float glow01);    // clamps 0..1
     void setTimeSeconds(float t);     // drives the drift animation
+    void setAxis(const glm::vec3& axis);  // DW.54-S2: eje del toro
 
     float kp() const;
     float outerL() const;             // current outer belt L in R_E
@@ -85,4 +86,5 @@ private:
     float rbeGlow_ = 0.0f;          // brillo por RBE reciente (0..1)
     float time_ = 0.0f;             // segundos, solo fase de deriva
     bool dirty_ = true;
+    glm::vec3 axis_ = glm::vec3(0.0f, 1.0f, 0.0f);  // default = +Y
 };

@@ -1,5 +1,6 @@
 #include "App.h"
 #include "Utils/SettingsStore.h"
+#include "Utils/IgrfDipole.h"
 #include "Utils/FieldFormat.h"
 #include "Utils/IrtamBracket.h"
 #include "Utils/IdwInterp.h"
@@ -651,15 +652,8 @@ struct App::Impl {
 // Marcador "(?)" con tooltip de ayuda. Usar tras el item al que documenta.
 // DW.30 V10b: eje dipolar IGRF-14 (marco Tierra), mismo origen que DW.21.
 static glm::vec3 v10bDipoleAxis() {
-    double bn = 0.0, be = 0.0, bd = 0.0, ba = 0.0;
-    if (irtameval::igrfFull(2025.0, 0.0, 0.0, 0.0, bn, be, bd, ba) &&
-        std::isfinite(bn) && std::isfinite(be) && std::isfinite(bd) &&
-        std::fabs(bn) > 1.0) {
-        const float tilt = std::atan2((float)std::fabs(bd), (float)std::fabs(bn));
-        const float sgn = (be >= 0.0) ? 1.0f : -1.0f;
-        return glm::normalize(glm::vec3(sgn * std::sin(tilt), std::cos(tilt), 0.0f));
-    }
-    return glm::normalize(glm::vec3(0.0f, 1.0f, 0.0f));
+    // DW.54-S2: eje IGRF-14 grado 1 en marco Tierra, fuente unica.
+    return igrfdip::dipoleAxisEngine2025();
 }
 
 // DW.27 V5b: LUT 3D procedural 32^3. Identidad exacta con
@@ -2919,6 +2913,7 @@ void App::update(float dt) {
     // medida de flujo que lo justifique (un evento del catalogo no es un
     // valor de intensidad).
     if (impl->vanAllen.visible()) {
+        impl->vanAllen.setAxis(v10bDipoleAxis());
         const IndexSnapshot& snapVa = impl->lastIndices ? impl->lastIndices->snap
                                                         : IndexSnapshot{};
         impl->vanAllen.setKp(snapVa.valid ? snapVa.kp : 0.0f);

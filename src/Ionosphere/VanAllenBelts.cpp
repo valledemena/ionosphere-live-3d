@@ -51,16 +51,18 @@ const glm::vec3 kInnerColor(0.72f, 0.78f, 0.92f);
 const glm::vec3 kOuterColor(1.00f, 0.70f, 0.28f);
 
 // Un vertice del layout interleaved: pos(3) + rgba(4).
-void pushPoint(std::vector<float>& verts, float L, float rho, float y,
-               float u, const glm::vec3& c, float a) {
+static void pushPoint(std::vector<float>& verts, float L, float rho, float y,
+                      float u, const glm::vec3& c, float a,
+                      const glm::vec3& ex, const glm::vec3& ey, const glm::vec3& ez) {
     // u = longitud geografica (crece hacia el este); theta = pi - u segun la
     // convencion del motor. rho es el desplazamiento radial del tubo e y el
     // vertical (latitud aparente del anillo de seccion).
     const float theta = kPi - u;
     const float r = L + rho;
-    verts.push_back(r * cosf(theta));
-    verts.push_back(y);
-    verts.push_back(r * sinf(theta));
+    const glm::vec3 pos = ex * (r * cosf(theta)) + ey * y + ez * (r * sinf(theta));
+    verts.push_back(pos.x);
+    verts.push_back(pos.y);
+    verts.push_back(pos.z);
     verts.push_back(c.r);
     verts.push_back(c.g);
     verts.push_back(c.b);
@@ -69,8 +71,9 @@ void pushPoint(std::vector<float>& verts, float L, float rho, float y,
 
 // Emite un toro completo (kMinorRings * kMajorSegments * 2 vertices) con el
 // eje en +Y geografico y brillo viajero a lo largo del angulo mayor.
-void appendBelt(std::vector<float>& verts, float L, float tube,
-                const glm::vec3& color, float baseAlpha, float phase) {
+static void appendBelt(std::vector<float>& verts, float L, float tube,
+                const glm::vec3& color, float baseAlpha, float phase,
+                const glm::vec3& ex, const glm::vec3& ey, const glm::vec3& ez) {
     for (int k = 0; k < kMinorRings; ++k) {
         const float v = 2.0f * kPi * (float)k / (float)kMinorRings;
         const float rho = tube * cosf(v);
@@ -82,8 +85,8 @@ void appendBelt(std::vector<float>& verts, float L, float tube,
             const float uMid = 0.5f * (u0 + u1);
             const float alpha = baseAlpha *
                 (0.30f + 0.70f * (0.5f + 0.5f * cosf(3.0f * (uMid - phase))));
-            pushPoint(verts, L, rho, y, u0, color, alpha);
-            pushPoint(verts, L, rho, y, u1, color, alpha);
+            pushPoint(verts, L, rho, y, u0, color, alpha, ex, ey, ez);
+            pushPoint(verts, L, rho, y, u1, color, alpha, ex, ey, ez);
         }
     }
 }
@@ -142,6 +145,15 @@ void VanAllenBelts::setRbeGlow(float glow01) {
     }
 }
 
+void VanAllenBelts::setAxis(const glm::vec3& axis) {
+    if (!std::isfinite(axis.x) || !std::isfinite(axis.y) || !std::isfinite(axis.z)) return;
+    const glm::vec3 a = glm::normalize(axis);
+    if (glm::length(a - axis_) > 1.0e-5f) {
+        axis_ = a;
+        dirty_ = true;
+    }
+}
+
 void VanAllenBelts::setTimeSeconds(float t) {
     if (!std::isfinite(t)) return;
     // La animacion solo necesita ~50 Hz de reconstruccion como mucho.
@@ -177,16 +189,24 @@ void VanAllenBelts::rebuild() {
     // Las capas invisibles no reservan vertices: el render sale antes.
     if (visible_) {
         // ---- 1. Cinturon interno (protones, deriva al OESTE: signo -) ----
+        // Base ortonormal que lleva +Y al eje dipolar; con axis_=+Y es
+        // identica (la ruta por defecto queda byte-idéntica).
+        const glm::vec3 ey = glm::normalize(axis_);
+        const glm::vec3 w = (std::fabs(ey.z) < 0.9f) ? glm::vec3(0.0f, 0.0f, -1.0f)
+                                                     : glm::vec3(1.0f, 0.0f, 0.0f);
+        const glm::vec3 ex = glm::normalize(glm::cross(w, ey));
+        const glm::vec3 ez = glm::cross(ex, ey);
+
         innerFirst_ = 0;
         appendBelt(verts, kInnerL, kInnerTube, kInnerColor, 0.85f,
-                   -kDriftRate * time_);
+                   -kDriftRate * time_, ex, ey, ez);
         innerCount_ = (int)verts.size() / 7 - innerFirst_;
 
         // ---- 2. Cinturon externo (electrones, deriva al ESTE: signo +) ----
         outerFirst_ = (int)verts.size() / 7;
         const float outerAlpha = 0.70f * (0.45f + 0.55f * rbeGlow_);
         appendBelt(verts, outerLForKp(kp_), kOuterTube, kOuterColor, outerAlpha,
-                   kDriftRate * time_);
+                   kDriftRate * time_, ex, ey, ez);
         outerCount_ = (int)verts.size() / 7 - outerFirst_;
     }
 

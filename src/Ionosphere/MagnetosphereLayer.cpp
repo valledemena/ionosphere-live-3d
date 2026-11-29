@@ -1,4 +1,5 @@
 #include "MagnetosphereLayer.h"
+#include "Utils/IgrfDipole.h"
 #include "Data/ShueMath.h"
 #include "Data/IrtamGridEval.h"   // DW.21: IGRF-14 completo (NMAX=13)
 #include <glm/gtc/type_ptr.hpp>
@@ -116,18 +117,10 @@ float roundKey(float v, float scale) {
 static bool g_useFullIgrf = false;
 
 glm::vec3 dipoleMoment() {
-    if (g_useFullIgrf) {
-        double bn = 0.0, be = 0.0, bd = 0.0, ba = 0.0;
-        if (irtameval::igrfFull(2025.0, 0.0, 0.0, 0.0, bn, be, bd, ba) &&
-            std::isfinite(bn) && std::isfinite(be) && std::isfinite(bd) &&
-            std::fabs(bn) > 1.0) {
-            const float tilt = std::atan2((float)std::fabs(bd), (float)std::fabs(bn));
-            const float sgn = (be >= 0.0) ? 1.0f : -1.0f;
-            return glm::normalize(glm::vec3(sgn * std::sin(tilt),
-                                            std::cos(tilt), 0.0f));
-        }
-    }
-    return glm::normalize(glm::vec3(kG11, kG10, -kH11));
+    // DW.54-S2: unica fuente del eje grado 1. El flag historico
+    // g_useFullIgrf ya no altera el eje (el IGRF completo queda como deuda).
+    (void)g_useFullIgrf;
+    return igrfdip::dipoleAxisEngine2025();
 }
 
 // Base ortonormal magnetica (u, v, m): m = eje dipolar, z = m en el marco

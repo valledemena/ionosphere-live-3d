@@ -626,3 +626,7 @@ add_test(NAME settings_atomic COMMAND test_settings_atomic)
 add_executable(test_f2_bottomside tests/test_f2_bottomside.cpp)
 target_include_directories(test_f2_bottomside PRIVATE src libs/glad/include libs/glm)
 add_test(NAME f2_bottomside COMMAND test_f2_bottomside)
+# DW.54-S2: eje dipolar IGRF-14 grado 1.
+add_executable(test_dipole_axis tests/test_dipole_axis.cpp)
+target_include_directories(test_dipole_axis PRIVATE src libs/glad/include libs/glm)
+add_test(NAME dipole_axis COMMAND test_dipole_axis)
