@@ -33,6 +33,10 @@ constexpr float kAlpha1 = -0.007f;     // (el original resta: a1 ya es negativo)
 constexpr float kAlpha2 = 0.024f;
 constexpr float kDpMin = 0.05f;        // nPa, suelo contra Dp=0
 constexpr float kDpCoef = 1.6726e-6f;  // mp * (cm^-3 / m^-3) * (km/s)^2 -> nPa
+// DW.62-S12: kDpCoef incluye SOLO protones. OMNI usa ~2e-6 con helio;
+// la diferencia es una correccion declarada, no aplicada aqui.
+// Rango de validez de Shue-1998: Bz -18..15 nT, Dp 0,5..8,5 nPa.
+// Fuera de ese rango la forma es una EXTRAPOLACION no validada.
 
 // Dp[nPa] = 1.6726e-6 * n[cm^-3] * v[km/s]^2 (mp*n*v^2). Densidad negativa se
 // trata como 0; no se aplica el suelo (lo aplican r0/alpha).
