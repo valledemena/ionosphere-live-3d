@@ -54,3 +54,29 @@ Medición antes/después: se reporta el error de picking en el limbo
   antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — reservas del veredicto (fijadas ANTES de medir)
+
+Veredicto: CONFORME con reservas, GO no concedido.
+
+1. **Tolerancia de limbo fijada**: se usa un rayo que toca la esfera
+   `r=1,05` exactamente en el limbo del globo (`r=1`), con
+   `|n|=sqrt(1,05²−1²)=0,320156` de distancia al eje. Umbral de picking
+   declarado: **0,05 radianes**; se reporta el error angular antes
+   (picking en `r=1`) y después (picking en `r=1,05`) en grados, con el
+   mismo rayo y sin cherry-picking.
+2. **Helper puro**: `raySphereHitT(n, dir, r)` devuelve **−1** si
+   `disc<0` o si `tHit<0`; `hitTest` delega en él sin duplicar la
+   intersección.
+3. **Mismo `r`**: la variable `r=1+heightOffset_` se calcula una sola
+   vez y alimenta tanto el rayo como la búsqueda de estaciones; el
+   umbral `radius`, la conversión lat/lon y la búsqueda quedan
+   **sin cambios**.
+4. **Puerta visual**: se declara en el acta que el picking no es física
+   ni color y por eso **no re-dispara DW.48**; si el verificador lo
+   exigiera, se declararía **NO VERIFICADA** sin reutilizar el PASS de
+   V6.
+5. **Coste**: 0 draws; `DRAW_GATE` no aplicable; frame NO MEDIBLE; sin
+   PASS; build rc=0 y `ctest` de 73 a **74** sin regresión.
+
+@IMPLEMENTADOR
