@@ -635,3 +635,7 @@ add_executable(test_grid_coords tests/test_grid_coords.cpp src/Data/IrtamGridEva
 target_include_directories(test_grid_coords PRIVATE src libs/glad/include libs/glm)
 target_link_libraries(test_grid_coords PRIVATE CURL::libcurl)
 add_test(NAME grid_coords COMMAND test_grid_coords)
+# DW.58-S6: wrap antimeridiano en sampleGrid.
+add_executable(test_grid_wrap tests/test_grid_wrap.cpp)
+target_include_directories(test_grid_wrap PRIVATE src libs/glad/include libs/glm)
+add_test(NAME grid_wrap COMMAND test_grid_wrap)

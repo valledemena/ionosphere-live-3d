@@ -204,17 +204,16 @@ inline HopLayout hopLayout(double totalKm, double hVirtualKm) {
 // a bordes fuera de rango).
 inline double sampleGrid(const float* values, int w, int h, double lat, double lon) {
     if (!values || w < 2 || h < 2) return 0.0;
-    // DW.57-S5: el grid usa CENTROS; restar 0,5 conserva el clamp
-    // y el bilinear, sin introducir wrap (S6 queda fuera).
+    // DW.57-S5: centros (restar 0,5). DW.58-S6: la LONGITUD envuelve
+    // en el antimeridiano (fmod), la LATITUD sigue con clamp (polos).
     double fy = (lat + 90.0) * (double)h / 180.0 - 0.5;
-    double fx = (lon + 180.0) * (double)w / 360.0 - 0.5;
     if (fy < 0.0) fy = 0.0;
-    if (fx < 0.0) fx = 0.0;
     if (fy > (double)(h - 1)) fy = (double)(h - 1);
-    if (fx > (double)(w - 1)) fx = (double)(w - 1);
+    double fx = std::fmod((lon + 180.0) * (double)w / 360.0 - 0.5, (double)w);
+    if (fx < 0.0) fx += (double)w;
     const int y0 = (int)fy, x0 = (int)fx;
     const int y1 = (y0 + 1 < h) ? y0 + 1 : y0;
-    const int x1 = (x0 + 1 < w) ? x0 + 1 : x0;
+    const int x1 = (x0 + 1) % w;
     const double ty = fy - (double)y0, tx = fx - (double)x0;
     const double v00 = (double)values[(size_t)y0 * w + x0];
     const double v10 = (double)values[(size_t)y0 * w + x1];
