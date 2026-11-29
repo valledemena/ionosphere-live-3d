@@ -73,3 +73,34 @@ reportan en el acta, sin cherry-picking.
   antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — reservas del veredicto (incorporadas ANTES de ejecutar)
+
+Veredicto: CONFORME con reservas, GO no concedido.
+
+1. **Antes reproducible**: se conserva el binario `test_idw_residual.exe`
+   de la base `61a96d9` como `test_idw_residual.before` y se ejecuta con
+   el mismo dataset (9 estaciones, utc 1767268800, f107 100, grid
+   72x72) antes de tocar código; sus valores quedan en el log. Como
+   salvaguarda se incluye además una **réplica local** de la fórmula
+   antigua dentro del test, para recomputar el "antes" sin depender del
+   binario guardado. Sin cherry-picking.
+2. **Estratos con honestidad**: se reportan bias/RMSE globales y por
+   MODIP bajo/alto y día/noche. Un estrato con menos de 2 celdas válidas
+   es **NO MEDIBLE (NaN)**, no 0; y un estrato que empeora se reporta
+   como degradación aunque el global mejore (no basta el global).
+3. **Distancia única**: `gridDistanceDeg` en `GridLayer.h` será la única
+   implementación; las tres rutas delegan en ella y `havDeg` de
+   `LayerProfile.h` se elimina (o delega) para no dejar dos fuentes.
+   `grep` debe dar una sola definición de haversine en las tres rutas.
+4. **Fondos**: `climatologyFoF2` y `modelFoF2` se etiquetan
+   **empíricos no validados** en código y acta; suelo nocturno finito
+   >0, `g` decreciente con `|MODIP|`, anomalía invernal con signo
+   corregido. P.1239 queda como deuda declarada, no adoptada aquí.
+5. **Puerta visual**: DW.48 para V1 (mapa) y el circuito HF con UI
+   oculta, 18 campos, pares estrictos, contraste 3x3, manifiesto SHA256
+   y veredicto por slice; NO MEDIBLE => NO VERIFICADA, sin reutilizar V6.
+6. **Coste**: 0 draws, DRAW_GATE no aplicable, frame NO MEDIBLE, sin
+   PASS; build rc0 y ctest sin regresión sobre la base de 71 tests.
+
+@IMPLEMENTADOR
