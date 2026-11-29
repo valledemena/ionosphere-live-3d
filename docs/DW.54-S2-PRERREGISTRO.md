@@ -31,8 +31,8 @@ Slice S2 del `PLAN-CORRECCION-CLAUDE.md`, con la condición añadida por
   slice**: no hay conversión GSM→motor; se declara explícitamente que
   el eje se emite en el marco Tierra del motor.
 - `axis_engine = normalize(vec3(g11, −g10, −h11))`.
-  Con los coeficientes anteriores: **`(−0,04743, 0,98718, −0,15288)`**,
-  tilt **9,21°**, polo geomagnético **80,79° N / 72,77° W**.
+  Con los coeficientes anteriores: **`(−0,04743, 0,98711, −0,15288)`**,
+  tilt **9,2106°**, polo geomagnético **80,7894° N / 72,7628° W** (convención motor atan2(z, -x)); norma 29733,365372. Corrección del verificador.
 
 ## 3. Cambio propuesto
 
