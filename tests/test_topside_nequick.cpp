@@ -37,8 +37,32 @@ int main(int argc, char** argv) {
           "perfil decreciente a +100 km");
     check(topside::topsideNe(hmF2 + 300.0, foF2, hmF2) <
           topside::topsideNe(hmF2 + 100.0, foF2, hmF2), "perfil decreciente a +300 km");
-    const double tec = topside::topsideTec(foF2, hmF2);
-    check(std::isfinite(tec) && tec > 0.0 && tec < 100.0, "TEC finito y positivo");
+
+    // DW.55-S3: oros que sustituyen al test debil 0<tec<100.
+    const double foGold = 7.0, hmGold = 300.0;
+    const double nm = topside::nmF2(foGold);
+    const double r100 = topside::topsideNe(hmGold + 100.0, foGold, hmGold) / nm;
+    const double r10 = topside::topsideNe(hmGold + 10.0, foGold, hmGold) / nm;
+    std::printf("S3 oro Ne(hm+10)/Nm=%.6f Ne(hm+100)/Nm=%.6f\n", r10, r100);
+    check(r100 >= 0.3 && r100 <= 0.9, "Ne(hm+100)/Nm en [0.3,0.9]");
+    check(r10 > r100 && std::isfinite(r10), "+10 km sobre +100 km, finito");
+
+    const double tec = topside::topsideTec(foGold, hmGold, topside::kTopKm);
+    std::printf("S3 oro topsideTec(7,300,20000)=%.3f TECU\n", tec);
+    check(std::isfinite(tec) && tec >= 11.0 && tec <= 17.0,
+          "topsideTec 300-20000 en [11,17] TECU");
+
+    // Referencia del bug corregido (replica local, NO produccion).
+    auto legacyNe = [nm](double z) {
+        const double gz = 0.125 * z;
+        const double s = gz / (1.0 + gz / 100.0);
+        return nm * std::pow(1.0 + s, -2.0) * std::exp(-s);
+    };
+    double legacyTec = 0.0;
+    for (double z = 0.0; z < 1000.0; z += 20.0)
+        legacyTec += 0.5 * (legacyNe(z) + legacyNe(z + 20.0)) * 20.0 * 1000.0;
+    std::printf("S3 referencia bug topsideTec vieja (hasta 1000 km)=%.3f TECU\n",
+                legacyTec / topside::kTecu);
 
     GridData m, o;
     m.width = o.width = 4;
