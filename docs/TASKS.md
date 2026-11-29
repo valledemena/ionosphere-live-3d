@@ -1,5 +1,15 @@
 # TASKS
 
+## Estado vigente (2026-11-29)
+
+La tabla historica de fases R que sigue es un registro del plan GLM, no el
+estado actual. El estado canonico del proyecto es `HANDOFF_ACTIVE.md` y el
+historial `HANDOFF_LOG.md`. R4.6.5 quedo cerrada (actas 0436/0437, PR #58)
+y el plan conjunto C++ V1-V13 + F1-F6 esta completo en `master = a587697`
+(`ctest` 68/68). Las salvedades de coste y veredicto visual estan
+documentadas en `README.md` y en `CROSS/dw12-honestidad/arquitecto/`.
+
+
 ## R0 â€” cerrado (2026-11-02)
 
 Gate SHA256 **8/8**: los cinco documentos de baseline mÃ¡s `GLM_R0_RESPONSE`, el
