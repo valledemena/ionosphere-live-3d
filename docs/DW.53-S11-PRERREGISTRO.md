@@ -79,3 +79,79 @@ en `CMakeLists.txt` → total **69** tests (68 sin regresión).
   debe seguir siendo legible por el nuevo lector (misma sintaxis de clave).
 
 @IMPLEMENTADOR
+
+## v2 — reservas del veredicto (incorporadas ANTES de ejecutar)
+
+Veredicto de diseño: **CONFORME con reservas; GO no concedido**. Se fijan
+aquí los cinco puntos auditables, sin tocar código.
+
+### R1 — alcance exacto del grep
+
+Hay **11** textos `settings.cfg` en `App.cpp`: **4** son código
+(`:3177`, `:3320`, `:3334`, `:3558`) y **7** son comentarios. Un grep de
+texto plano nunca dará 0. Comando pre-registrado (sobre `src/App.cpp`,
+ejecutado desde la raíz del worktree):
+
+```
+python -c "import re;s=open('src/App.cpp',encoding='utf-8').read();s=re.sub(r'//[^\n]*','',s);print(len(re.findall(r'\"settings\.cfg\"',s)))"
+```
+
+- Resultado exigido: **1** (el literal dentro de `settingsPath()`).
+- `grep -c 'fopen(settingsPath()' src/App.cpp` → **3**.
+- `grep -c 'fopen("settings.cfg"' src/App.cpp` → **0**.
+- Los 7 comentarios y el mensaje de log `"[App] settings.cfg loaded\n"`
+  **no cuentan** como literales de ruta y se declaran explícitamente.
+
+### R2 — inyección determinista del corte
+
+Firma pre-registrada: `atomicWriteText(path, content, size_t failAt)`,
+donde `failAt == SIZE_MAX` significa "sin fallo".
+
+- Con `failAt = k`: escribe exactamente `min(k, content.size())` bytes en
+  `path + ".tmp"`, hace `fclose` y **retorna `false` sin renombrar**.
+  El test comprueba: (a) `path` es **byte-idéntico** al contenido previo,
+  (b) `.tmp` contiene exactamente `k` bytes → prueba de que **no hubo
+  promoción**, y (c) el propio test borra `.tmp` al terminar.
+- Sin fallo: escribe todo, `fclose`, promueve con `rename`/`MoveFileExA`
+  y `.tmp` desaparece.
+- **Limpieza real**: si falla `fopen`, `fclose` o la promoción (error de
+  E/S, no inyección), se elimina `.tmp` y `path` queda intacto. Se declara
+  por tanto que la limpieza automática aplica a errores reales; en el
+  modo inyectado el `.tmp` se conserva a propósito para la inspección y
+  lo borra el test.
+
+Valores de `k`: **0, 1, `len/2`, `len−1`** (4 casos deterministas).
+
+### R3 — SHA256 del contenido renderizado
+
+`renderSettings()` devuelve `std::string`. El test calcula el hash sobre
+`reinterpret_cast<const unsigned char*>(s.data()), s.size()` con una
+implementación SHA256 pura local al test, y exige:
+
+- dos llamadas con el mismo estado → **mismo SHA256**;
+- los bytes escritos en `path` tras un guardado correcto son
+  **byte-idénticos** a `s` (no sólo el hash).
+
+### R4 — compatibilidad del lector
+
+- **Unitario**: fixture con todas las claves generadas por
+  `renderSettings()`, incluyendo `cacheDir` de **300 caracteres**, se
+  vuelve a parsear y se recupera la cadena **exacta** (0 truncamiento).
+- **Runtime**: copia del `settings.cfg` real de la raíz (**2125 B**,
+  formato `ionolive2` vigente) a un directorio de trabajo aislado;
+  arranque de la app con CWD controlado y comprobación de
+  `[App] settings.cfg loaded` y **0 FATAL**. Misma salvedad que
+  `captures` (DW.45): se registra en el log/acta la **ruta absoluta
+  resuelta** y el **CWD usado**.
+- Los tests fijan el CWD con `std::filesystem::current_path(tempDir)`
+  antes de la primera llamada y lo restauran por RAII al salir; cada
+  test corre en su propio proceso `ctest`.
+
+### R5 — verificación de ejecución
+
+- build rc=0; `ctest` rc=0 con **69/69**; sondas temporales `grep 0`;
+  diff cotejado contra el código, no contra el resumen;
+  **veredicto de ejecución antes de cualquier merge**.
+- Sin GO para ejecutar todavía: esta v2 sigue siendo sólamente diseño.
+
+@IMPLEMENTADOR
