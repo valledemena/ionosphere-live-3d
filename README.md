@@ -1,6 +1,7 @@
 # Ionosphere Live 3D
 
-Estado vigente (2026-11-29): `master = a587697`, `ctest` 68/68, CI 2/2.
+Estado vigente (2026-11-30): `master = e331654`, `ctest` 76/76, CI 2/2.
+El estado anterior (`a587697`, 68/68) es historico, no vigente.
 El plan conjunto de mejoras visuales/cientificas esta completo: **V1-V13 y
 F1-F6** mergeados (PRs #33-#55). Extensiones posteriores: mitigacion de
 stalls (DW.38/DW.44), cielo fisico aproximado (V4), DOF en tour (V6) y
@@ -158,7 +159,7 @@ unavailable.
 |---|---|---|---|
 | **Magnetopause + field lines** | Shue-1998 wireframe plus IGRF-14 degree-1 dipole lines at L = 1.5 / 2.5 / 4.0 / 6.0 | live RTSW wind (n, v, Bz) | true R_E, standoff 6–12 R_E, θ ≤ 105° |
 | **Solar-wind river** | 400 particles born dayside, pushed around the cavity, recycled at x = −28 R_E | live RTSW wind | true R_E, v×60 declared, obstacle = 0.98·r_Shue |
-| **Van Allen belts** | Two tori: inner protons L = 1.5 (silver), outer electrons L = 4.2 + 0.08·Kp (amber), drift knots west/east | Kp (NOAA) | 1–4.9 R_E, geographic equator |
+| **Van Allen belts** | Two tori: inner protons L = 1.5 (silver), outer electrons L = 4.2 − 0.08·Kp (amber), drift knots west/east | Kp (NOAA) | 1–4.2 R_E, magnetic axis tilted 9.2° (IGRF-14 degree 1) |
 | **West Ford 1963 ring** | 4096 deterministic samples in one orbital plane (87.4° incl, 3600–3680 km) | none (static) | declared reconstruction, fixed node |
 | **Satellites (TLE)** | Live catalogue points coloured by regime + instantaneous orbit rings | CelesTrak → SatNOGS → disk cache | **visual-grade**, TLE mean elements + J2, no SGP4 |
 | **Parker spiral** | 2D top-down panel: Parker 1958 spiral with the live wind, sector polarity from Bx GSE | live RTSW speed + 25.38 d sidereal | panel only (1 AU does not fit the R_E view) |
