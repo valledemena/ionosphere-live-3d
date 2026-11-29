@@ -47,3 +47,30 @@ Cambios sólo de texto → **no re-dispara DW.48**; se declara. Sin GO
 para otros slices; sin merge antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — reservas del veredicto (fijadas ANTES de ejecutar)
+
+Veredicto: CONFORME con reservas, GO no concedido.
+
+1. **Acta final con estado real**: consolidar `origin/master =
+   e331654`, `ctest 76/76`, CI 2/2; `README.md:3` (que hoy dice
+   `master a587697`, `ctest 68/68`) se actualiza o se marca
+   explícitamente como histórico. **No copiar** el estado viejo al
+   acta final.
+2. **Ninguna deuda se cierra**: el acta debe mantener abiertas y
+   declaradas: D‑RAP NOAA **NO VERIFICADA**; circuito HF **NO
+   VERIFICADO** (S9 28/28); visual post‑S10/S11 y posteriores **NO
+   VERIFICADA**; gate de frame **NO MEDIBLE** (DW.50/DW.51,
+   `DRAW_GATE` nunca PASS); **DW.38‑bundles ABIERTA**; oro S4 de fuga
+   a 30° **0,60 NO ALCANZADO (0,918)**; único PASS visual vigente
+   **V6** por slice. Este cierre es **sólo documental**.
+3. **Greps exactos**: `README.md` sin `4.2 + 0.08` ni `1–4.9`;
+   `ShueMath.h` con `Bz −18…15`, `Dp 0,5…8,5` y la nota de
+   `kDpCoef` (protones; OMNI ~2e−6 con helio). El `diff` del slice
+   contiene **sólo comentarios/texto**: ninguna fórmula cambia.
+4. **Sin redeploy**: el binario desplegado no cambia; `ctest` rc=0
+   **76/76** sobre la base. Sin Android.
+5. **Sin DW.48**: el acta declara que el cambio es de texto y no
+   re-dispara la puerta visual.
+
+@IMPLEMENTADOR
