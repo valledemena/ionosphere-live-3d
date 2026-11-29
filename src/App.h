@@ -8,6 +8,7 @@
 #include <vector>
 
 struct GridData;   // Ionosphere/GridLayer.h (solo referencia en la interfaz)
+struct VolumeBuild;   // DW.52-S10: definido en App.cpp
 #include "Data/SdoImageAdapter.h"  // M11: SdoImage (std-only, seguro en header)
 
 class App {
@@ -46,6 +47,7 @@ private:
     // cambio (setCacheRoot es no-op si el valor no cambio, con mutex).
     void applyCacheDirectory();
     void fetchWorker();       // hilo background: red+parse, publica bundles
+    void volumeWorker();      // DW.52-S10: construye el volumen fuera del render
     void consumeBundles();    // hilo principal: aplica bundles frescos a capas/UI
     // M-irtam-replay-024 (ruling R2 PERF): el render NUNCA muestrea — postea
     // peticion idempotente al worker y consume la ultima muestra lista

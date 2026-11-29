@@ -1,4 +1,5 @@
 #include "App.h"
+#include "Utils/SettingsStore.h"
 #include "Utils/FieldFormat.h"
 #include "Utils/IrtamBracket.h"
 #include "Utils/IdwInterp.h"
@@ -17,6 +18,7 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include <cstdio>
+#include <cstdarg>
 #include <cmath>
 #include <ctime>
 #include <vector>
@@ -111,6 +113,13 @@
 #include "Utils/SolarPosition.h"
 #include "Utils/CoordinateSystem.h"
 
+// DW.52-S10: resultado publicado por el worker del volumen.
+struct VolumeBuild {
+    DensityVolume vol;
+    PeakGrids pk;
+    GridData tecModel, flatH;
+};
+
 struct App::Impl {
     // --- Bundles publicados por el hilo worker (inmutables, refcount) ---
     struct TecBundle { GridData grid; bool simulated = false; bool fromCache = false; };  // M10: badge cache
@@ -165,6 +174,16 @@ struct App::Impl {
     std::shared_ptr<const SdoBundle> getSdo() const { std::lock_guard<std::mutex> lk(bundleMutex); return sdoB; }  // M11
     std::shared_ptr<const irtamfetch::IrtamBundle> getIrtam() const { std::lock_guard<std::mutex> lk(bundleMutex); return irtam; }  // M-IRTAM-F2 (P4)
     // Hilo worker de red + progreso de carga inicial.
+    std::thread volThread;                 // DW.52-S10
+    std::mutex volMutex;
+    std::condition_variable volCv;
+    bool volStop = false, volPending = false;
+    VolumeBuildKey volKey;
+    std::vector<StationSample> volSamples;
+    glm::vec3 volSun = glm::vec3(1.0f, 0.0f, 0.0f);
+    double volEpoch = 0.0, volF107 = 120.0, volFlare = 1.0;
+    std::shared_ptr<const VolumeBuild> volPublished;
+    const VolumeBuild* volConsumed = nullptr;
     std::thread fetchThread;
     // M0.2: las precargas en background pasan de detach() a miembros joinables
     // (cerrar la ventana durante una precarga podia usar impl tras liberarlo).
@@ -1868,6 +1887,7 @@ void main() {
 
     // Hilo worker de red: indices + TEC + viento + aurora + propagacion.
     // El arranque ya no espera a la red (pantalla de carga con progreso).
+    impl->volThread = std::thread(&App::volumeWorker, this);
     impl->fetchThread = std::thread(&App::fetchWorker, this);
 
     // Framebuffers (M1: la escena con MSAA persistible; bloom sin MSAA:
@@ -2741,16 +2761,12 @@ void App::update(float dt) {
     // muestras activas (sigue live, replay, sol y flares).
     // Ruling 190 (b): guard de clave enumerada — con todos los inputs
     // estaticos (replay en pausa) se salta el rebuild entero (cero stalls).
+    // DW.52-S10: el worker construye el volumen; aqui solo se pide y consume.
     static double lastVolBuild = -1.0;
     static VolumeBuildKey lastVolKey;
     if (now - lastVolBuild > 5.0) {
         lastVolBuild = now;
-        const double tVol0 = glfwGetTime();
         glm::vec3 sd = glm::normalize(impl->sunDirection);
-        // M5: mismo vector solar y mismo epoch del volumen para el fondo
-        // climatologico (el dia del modelo sigue al terminador, M2/effEpoch);
-        // f107 del snapshot que lee el HUD (P4: real o mock 105; 120 solo
-        // si aun no hay bundle).
         double volEpoch = (replayEpoch > 0.0) ? replayEpoch : (double)std::time(nullptr);
         double f107 = 120.0;
         auto idxB = impl->getIndices();
@@ -2768,39 +2784,38 @@ void App::update(float dt) {
                          (!impl->giroReplayCache.empty() ? 4u : 0u);
         key.armed = true;
         if (!volumeShouldRebuild(key, lastVolKey)) {
-            impl->watchVolMs = 0.0;   // skip: inputs estaticos, volumen vigente
+            impl->watchVolMs = 0.0;   // skip: inputs estaticos (guard 190b)
         } else {
-        lastVolKey = key;
-        auto profs = interpLayerProfiles(gsAct, 72, 72, sd, volEpoch, f107);
-        applyDayNight(profs, 72, 72, sd.x, sd.y, sd.z);
-        DensityVolume vol = buildDensityVolume(profs, 72, 72, 60, 60.0f, 700.0f,
-                                               sd.x, sd.y, sd.z, flare);
-        vol.timestamp = volEpoch;
-        impl->volumeLayer.updateVolume(vol);
-        impl->lastVolume = vol;
-        if (impl->sliceOn) rebuildSlice(true);
-        // Fases 2/3: cascaras derivadas del volumen (barato, cada 5 s).
-        {
-            PeakGrids pk = extractPeakGrids(vol);
-            if (pk.logNe.valid)
-                impl->peakShell.updateFromGrids(pk.logNe, pk.hmKm);
-            GridData tecModel, flatH;
-            tecModel.width = flatH.width = vol.lonRes;
-            tecModel.height = flatH.height = vol.latRes;
-            tecModel.values.reserve((size_t)vol.lonRes * vol.latRes);
-            flatH.values.reserve((size_t)vol.lonRes * vol.latRes);
-            for (int la = 0; la < vol.latRes; la++) {
-                for (int lo = 0; lo < vol.lonRes; lo++) {
-                    tecModel.values.push_back(integrateTEC(vol, la, lo));
-                    flatH.values.push_back(300.0f);
-                }
+            lastVolKey = key;
+            {
+                std::lock_guard<std::mutex> lk(impl->volMutex);
+                impl->volKey = key;
+                impl->volSamples = gsAct;
+                impl->volSun = sd;
+                impl->volEpoch = volEpoch;
+                impl->volF107 = f107;
+                impl->volFlare = flare;
+                impl->volPending = true;
             }
-            tecModel.valid = flatH.valid = vol.valid;
-            tecModel.timestamp = flatH.timestamp = vol.timestamp;
-            impl->tecColShell.updateFromGrids(tecModel, flatH);
+            impl->volCv.notify_one();
         }
+    }
+    std::shared_ptr<const VolumeBuild> volBuilt;
+    {
+        std::lock_guard<std::mutex> lk(impl->volMutex);
+        volBuilt = impl->volPublished;
+    }
+    if (volBuilt && volBuilt.get() != impl->volConsumed) {
+        const double tApply = glfwGetTime();
+        impl->volConsumed = volBuilt.get();
+        impl->volumeLayer.updateVolume(volBuilt->vol);
+        impl->lastVolume = volBuilt->vol;
+        if (impl->sliceOn) rebuildSlice(true);
+        if (volBuilt->pk.logNe.valid)
+            impl->peakShell.updateFromGrids(volBuilt->pk.logNe, volBuilt->pk.hmKm);
+        impl->tecColShell.updateFromGrids(volBuilt->tecModel, volBuilt->flatH);
         std::vector<float> hv;
-        for (const auto& s : gsAct) if (s.valid && s.hmF2 > 0.0f) hv.push_back(s.hmF2);
+        for (const auto& sp : gsAct) if (sp.valid && sp.hmF2 > 0.0f) hv.push_back(sp.hmF2);
         if (!hv.empty()) {
             std::sort(hv.begin(), hv.end());
             float mh = hv[hv.size() / 2];
@@ -2808,8 +2823,7 @@ void App::update(float dt) {
                 printf("[App] WARNING: median hmF2 %.0f km approaches volume ceiling (700 km)\n", mh);
             impl->refShells.updateAltitudes(110.0f, std::max(150.0f, 0.8f * mh), mh);
         }
-        impl->watchVolMs = (glfwGetTime() - tVol0) * 1000.0;
-        }   // else volumeShouldRebuild (guard 190b)
+        impl->watchVolMs = (glfwGetTime() - tApply) * 1000.0;
     }
 
     // DW.20: retardo L1 -> Tierra con la velocidad de cada muestra (x/v).
@@ -3162,164 +3176,174 @@ std::string joinGroups(const std::vector<std::string>& keys) {
 }  // namespace
 
 void App::saveSettings() {
-    FILE* f = fopen("settings.cfg", "w");
-    if (!f) return;
-    fprintf(f, "ionolive2\n");   // M1: bloomIntensity lineal (v1 = cuadratica)
-    fprintf(f, "mapVariable %d\n", impl->mapVariable);
-    fprintf(f, "manualColormap %d\n", impl->manualColormap);
-    fprintf(f, "colormapOverride %d\n", impl->colormapOverride ? 1 : 0);
-    fprintf(f, "tecOpacity %g\n", (double)impl->tecOpacity);
-    fprintf(f, "altKm %g\n", (double)impl->altKm);
-    fprintf(f, "giroMode %d\n", impl->giroMode);
-    fprintf(f, "giroPointSize %g\n", (double)impl->giroPointSize);
-    fprintf(f, "aurOpacity %g\n", (double)impl->aurOpacity);
-    fprintf(f, "showEarth %d\n", impl->showEarth ? 1 : 0);
-    fprintf(f, "showTerminator %d\n", impl->terminatorVisible ? 1 : 0);
-    fprintf(f, "showAtmosphere %d\n", impl->showAtmosphere ? 1 : 0);
-    fprintf(f, "atmoQuality %d\n", impl->atmoQuality);      // M6 (plan 9.4)
-    fprintf(f, "physicalSkyEnabled %d\n", impl->physicalSkyEnabled ? 1 : 0);
-    fprintf(f, "atmoIntensity %g\n", (double)impl->atmoIntensity);
-    fprintf(f, "showStars %d\n", impl->showStars ? 1 : 0);
-    fprintf(f, "nightLevel %g\n", (double)impl->nightLevel);
-    fprintf(f, "cloudAmt %g\n", (double)impl->cloudAmt);
-    fprintf(f, "bloomEnabled %d\n", impl->bloomEnabled ? 1 : 0);
-    fprintf(f, "bloomThreshold %g\n", (double)impl->bloomThreshold);
-    fprintf(f, "bloomIntensity %g\n", (double)impl->bloomIntensity);
-    fprintf(f, "bloomStrength %g\n", (double)impl->bloomStrength);
-    fprintf(f, "toneMap %d\n", impl->toneMap ? 1 : 0);
-    fprintf(f, "godraysEnabled %d\n", impl->godraysEnabled ? 1 : 0);   // M'-2
-    fprintf(f, "exposure %g\n", (double)impl->exposure);
-    fprintf(f, "cinematicGrade %d\n", impl->cinematicGrade ? 1 : 0);
-    fprintf(f, "gradeGrain %g\n", (double)impl->gradeGrain);
-    fprintf(f, "gradeVignette %g\n", (double)impl->gradeVignette);
-    fprintf(f, "gradeCA %g\n", (double)impl->gradeCA);
-    fprintf(f, "lut3dEnabled %d\n", impl->lut3dEnabled ? 1 : 0);
-    fprintf(f, "dofEnabled %d\n", impl->dofEnabled ? 1 : 0);
-    fprintf(f, "dofStrength %g\n", (double)impl->dofStrength);
-    fprintf(f, "lutContrast %g\n", (double)impl->lutContrast);
-    fprintf(f, "lutSaturation %g\n", (double)impl->lutSaturation);
-    fprintf(f, "lutLift %g\n", (double)impl->lutLift);
-    fprintf(f, "bloomMipEnabled %d\n", impl->bloomMipEnabled ? 1 : 0);
-    fprintf(f, "msaaSamples %d\n", impl->msaaSamples);
-    fprintf(f, "reliefOn %d\n", impl->reliefOn ? 1 : 0);
-    fprintf(f, "reliefAmp %g\n", (double)impl->reliefAmp);
-    fprintf(f, "stormSwell %d\n", impl->stormSwell ? 1 : 0);
-    fprintf(f, "outerShell %d\n", impl->outerShell ? 1 : 0);
-    fprintf(f, "shellOpacity %g\n", (double)impl->shellOpacity);
-    fprintf(f, "shellColormap %d\n", impl->shellColormap);
-    fprintf(f, "refShellsVisible %d\n", impl->refShellsVisible ? 1 : 0);
-    fprintf(f, "dstRingVisible %d\n", impl->dstRingVisible ? 1 : 0);
-    fprintf(f, "electrojetVisible %d\n", impl->electrojetVisible ? 1 : 0);
-    fprintf(f, "greylineVisible %d\n", impl->greylineVisible ? 1 : 0);
-    fprintf(f, "magnetosphereVisible %d\n", impl->magnetosphereVisible ? 1 : 0);
-    fprintf(f, "thickFieldLines %d\n", impl->thickFieldLines ? 1 : 0);
-    fprintf(f, "temporalAccum %d\n", impl->temporalAccum ? 1 : 0);
-    fprintf(f, "swRiverVisible %d\n", impl->swRiverVisible ? 1 : 0);
-    fprintf(f, "instancedParticles %d\n", impl->instancedParticles ? 1 : 0);
-    fprintf(f, "windStateMode %d\n", impl->windStateMode ? 1 : 0);
-    fprintf(f, "tfSimulation %d\n", impl->tfSimulation ? 1 : 0);
-    fprintf(f, "vanAllenVisible %d\n", impl->vanAllenVisible ? 1 : 0);
-    fprintf(f, "westFordVisible %d\n", impl->westFordVisible ? 1 : 0);
-    fprintf(f, "wsprArcsVisible %d\n", impl->wsprVisible ? 1 : 0);
-    fprintf(f, "cmeLayerVisible %d\n", impl->cmeVisible ? 1 : 0);
-    fprintf(f, "whistlerVisible %d\n", impl->whistlerVisible ? 1 : 0);
-    fprintf(f, "satellitesVisible %d\n", impl->satVisible ? 1 : 0);   // Lote 4A
-    fprintf(f, "satellites_group %s\n", impl->satGroups.c_str());      // C2b
-    fprintf(f, "swArrowsVisible %d\n", impl->swArrowsVisible ? 1 : 0);
-    fprintf(f, "swArrowMode %d\n", impl->swArrowMode);
-    fprintf(f, "swArrowScale %g\n", (double)impl->swArrowScale);
-    fprintf(f, "faradayVisible %d\n", impl->faradayVisible ? 1 : 0);
-    fprintf(f, "faradayMode %d\n", impl->faradayMode);
-    fprintf(f, "faradayScale %g\n", (double)impl->faradayScale);
-    fprintf(f, "auroraVisible %d\n", impl->auroraVisible ? 1 : 0);
-    fprintf(f, "auroraCurtainsEnabled %d\n", impl->auroraCurtainsEnabled ? 1 : 0);
-    fprintf(f, "dLayerEnabled %d\n", impl->dLayerEnabled ? 1 : 0);
-    fprintf(f, "plasmaEnabled %d\n", impl->plasmaEnabled ? 1 : 0);
-    fprintf(f, "anomalyEnabled %d\n", impl->anomalyEnabled ? 1 : 0);
-    fprintf(f, "toiEnabled %d\n", impl->toiEnabled ? 1 : 0);
-    fprintf(f, "heliosphereView %d\n", impl->heliosphereView ? 1 : 0);
-    fprintf(f, "probeMarkersEnabled %d\n", impl->probeMarkersEnabled ? 1 : 0);
-    fprintf(f, "moonCrossingEnabled %d\n", impl->moonCrossingEnabled ? 1 : 0);
-    fprintf(f, "es3dEnabled %d\n", impl->es3dEnabled ? 1 : 0);
-    fprintf(f, "tecVisible %d\n", impl->tecVisible ? 1 : 0);
-    fprintf(f, "giroStationsVisible %d\n", impl->giroStationsVisible ? 1 : 0);
-    fprintf(f, "cineSpeed %g\n", (double)impl->cineSpeed);
-    fprintf(f, "replaySpeed %g\n", (double)impl->replaySpeed);
-    fprintf(f, "volumeVisible %d\n", impl->volumeVisible ? 1 : 0);
-    fprintf(f, "pipVisible %d\n", impl->pipVisible ? 1 : 0);
-    fprintf(f, "volumeMode %d\n", impl->volumeMode);
-    fprintf(f, "isoBands %d\n", impl->isoBands ? 1 : 0);
-    fprintf(f, "sliceSrc %d\n", impl->sliceSrc);
-    fprintf(f, "sliceLatA %g\n", (double)impl->sliceLatA);
-    fprintf(f, "sliceLonA %g\n", (double)impl->sliceLonA);
-    fprintf(f, "sliceLatB %g\n", (double)impl->sliceLatB);
-    fprintf(f, "sliceLonB %g\n", (double)impl->sliceLonB);
-    fprintf(f, "labelsVisible %d\n", impl->labelsVisible ? 1 : 0);
-    fprintf(f, "explodeFactor %g\n", (double)impl->explodeFactor);
-    fprintf(f, "peakShellVisible %d\n", impl->peakShellVisible ? 1 : 0);
-    fprintf(f, "tecColVisible %d\n", impl->tecColVisible ? 1 : 0);
-    fprintf(f, "volumeOpacity %g\n", (double)impl->volumeOpacity);
-    fprintf(f, "sliceOn %d\n", impl->sliceOn ? 1 : 0);
-    fprintf(f, "camRX %g\n", (double)impl->camera.rotateX);
-    fprintf(f, "camRY %g\n", (double)impl->camera.rotateY);
-    fprintf(f, "camDist %g\n", (double)impl->camera.distance);
-    fprintf(f, "pinned %s\n", impl->pinnedCode.empty() ? "-" : impl->pinnedCode.c_str());
+        std::string out;
+    out.reserve(4096);
+    auto emit = [&out](const char* fmt, ...) {
+        va_list ap;
+        va_start(ap, fmt);
+        int n = std::vsnprintf(nullptr, 0, fmt, ap);
+        va_end(ap);
+        if (n <= 0) return;
+        std::string buf((size_t)n + 1, '\0');
+        va_start(ap, fmt);
+        std::vsnprintf(buf.data(), buf.size(), fmt, ap);
+        va_end(ap);
+        out.append(buf.data(), (size_t)n);
+    };
+    emit("ionolive2\n");   // M1: bloomIntensity lineal (v1 = cuadratica)
+    emit("mapVariable %d\n", impl->mapVariable);
+    emit("manualColormap %d\n", impl->manualColormap);
+    emit("colormapOverride %d\n", impl->colormapOverride ? 1 : 0);
+    emit("tecOpacity %g\n", (double)impl->tecOpacity);
+    emit("altKm %g\n", (double)impl->altKm);
+    emit("giroMode %d\n", impl->giroMode);
+    emit("giroPointSize %g\n", (double)impl->giroPointSize);
+    emit("aurOpacity %g\n", (double)impl->aurOpacity);
+    emit("showEarth %d\n", impl->showEarth ? 1 : 0);
+    emit("showTerminator %d\n", impl->terminatorVisible ? 1 : 0);
+    emit("showAtmosphere %d\n", impl->showAtmosphere ? 1 : 0);
+    emit("atmoQuality %d\n", impl->atmoQuality);      // M6 (plan 9.4)
+    emit("physicalSkyEnabled %d\n", impl->physicalSkyEnabled ? 1 : 0);
+    emit("atmoIntensity %g\n", (double)impl->atmoIntensity);
+    emit("showStars %d\n", impl->showStars ? 1 : 0);
+    emit("nightLevel %g\n", (double)impl->nightLevel);
+    emit("cloudAmt %g\n", (double)impl->cloudAmt);
+    emit("bloomEnabled %d\n", impl->bloomEnabled ? 1 : 0);
+    emit("bloomThreshold %g\n", (double)impl->bloomThreshold);
+    emit("bloomIntensity %g\n", (double)impl->bloomIntensity);
+    emit("bloomStrength %g\n", (double)impl->bloomStrength);
+    emit("toneMap %d\n", impl->toneMap ? 1 : 0);
+    emit("godraysEnabled %d\n", impl->godraysEnabled ? 1 : 0);   // M'-2
+    emit("exposure %g\n", (double)impl->exposure);
+    emit("cinematicGrade %d\n", impl->cinematicGrade ? 1 : 0);
+    emit("gradeGrain %g\n", (double)impl->gradeGrain);
+    emit("gradeVignette %g\n", (double)impl->gradeVignette);
+    emit("gradeCA %g\n", (double)impl->gradeCA);
+    emit("lut3dEnabled %d\n", impl->lut3dEnabled ? 1 : 0);
+    emit("dofEnabled %d\n", impl->dofEnabled ? 1 : 0);
+    emit("dofStrength %g\n", (double)impl->dofStrength);
+    emit("lutContrast %g\n", (double)impl->lutContrast);
+    emit("lutSaturation %g\n", (double)impl->lutSaturation);
+    emit("lutLift %g\n", (double)impl->lutLift);
+    emit("bloomMipEnabled %d\n", impl->bloomMipEnabled ? 1 : 0);
+    emit("msaaSamples %d\n", impl->msaaSamples);
+    emit("reliefOn %d\n", impl->reliefOn ? 1 : 0);
+    emit("reliefAmp %g\n", (double)impl->reliefAmp);
+    emit("stormSwell %d\n", impl->stormSwell ? 1 : 0);
+    emit("outerShell %d\n", impl->outerShell ? 1 : 0);
+    emit("shellOpacity %g\n", (double)impl->shellOpacity);
+    emit("shellColormap %d\n", impl->shellColormap);
+    emit("refShellsVisible %d\n", impl->refShellsVisible ? 1 : 0);
+    emit("dstRingVisible %d\n", impl->dstRingVisible ? 1 : 0);
+    emit("electrojetVisible %d\n", impl->electrojetVisible ? 1 : 0);
+    emit("greylineVisible %d\n", impl->greylineVisible ? 1 : 0);
+    emit("magnetosphereVisible %d\n", impl->magnetosphereVisible ? 1 : 0);
+    emit("thickFieldLines %d\n", impl->thickFieldLines ? 1 : 0);
+    emit("temporalAccum %d\n", impl->temporalAccum ? 1 : 0);
+    emit("swRiverVisible %d\n", impl->swRiverVisible ? 1 : 0);
+    emit("instancedParticles %d\n", impl->instancedParticles ? 1 : 0);
+    emit("windStateMode %d\n", impl->windStateMode ? 1 : 0);
+    emit("tfSimulation %d\n", impl->tfSimulation ? 1 : 0);
+    emit("vanAllenVisible %d\n", impl->vanAllenVisible ? 1 : 0);
+    emit("westFordVisible %d\n", impl->westFordVisible ? 1 : 0);
+    emit("wsprArcsVisible %d\n", impl->wsprVisible ? 1 : 0);
+    emit("cmeLayerVisible %d\n", impl->cmeVisible ? 1 : 0);
+    emit("whistlerVisible %d\n", impl->whistlerVisible ? 1 : 0);
+    emit("satellitesVisible %d\n", impl->satVisible ? 1 : 0);   // Lote 4A
+    emit("satellites_group %s\n", impl->satGroups.c_str());      // C2b
+    emit("swArrowsVisible %d\n", impl->swArrowsVisible ? 1 : 0);
+    emit("swArrowMode %d\n", impl->swArrowMode);
+    emit("swArrowScale %g\n", (double)impl->swArrowScale);
+    emit("faradayVisible %d\n", impl->faradayVisible ? 1 : 0);
+    emit("faradayMode %d\n", impl->faradayMode);
+    emit("faradayScale %g\n", (double)impl->faradayScale);
+    emit("auroraVisible %d\n", impl->auroraVisible ? 1 : 0);
+    emit("auroraCurtainsEnabled %d\n", impl->auroraCurtainsEnabled ? 1 : 0);
+    emit("dLayerEnabled %d\n", impl->dLayerEnabled ? 1 : 0);
+    emit("plasmaEnabled %d\n", impl->plasmaEnabled ? 1 : 0);
+    emit("anomalyEnabled %d\n", impl->anomalyEnabled ? 1 : 0);
+    emit("toiEnabled %d\n", impl->toiEnabled ? 1 : 0);
+    emit("heliosphereView %d\n", impl->heliosphereView ? 1 : 0);
+    emit("probeMarkersEnabled %d\n", impl->probeMarkersEnabled ? 1 : 0);
+    emit("moonCrossingEnabled %d\n", impl->moonCrossingEnabled ? 1 : 0);
+    emit("es3dEnabled %d\n", impl->es3dEnabled ? 1 : 0);
+    emit("tecVisible %d\n", impl->tecVisible ? 1 : 0);
+    emit("giroStationsVisible %d\n", impl->giroStationsVisible ? 1 : 0);
+    emit("cineSpeed %g\n", (double)impl->cineSpeed);
+    emit("replaySpeed %g\n", (double)impl->replaySpeed);
+    emit("volumeVisible %d\n", impl->volumeVisible ? 1 : 0);
+    emit("pipVisible %d\n", impl->pipVisible ? 1 : 0);
+    emit("volumeMode %d\n", impl->volumeMode);
+    emit("isoBands %d\n", impl->isoBands ? 1 : 0);
+    emit("sliceSrc %d\n", impl->sliceSrc);
+    emit("sliceLatA %g\n", (double)impl->sliceLatA);
+    emit("sliceLonA %g\n", (double)impl->sliceLonA);
+    emit("sliceLatB %g\n", (double)impl->sliceLatB);
+    emit("sliceLonB %g\n", (double)impl->sliceLonB);
+    emit("labelsVisible %d\n", impl->labelsVisible ? 1 : 0);
+    emit("explodeFactor %g\n", (double)impl->explodeFactor);
+    emit("peakShellVisible %d\n", impl->peakShellVisible ? 1 : 0);
+    emit("tecColVisible %d\n", impl->tecColVisible ? 1 : 0);
+    emit("volumeOpacity %g\n", (double)impl->volumeOpacity);
+    emit("sliceOn %d\n", impl->sliceOn ? 1 : 0);
+    emit("camRX %g\n", (double)impl->camera.rotateX);
+    emit("camRY %g\n", (double)impl->camera.rotateY);
+    emit("camDist %g\n", (double)impl->camera.distance);
+    emit("pinned %s\n", impl->pinnedCode.empty() ? "-" : impl->pinnedCode.c_str());
     // Cache configurable: persistir SOLO si difiere del defecto ("cache");
     // guardar siempre congelaria el defecto en los cfg existentes si cambiara.
     if (paths::cacheRootString() != "cache")
-        fprintf(f, "cacheDir %s\n", paths::cacheRootString().c_str());
-    fprintf(f, "hfTraceVisible %d\n", impl->hfTraceVisible ? 1 : 0);   // M8 (plan 11.4)
-    fprintf(f, "hfFreqMHz %g\n", (double)impl->hfFreqMHz);
-    fprintf(f, "sunVisible %d\n", impl->sunVisible ? 1 : 0);   // M11
-    fprintf(f, "sunProduct %d\n", impl->sunProduct);   // M11
-    fprintf(f, "sunWinX %g\n", (double)impl->sunGeom.x);   // M11
-    fprintf(f, "sunWinY %g\n", (double)impl->sunGeom.y);   // M11
-    fprintf(f, "sunWinW %g\n", (double)impl->sunGeom.w);   // M11
-    fprintf(f, "sunWinH %g\n", (double)impl->sunGeom.h);   // M11
-    fprintf(f, "geoPanelOpen %d\n", impl->geoPanelOpen ? 1 : 0);   // Lote 3
-    fprintf(f, "geoWinX %g\n", (double)impl->geoGeom.x);   // Lote 3
-    fprintf(f, "geoWinY %g\n", (double)impl->geoGeom.y);
-    fprintf(f, "geoWinW %g\n", (double)impl->geoGeom.w);
-    fprintf(f, "geoWinH %g\n", (double)impl->geoGeom.h);
-    fprintf(f, "solarPanelOpen %d\n", impl->solarPanelOpen ? 1 : 0);   // Lote 4B
-    fprintf(f, "solWinX %g\n", (double)impl->solGeom.x);
-    fprintf(f, "solWinY %g\n", (double)impl->solGeom.y);
-    fprintf(f, "solWinW %g\n", (double)impl->solGeom.w);
-    fprintf(f, "solWinH %g\n", (double)impl->solGeom.h);
-    fprintf(f, "parkerPanelOpen %d\n", impl->parkerPanelOpen ? 1 : 0);   // Lote 5D
-    fprintf(f, "parkWinX %g\n", (double)impl->parkGeom.x);
-    fprintf(f, "parkWinY %g\n", (double)impl->parkGeom.y);
-    fprintf(f, "parkWinW %g\n", (double)impl->parkGeom.w);
-    fprintf(f, "parkWinH %g\n", (double)impl->parkGeom.h);
-    fprintf(f, "voyagerPanelOpen %d\n", impl->voyagerPanelOpen ? 1 : 0);   // Lote 5B
-    fprintf(f, "voyWinX %g\n", (double)impl->voyagerGeom.x);
-    fprintf(f, "voyWinY %g\n", (double)impl->voyagerGeom.y);
-    fprintf(f, "voyWinW %g\n", (double)impl->voyagerGeom.w);
-    fprintf(f, "voyWinH %g\n", (double)impl->voyagerGeom.h);
-    fprintf(f, "tecCacheEnabled %d\n", impl->tecCacheEnabled ? 1 : 0);   // M10
-    fprintf(f, "tecCacheMaxAgeH %g\n", (double)impl->tecCacheMaxAgeH);   // M10
-    fprintf(f, "tecDepthSlots %d\n", glotbf::kDepth72h);   // DW.17: siempre maximo
-    fclose(f);
+        emit("cacheDir %s\n", paths::cacheRootString().c_str());
+    emit("hfTraceVisible %d\n", impl->hfTraceVisible ? 1 : 0);   // M8 (plan 11.4)
+    emit("hfFreqMHz %g\n", (double)impl->hfFreqMHz);
+    emit("sunVisible %d\n", impl->sunVisible ? 1 : 0);   // M11
+    emit("sunProduct %d\n", impl->sunProduct);   // M11
+    emit("sunWinX %g\n", (double)impl->sunGeom.x);   // M11
+    emit("sunWinY %g\n", (double)impl->sunGeom.y);   // M11
+    emit("sunWinW %g\n", (double)impl->sunGeom.w);   // M11
+    emit("sunWinH %g\n", (double)impl->sunGeom.h);   // M11
+    emit("geoPanelOpen %d\n", impl->geoPanelOpen ? 1 : 0);   // Lote 3
+    emit("geoWinX %g\n", (double)impl->geoGeom.x);   // Lote 3
+    emit("geoWinY %g\n", (double)impl->geoGeom.y);
+    emit("geoWinW %g\n", (double)impl->geoGeom.w);
+    emit("geoWinH %g\n", (double)impl->geoGeom.h);
+    emit("solarPanelOpen %d\n", impl->solarPanelOpen ? 1 : 0);   // Lote 4B
+    emit("solWinX %g\n", (double)impl->solGeom.x);
+    emit("solWinY %g\n", (double)impl->solGeom.y);
+    emit("solWinW %g\n", (double)impl->solGeom.w);
+    emit("solWinH %g\n", (double)impl->solGeom.h);
+    emit("parkerPanelOpen %d\n", impl->parkerPanelOpen ? 1 : 0);   // Lote 5D
+    emit("parkWinX %g\n", (double)impl->parkGeom.x);
+    emit("parkWinY %g\n", (double)impl->parkGeom.y);
+    emit("parkWinW %g\n", (double)impl->parkGeom.w);
+    emit("parkWinH %g\n", (double)impl->parkGeom.h);
+    emit("voyagerPanelOpen %d\n", impl->voyagerPanelOpen ? 1 : 0);   // Lote 5B
+    emit("voyWinX %g\n", (double)impl->voyagerGeom.x);
+    emit("voyWinY %g\n", (double)impl->voyagerGeom.y);
+    emit("voyWinW %g\n", (double)impl->voyagerGeom.w);
+    emit("voyWinH %g\n", (double)impl->voyagerGeom.h);
+    emit("tecCacheEnabled %d\n", impl->tecCacheEnabled ? 1 : 0);   // M10
+    emit("tecCacheMaxAgeH %g\n", (double)impl->tecCacheMaxAgeH);   // M10
+    emit("tecDepthSlots %d\n", glotbf::kDepth72h);   // DW.17: siempre maximo
+        if (!settings::atomicWriteText(settings::settingsPath(), out)) return;
+
 }
 
 void App::applyCacheDirectory() {
     // Primera lectura de settings.cfg del arranque: SOLO la clave cacheDir
     // (el resto lo aplica loadSettings mas tarde, con la GUI ya disponible).
-    FILE* f = fopen("settings.cfg", "r");
-    if (!f) return;
-    char line[1024];
-    while (fgets(line, sizeof(line), f)) {
+    for (const std::string& line : settings::readAllLines(settings::settingsPath())) {
         std::string dir;
-        if (appcfg::parseCacheDirLine(line, dir)) {
+        if (appcfg::parseCacheDirLine(line.c_str(), dir)) {
             paths::setCacheRoot(dir);
             break;
         }
     }
-    fclose(f);
 }
 
 void App::loadSettings() {
-    FILE* f = fopen("settings.cfg", "r");
+    const std::string cfgPath = settings::settingsPath();
+    FILE* f = fopen(cfgPath.c_str(), "r");
     std::string dirBuf;   // raiz del cache (Paths.h): ruta con espacios posibles
     if (!f) return;
     char tag[32] = {0};
@@ -3334,30 +3358,32 @@ void App::loadSettings() {
     } else if (std::string(tag).find("ionolive1") != std::string::npos) {
         legacyBloom = true;
     } else { fclose(f); return; }
+    fclose(f);
     char key[64];
     double v;
     auto clB = [](double x) { return x != 0.0; };
-    char line[128];
-    while (fgets(line, sizeof(line), f)) {
-        if (sscanf(line, "pinned %63s", key) == 1) {
+    const std::vector<std::string> cfgLines = settings::readAllLines(cfgPath);
+    for (size_t li = 1; li < cfgLines.size(); ++li) {
+        const std::string& line = cfgLines[li];
+        if (sscanf(line.c_str(), "pinned %63s", key) == 1) {
             if (std::string(key) != "-") impl->pinnedCode = key;
             continue;
         }
         // C2b: valor de TEXTO (lista de grupos), no numerico. setGroups
         // descarta claves desconocidas y vuelve a `active` si no queda ninguna.
         char gbuf[64];
-        if (sscanf(line, "satellites_group %63s", gbuf) == 1) {
+        if (sscanf(line.c_str(), "satellites_group %63s", gbuf) == 1) {
             impl->satGroups = gbuf;
             impl->satAdapter.setGroups(splitGroups(impl->satGroups));
             continue;
         }
         // Cache configurable: raiz de la familia "cache" (Paths.h). Idempotente
         // con applyCacheDirectory (el reload de la GUI re-aplica la misma ruta).
-        if (appcfg::parseCacheDirLine(line, dirBuf)) {
+        if (appcfg::parseCacheDirLine(line.c_str(), dirBuf)) {
             paths::setCacheRoot(dirBuf);
             continue;
         }
-        if (sscanf(line, "%63s %lf", key, &v) != 2) continue;
+        if (sscanf(line.c_str(), "%63s %lf", key, &v) != 2) continue;
         std::string k = key;
         if (k == "mapVariable") impl->mapVariable = glm::clamp((int)v, 0, 11);  // M-IRTAM-F2 (P4: 8-9 IRTAM; B0B1: 10-11)
         else if (k == "manualColormap") impl->manualColormap = glm::clamp((int)v, 0, 3);
@@ -3542,7 +3568,6 @@ void App::loadSettings() {
         if (!keys.empty()) impl->satAdapter.setGroups(keys);
         impl->satGroups = joinGroups(impl->satAdapter.groups());
     }
-    fclose(f);
     printf("[App] settings.cfg loaded\n");
 }
 
@@ -3929,6 +3954,50 @@ static void evalAlertRules(alerts::Engine& eng,
     if (utc <= 0.0) return;
     in.utc = utc;
     eng.evaluate(in);
+}
+
+void App::volumeWorker() {
+    // DW.52-S10: construccion del volumen fuera del hilo de render.
+    for (;;) {
+        VolumeBuildKey key;
+        std::vector<StationSample> samples;
+        glm::vec3 sd(1.0f, 0.0f, 0.0f);
+        double ep = 0.0, f107 = 120.0, flare = 1.0;
+        {
+            std::unique_lock<std::mutex> lk(impl->volMutex);
+            impl->volCv.wait(lk, [this] { return impl->volStop || impl->volPending; });
+            if (impl->volStop) return;
+            key = impl->volKey;
+            samples = impl->volSamples;
+            sd = impl->volSun;
+            ep = impl->volEpoch;
+            f107 = impl->volF107;
+            flare = impl->volFlare;
+            impl->volPending = false;
+        }
+        auto profs = interpLayerProfiles(samples, 72, 72, sd, ep, f107);
+        applyDayNight(profs, 72, 72, sd.x, sd.y, sd.z);
+        auto build = std::make_shared<VolumeBuild>();
+        build->vol = buildDensityVolume(profs, 72, 72, 60, 60.0f, 700.0f,
+                                        sd.x, sd.y, sd.z, flare);
+        build->vol.timestamp = ep;
+        build->pk = extractPeakGrids(build->vol);
+        build->tecModel.width = build->flatH.width = build->vol.lonRes;
+        build->tecModel.height = build->flatH.height = build->vol.latRes;
+        build->tecModel.values.reserve((size_t)build->vol.lonRes * build->vol.latRes);
+        build->flatH.values.reserve((size_t)build->vol.lonRes * build->vol.latRes);
+        for (int la = 0; la < build->vol.latRes; ++la)
+            for (int lo = 0; lo < build->vol.lonRes; ++lo) {
+                build->tecModel.values.push_back(integrateTEC(build->vol, la, lo));
+                build->flatH.values.push_back(300.0f);
+            }
+        build->tecModel.valid = build->flatH.valid = build->vol.valid;
+        build->tecModel.timestamp = build->flatH.timestamp = build->vol.timestamp;
+        {
+            std::lock_guard<std::mutex> lk(impl->volMutex);
+            impl->volPublished = build;
+        }
+    }
 }
 
 void App::consumeBundles() {
@@ -7368,6 +7437,10 @@ void App::render() {
 void App::shutdown() {
     saveSettings();
     impl->shutdownRequested.store(true);
+    { std::lock_guard<std::mutex> lk(impl->volMutex);
+      impl->volStop = true; }
+    impl->volCv.notify_all();
+    if (impl->volThread.joinable()) impl->volThread.join();
     if (impl->fetchThread.joinable()) impl->fetchThread.join();
     // M0.2: esperar las precargas ANTES de destruir impl (leen impl).
     if (impl->histPreloadThread.joinable()) impl->histPreloadThread.join();

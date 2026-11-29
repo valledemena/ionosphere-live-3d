@@ -618,3 +618,7 @@ add_test(NAME solar_wind_delay COMMAND test_solar_wind_delay)
 add_executable(test_igrf_full tests/test_igrf_full.cpp src/Data/IrtamGridEval.cpp src/Data/IrtamCoeffParse.cpp)
 target_include_directories(test_igrf_full PRIVATE src libs/glm libs/glad/include)
 add_test(NAME igrf_full COMMAND test_igrf_full)
+# DW.53-S11: persistencia atomica de settings.cfg (puro, sin GL ni red).
+add_executable(test_settings_atomic tests/test_settings_atomic.cpp)
+target_include_directories(test_settings_atomic PRIVATE src)
+add_test(NAME settings_atomic COMMAND test_settings_atomic)
