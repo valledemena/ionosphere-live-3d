@@ -8,6 +8,7 @@
 #include "Data/RadioPropagationAdapter.h"
 #include "Ionosphere/GridLayer.h"
 #include "Ionosphere/LayerProfile.h"
+#include "Utils/GridDistance.h"
 #include "Ionosphere/DensityVolume.h"
 #include "Utils/GiroHelpers.h"
 
@@ -53,12 +54,8 @@ static GridData giroInterpGrid(const std::vector<StationSample>& samples, int va
             float lonG = -180.0f + cellLon * lonIdx;
             double wSum = wBg, vSum = (double)wBg * med;
             for (const auto& p : pts) {
-                float dlat = p.latDeg - latG;
-                float dlon = p.lonDeg - lonG;
-                if (dlon > 180.0f) dlon -= 360.0f;
-                if (dlon < -180.0f) dlon += 360.0f;
-                // distancia angular aproximada (grados)
-                float d = sqrtf(dlat * dlat + dlon * dlon);
+                const float d = (float)geo::gridDistanceDeg(
+                    latG, lonG, (double)p.latDeg, (double)p.lonDeg);
                 if (d > maxDist) continue;
                 float val = giroValueOf(p, var);
                 if (val <= 0.0f) continue;
@@ -191,7 +188,7 @@ static std::vector<LayerProfile> interpLayerProfiles(const std::vector<StationSa
             // TODAS las estaciones validas, no solo las de radio.
             double nearDeg = 180.0;
             for (const auto& p : pts) {
-                double d = havDeg(latG, lonG, (double)p.latDeg, (double)p.lonDeg);
+                double d = geo::gridDistanceDeg(latG, lonG, (double)p.latDeg, (double)p.lonDeg);
                 if (d < nearDeg) nearDeg = d;
                 if (d > maxDist) continue;
                 double w = 1.0 / (d * d + 0.5);

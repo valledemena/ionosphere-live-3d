@@ -6,8 +6,9 @@
 // usa MODIP (irtameval::igrfDip, IGRF-14 NMAX=13, marco Tierra) y el
 // cenit solar calculado del UTC. Coeficientes declarados aqui:
 //   A(F10.7) = 4.0 + 0.03*(F107-100)   [MHz]
-//   g(|modip|) = 0.6 + 0.4*sat(|modip|/90)
-//   foF2_bg = A * g * sqrt(max(0, cos(chi)))
+//   g(|modip|) = 1.0 - 0.4*sat(|modip|/90)  // DECRECIENTE (S4)
+//   foF2_bg = A * g * (0.30 + 0.70*sqrt(max(0, cos(chi))))
+// Fondo EMPIRICO NO VALIDADO (no P.1239); suelo nocturno > 0.
 // El residuo observado-fondo se interpola IDW (radio 50 grados, peso de
 // fondo debil 0.004 como en giroInterpGrid) y se suma al fondo.
 //
@@ -24,6 +25,7 @@
 #include "Data/GiroAdapter.h"
 #include "Data/IrtamGridEval.h"
 #include "Ionosphere/GridLayer.h"
+#include "Utils/GridDistance.h"
 
 namespace idwres {
 
@@ -68,11 +70,26 @@ inline float modipAt(double latDeg, double lonDeg, double utcSeconds) {
     return (float)x;
 }
 
+// Peso empirico decreciente con |MODIP| (cresta ecuatorial > altas lat).
+inline float modipWeight(float modipAbsDeg) {
+    return 1.0f - 0.4f * std::min(1.0f, std::fabs(modipAbsDeg) / 90.0f);
+}
+
 inline float climatologyFoF2(double latDeg, double lonDeg, double utcSeconds, float f107) {
     const float a = 4.0f + 0.03f * (f107 - 100.0f);
-    const float g = 0.6f + 0.4f * std::min(1.0f, std::fabs(modipAt(latDeg, lonDeg, utcSeconds)) / 90.0f);
+    // Cresta ecuatorial diurna > altas latitudes: g DECRECE con |MODIP|.
+    const float g = modipWeight(modipAt(latDeg, lonDeg, utcSeconds));
     const float cz = solarZenithCos(utcSeconds, latDeg, lonDeg);
-    return a * g * std::sqrt(cz);
+    // Suelo nocturno finito y != 0 (antes sqrt(cosChi) daba 0).
+    return a * g * (0.30f + 0.70f * std::sqrt(cz));
+}
+
+// Fondo hmF2 empirico para la variante 2 del IDW de residuo.
+inline float climatologyHmF2(double latDeg, double lonDeg, double utcSeconds) {
+    const float lat = std::fabs((float)latDeg);
+    const float cz = solarZenithCos(utcSeconds, latDeg, lonDeg);
+    const float t = std::min(1.0f, std::max(0.0f, (cz + 0.12f) / 0.27f));
+    return (300.0f + 0.2f * lat) * (1.0f - t) + (250.0f - 0.35f * lat) * t;
 }
 
 // Reglas declaradas (DW.35): exclusion de estaciones !valid o stale;
@@ -163,17 +180,53 @@ inline GridData giroResidualGrid(const std::vector<StationSample>& samples,
             float wsum = kBgWeight;
             float rsum = 0.0f;
             for (size_t i = 0; i < pts.size(); ++i) {
-                float dlat = lat - pts[i]->latDeg;
-                float dlon = lon - pts[i]->lonDeg;
-                while (dlon > 180.0f) dlon -= 360.0f;
-                while (dlon < -180.0f) dlon += 360.0f;
-                const float d = std::sqrt(dlat * dlat + dlon * dlon * 0.25f);
+                const float d = (float)geo::gridDistanceDeg(
+                    lat, lon, (double)pts[i]->latDeg, (double)pts[i]->lonDeg);
                 if (d > kRadiusDeg) continue;
                 const float wt = 1.0f / (1.0f + d * d);
                 wsum += wt;
                 rsum += wt * resi[i];
             }
             g.values[latIdx * w + lonIdx] = climatologyFoF2(lat, lon, utcSeconds, f107) + rsum / wsum;
+        }
+    }
+    g.valid = true;
+    return g;
+}
+
+// DW.56-S4: misma maquinaria para hmF2 (var 2), fondo empirico.
+inline GridData giroResidualGridVar(const std::vector<StationSample>& samples,
+                                    double utcSeconds, float f107, int w, int h,
+                                    int var) {
+    if (var == 0) return giroResidualGrid(samples, utcSeconds, f107, w, h);
+    GridData g;
+    g.width = w; g.height = h;
+    g.values.assign((size_t)w * h, 0.0f);
+    g.timestamp = utcSeconds;
+    g.valid = false;
+    if (var != 2 || w <= 0 || h <= 0) return g;
+    std::vector<const StationSample*> pts;
+    for (const auto& s : samples)
+        if (s.valid && !s.stale && s.hmF2 > 0.0f) pts.push_back(&s);
+    if (pts.empty()) return g;
+    std::vector<float> resi(pts.size());
+    for (size_t i = 0; i < pts.size(); ++i)
+        resi[i] = pts[i]->hmF2 - climatologyHmF2(pts[i]->latDeg, pts[i]->lonDeg, utcSeconds);
+    const float cellLat = 180.0f / h, cellLon = 360.0f / w;
+    for (int y = 0; y < h; ++y) {
+        const float lat = -90.0f + (y + 0.5f) * cellLat;
+        for (int x = 0; x < w; ++x) {
+            const float lon = -180.0f + (x + 0.5f) * cellLon;
+            float wsum = kBgWeight, rsum = 0.0f;
+            for (size_t i = 0; i < pts.size(); ++i) {
+                const float d = (float)geo::gridDistanceDeg(lat, lon,
+                    (double)pts[i]->latDeg, (double)pts[i]->lonDeg);
+                if (d > kRadiusDeg) continue;
+                const float wt = 1.0f / (1.0f + d * d);
+                wsum += wt; rsum += wt * resi[i];
+            }
+            g.values[(size_t)y * w + x] =
+                climatologyHmF2(lat, lon, utcSeconds) + rsum / wsum;
         }
     }
     g.valid = true;

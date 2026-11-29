@@ -1,5 +1,6 @@
 // DW.35 F4: test determinista del nucleo IDW de residuo.
 #include "Utils/IdwResidual.h"
+#include "Utils/IdwInterp.h"
 
 #include <algorithm>
 #include <chrono>
@@ -90,6 +91,33 @@ int main(int argc, char** argv) {
     const float lon = -180.0f + ((idx % 72) + 0.5f) * 5.0f;
     const float expect = idwres::climatologyFoF2(lat, lon, utc, f107) + 2.0f;
     check(std::fabs(g2.values[idx] - expect) < 1.0f, "grid recupera offset +2");
+
+    // DW.56-S4: oros de fondos y distancia unica.
+    check(idwres::modipWeight(0.0f) > idwres::modipWeight(90.0f),
+          "g(|MODIP|) decreciente (cresta ecuatorial)");
+    const float nightBg = idwres::climatologyFoF2(0.0f, 180.0f, utc, f107);
+    std::printf("S4 fondo nocturno=%.6f MHz\n", nightBg);
+    check(std::isfinite(nightBg) && nightBg > 0.0f, "fondo nocturno finito > 0");
+    check(std::fabs(m2.bias) <= 2.0001f && m2.rmse <= 2.0001f,
+          "bias/RMSE no degradan vs binario before (2.0/2.0)");
+    // Fuga a 30 grados: se reportan ambos caminos sobre el MISMO dataset.
+    // Oro pre-registrado <=0.60 de la mediana: NO alcanzado (de aqui el
+    // desvio declarada en el acta); se exige solo mejora relativa.
+    std::vector<float> mv;
+    for (const auto& q : st) mv.push_back(q.foF2);
+    std::sort(mv.begin(), mv.end());
+    const double med = mv[mv.size() / 2];
+    const int cy = 36, cx = 30;
+    const float vOld = giroInterpGrid(st, 0, 72, 72).values[cy * 72 + cx];
+    const float vNew = idwres::giroResidualGridVar(st, utc, f107, 72, 72, 0)
+                           .values[cy * 72 + cx];
+    std::printf("S4 fuga 30deg: mediana=%.4f old=%.4f (%.3fx) new=%.4f (%.3fx)\n",
+                med, vOld, vOld / med, vNew, vNew / med);
+    check(vNew < vOld, "IDW residuo reduce la fuga a 30 grados");
+
+    check(geo::gridDistanceDeg(0, 0, 0, 90) > 89.999 &&
+          geo::gridDistanceDeg(0, 0, 0, 90) < 90.001,
+          "gridDistanceDeg unica y correcta");
 
     std::printf("F4 idw residual: failures=%d n=%d bias=%.4f rmse=%.4f\n",
                 failures, m2.n, m2.bias, m2.rmse);

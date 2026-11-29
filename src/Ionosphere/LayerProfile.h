@@ -4,6 +4,7 @@
 #include <ctime>
 #include "Ionosphere/IonosondeLayer.h"   // StationPoint
 #include "Utils/TopsideProfile.h"       // DW.55-S3: topside unica
+#include "Utils/GridDistance.h"         // DW.56-S4: distancia unica
 
 // Perfil vertical de capas por estacion, derivado de los parametros medidos.
 // Fisica (ver docs/volumetric-density-spec.md):
@@ -214,15 +215,7 @@ inline double smoothstep(double a, double b, double x) {
 // Distancia gran circulo haversine en GRADOS (plan 8.1; R no importa,
 // solo el angulo). Sustituye la distancia plana del IDW de perfiles
 // (la plana tiene error grande en latitudes altas).
-inline double havDeg(double la1, double lo1, double la2, double lo2) {
-    const double kPi = 3.14159265358979323846;
-    const double d2r = kPi / 180.0;
-    double dla = (la2 - la1) * d2r, dlo = (lo2 - lo1) * d2r;
-    double a = std::sin(dla / 2.0) * std::sin(dla / 2.0) +
-               std::cos(la1 * d2r) * std::cos(la2 * d2r) *
-               std::sin(dlo / 2.0) * std::sin(dlo / 2.0);
-    return 2.0 * std::asin(std::min(1.0, std::sqrt(a))) / d2r;
-}
+using geo::havDeg;   // alias unico (GridDistance.h)
 
 // Dia del ano UTC (1..366) para el termino estacional del modelo.
 // Mismo patron gmtime que App.cpp (hilo principal / single-thread).
@@ -263,7 +256,8 @@ inline double modelFoF2(double cosChi, double latDeg, int doy, double f107) {
     // depresion invernal (N en invierno, S en verano) por inclinacion F2
     double seasonal = std::cos(((double)(doy - 172) / 365.0) * 2.0 * kPi) *
                       (latDeg > 0 ? 1.0 : -1.0);
-    fo *= 1.0 + 0.06 * seasonal * (lat / 90.0);
+    // DW.56-S4: anomalia invernal (antes subia en verano). Empirico no validado.
+    fo *= 1.0 - 0.06 * seasonal * (lat / 90.0);
     return fo * solar;
 }
 
