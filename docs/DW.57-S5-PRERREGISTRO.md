@@ -61,3 +61,33 @@ Nuevo `tests/test_grid_coords.cpp` (puro):
   antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — reservas del veredicto (incorporadas ANTES de ejecutar)
+
+Veredicto: CONFORME con reservas, GO no concedido.
+
+1. **Inversas y bordes**: `latToGridIndex(-90,n)=0`,
+   `latToGridIndex(+90,n)=n−1`, `lonToGridIndex(-180,n)=0`,
+   `lonToGridIndex(+180,n)=n−1`, con clamp y tolerancia exacta 1e-9
+   sobre el índice devuelto. Se fija ANTES de medir, no después.
+2. **Oro de celda sin cherry-picking**: con el mismo fixture (estación
+   en `(gridLat(i,72), gridLon(j,72))`) se reporta el desplazamiento en
+   índices **antes y después** para los cuatro consumidores:
+   `giroInterpGrid`, `idwres::giroResidualGridVar` var 0 y var 2, y
+   `HFTraceLayer::sampleGrid`. Antes: pico en celda vecina; después: 0.
+3. **cosChi**: se demuestra por lectura y test que
+   `interpLayerProfiles` y `buildDensityVolume` calculan `cosχ` con la
+   MISMA `gridLat`/`gridLon` (mismo vector solar y convención del
+   motor). Se reporta la diferencia numérica antes/después.
+4. **`sampleGrid`**: resta `0,5` a `fx`/`fy`, sin alterar el clamp ni
+   introducir wrap (S6 queda fuera), manteniendo el bilinear idéntico
+   salvo el offset de registro.
+5. **Puerta visual**: DW.48 V1 (mapa) y circuito HF con UI oculta, 18
+   campos, pares estrictos, contraste 3x3, manifiesto SHA256 y
+   veredicto por slice. Tras la incidencia de S4 se **conservan log y
+   PNG** y se cita la ruta; si desaparecen, la evidencia se declara
+   **NO VERIFICADA**. Sin reutilizar V6.
+6. **Coste**: 0 draws; `DRAW_GATE` no aplicable; frame NO MEDIBLE; sin
+   PASS; build rc=0 y `ctest` de 71 a 72 sin regresión.
+
+@IMPLEMENTADOR
