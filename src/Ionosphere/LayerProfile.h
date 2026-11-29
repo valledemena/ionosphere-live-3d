@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <ctime>
 #include "Ionosphere/IonosondeLayer.h"   // StationPoint
+#include "Utils/TopsideProfile.h"       // DW.55-S3: topside unica
 
 // Perfil vertical de capas por estacion, derivado de los parametros medidos.
 // Fisica (ver docs/volumetric-density-spec.md):
@@ -140,8 +141,9 @@ inline float evalNeTotal(const LayerProfile& p, float hKm, float cosChi, float f
         if (hKm <= p.hmF2) {
             NeF2 = f2Bottom(p, hKm);
         } else {
-            float Htop = 60.0f * (1.0f + (hKm - p.hmF2) / 300.0f);
-            NeF2 = p.NmF2 * expf(-(hKm - p.hmF2) / Htop);
+            NeF2 = (float)topside::topsideNeFromNm((double)p.NmF2,
+                                                  (double)(hKm - p.hmF2),
+                                                  topside::kH0);
         }
         if (NeF2 > best) { best = NeF2; if (hKm > f2FloorKm(p)) win = 3; }   // estricto: E gana su propio voxel pico
     }
@@ -184,8 +186,9 @@ inline float evalNeTotalWithFloor(const LayerProfile& p, float hKm, float cosChi
         if (hKm <= p.hmF2) {
             NeF2 = f2Bottom(p, hKm);
         } else {
-            float Htop = 60.0f * (1.0f + (hKm - p.hmF2) / 300.0f);
-            NeF2 = p.NmF2 * expf(-(hKm - p.hmF2) / Htop);
+            NeF2 = (float)topside::topsideNeFromNm((double)p.NmF2,
+                                                  (double)(hKm - p.hmF2),
+                                                  topside::kH0);
         }
         if (NeF2 > best) { best = NeF2; if (hKm > floorKm) win = 3; }   // estricto: E gana su propio voxel pico
     }

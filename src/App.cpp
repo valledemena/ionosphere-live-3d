@@ -1,6 +1,7 @@
 #include "App.h"
 #include "Utils/SettingsStore.h"
 #include "Utils/IgrfDipole.h"
+#include "Utils/TopsideProfile.h"
 #include "Utils/FieldFormat.h"
 #include "Utils/IrtamBracket.h"
 #include "Utils/IdwInterp.h"
@@ -3983,7 +3984,14 @@ void App::volumeWorker() {
         build->flatH.values.reserve((size_t)build->vol.lonRes * build->vol.latRes);
         for (int la = 0; la < build->vol.latRes; ++la)
             for (int lo = 0; lo < build->vol.lonRes; ++lo) {
-                build->tecModel.values.push_back(integrateTEC(build->vol, la, lo));
+                const LayerProfile& lp = profs[(size_t)la * build->vol.lonRes + lo];
+                const double addTec = (lp.hasF2 && lp.NmF2 > 0.0f)
+                    ? topside::topsideTecSegment((double)lp.NmF2,
+                          (double)lp.hmF2, 700.0, topside::kTopKm,
+                          20.0, topside::kH0)
+                    : 0.0;
+                build->tecModel.values.push_back(
+                    (float)(integrateTEC(build->vol, la, lo) + addTec));
                 build->flatH.values.push_back(300.0f);
             }
         build->tecModel.valid = build->flatH.valid = build->vol.valid;
@@ -5682,7 +5690,7 @@ void App::render() {
     if (ImGui::Checkbox("Model TEC", &impl->tecColVisible)) {
         impl->tecColShell.setVisible(impl->tecColVisible);
     }
-    if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("TEC integrated from the volume (model, flat at 300 km). Compare against measured GloTEC: ocean/night bias reveals the median background fill.");
+    if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("TEC model: volume 60-700 km plus NeQuick topside to 20000 km (flat at 300 km for display). Compare against measured GloTEC: ocean/night bias reveals the median background fill.");
     if (ImGui::Checkbox("Volumetric density", &impl->volumeVisible)) {
         impl->volumeLayer.setVisible(impl->volumeVisible);
     }
@@ -6922,7 +6930,7 @@ void App::render() {
         if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Hover to isolate this layer (solo).");
         if (impl->peakShell.isVisible()) ImGui::TextDisabled("F2peak [logNe] (plasma)");
         if (ImGui::IsItemHovered() && impl->peakShell.isVisible()) impl->legendSolo = App::Impl::SoloTarget::Peak;
-        if (impl->tecColShell.isVisible()) ImGui::TextDisabled("modelTEC [TECU] (viridis)");
+        if (impl->tecColShell.isVisible()) ImGui::TextDisabled("modelTEC [TECU] (viridis, <=20000 km)");
         if (ImGui::IsItemHovered() && impl->tecColShell.isVisible()) impl->legendSolo = App::Impl::SoloTarget::Model;
         if (impl->volumeLayer.isVisible()) {
             ImGui::Text("Volume [%s] (%s)", impl->volumeMode == 1 ? "chapman" : "logNe",

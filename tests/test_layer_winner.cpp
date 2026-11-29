@@ -61,8 +61,9 @@ static float evalRefMax(const LayerProfile& p, float hKm, float cosChi, int* w) 
             float x = (p.hmF2 - hKm) / B0;
             NeF2 = p.NmF2 * expf(-powf(x, p.B1)) / coshf(x);
         } else {
-            float Htop = 60.0f * (1.0f + (hKm - p.hmF2) / 300.0f);
-            NeF2 = p.NmF2 * expf(-(hKm - p.hmF2) / Htop);
+            NeF2 = (float)topside::topsideNeFromNm((double)p.NmF2,
+                                                  (double)(hKm - p.hmF2),
+                                                  topside::kH0);
         }
         if (NeF2 > best) { best = NeF2; win = 3; }
     }
