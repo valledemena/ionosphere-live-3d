@@ -3934,7 +3934,16 @@ void App::consumeBundles() {
         ++impl->watchBundles;
         if (t->grid.valid) {
             pushHistoryFrame(t->grid, t->grid.timestamp, t->simulated);
-            if (!impl->replayMode) updateMainGrid(t->grid);
+            // DW.44: acotar la reconstruccion de volumen a 1/60 s. El TEC
+            // vivo llega cada 5 min; el exceso de bundles de la preload
+            // no debe reconstruir el volumen en el hilo de render.
+            static double d44LastVol = -1.0;
+            const double d44Now = glfwGetTime();
+            if (!impl->replayMode &&
+                (d44LastVol < 0.0 || d44Now - d44LastVol > 60.0)) {
+                updateMainGrid(t->grid);
+                d44LastVol = d44Now;
+            }
         }
     }
     auto ix = impl->getIndices();
@@ -3957,7 +3966,15 @@ void App::consumeBundles() {
         impl->lastAurora = au;
         ++impl->watchBundles;
         if (au->grid.valid) impl->auroraLayer.updateFromGrid(au->grid);
-        if (au->grid.valid) impl->auroraCurtains.updateFromGrid(au->grid);
+        // DW.44: ~971 cortinas tardan ~50ms; Ovation se actualiza cada
+        // 30-90 min, asi que 60s de acotacion no pierde dato operativo.
+        static double d44LastCurtain = -1.0;
+        const double d44NowC = glfwGetTime();
+        if (au->grid.valid &&
+            (d44LastCurtain < 0.0 || d44NowC - d44LastCurtain > 60.0)) {
+            impl->auroraCurtains.updateFromGrid(au->grid);
+            d44LastCurtain = d44NowC;
+        }
     }
     auto rp = impl->getRadio();
     if (rp && rp != impl->lastRadio) {
