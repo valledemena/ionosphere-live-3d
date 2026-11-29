@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <glm/glm.hpp>
 #include "Ionosphere/LayerProfile.h"
+#include "Utils/GridCoords.h"
 #include "Ionosphere/GridLayer.h"   // GridData (layout 72x72 compartido)
 
 // Volumen de densidad electronica para raymarching.
@@ -32,10 +33,10 @@ inline void applyDayNight(std::vector<LayerProfile>& profiles, int lonRes, int l
         return t * t * (3.0f - 2.0f * t);
     };
     for (int latIdx = 0; latIdx < latRes; latIdx++) {
-        float latDeg = -90.0f + 180.0f * (latIdx + 0.5f) / latRes;
+        float latDeg = (float)gridcoords::gridLat(latIdx, latRes);
         float phi = (90.0f - latDeg) * kPi / 180.0f;
         for (int lonIdx = 0; lonIdx < lonRes; lonIdx++) {
-            float lonDeg = -180.0f + 360.0f * (lonIdx + 0.5f) / lonRes;
+            float lonDeg = (float)gridcoords::gridLon(lonIdx, lonRes);
             float theta = kPi - lonDeg * kPi / 180.0f;  // convencion del motor
             float cx = sinf(phi) * cosf(theta);
             float cy = cosf(phi);
@@ -203,10 +204,10 @@ inline DensityVolume buildDensityVolume(const std::vector<LayerProfile>& profile
 
     const float kPi = 3.14159265f;
     for (int latIdx = 0; latIdx < latRes; latIdx++) {
-        float latDeg = -90.0f + 180.0f * (latIdx + 0.5f) / latRes;
+        float latDeg = (float)gridcoords::gridLat(latIdx, latRes);
         float phi = (90.0f - latDeg) * kPi / 180.0f;
         for (int lonIdx = 0; lonIdx < lonRes; lonIdx++) {
-            float lonDeg = -180.0f + 360.0f * (lonIdx + 0.5f) / lonRes;
+            float lonDeg = (float)gridcoords::gridLon(lonIdx, lonRes);
             // Convencion del motor: theta = pi - lon (ver IonosondeLayer.cpp:249).
             float theta = kPi - lonDeg * kPi / 180.0f;
             float cx = sinf(phi) * cosf(theta);

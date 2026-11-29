@@ -630,3 +630,8 @@ add_test(NAME f2_bottomside COMMAND test_f2_bottomside)
 add_executable(test_dipole_axis tests/test_dipole_axis.cpp)
 target_include_directories(test_dipole_axis PRIVATE src libs/glad/include libs/glm)
 add_test(NAME dipole_axis COMMAND test_dipole_axis)
+# DW.57-S5: registro unico de rejilla (centros).
+add_executable(test_grid_coords tests/test_grid_coords.cpp src/Data/IrtamGridEval.cpp src/Data/IrtamCoeffParse.cpp src/Data/IrtamCoeffCache.cpp)
+target_include_directories(test_grid_coords PRIVATE src libs/glad/include libs/glm)
+target_link_libraries(test_grid_coords PRIVATE CURL::libcurl)
+add_test(NAME grid_coords COMMAND test_grid_coords)

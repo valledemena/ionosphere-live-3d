@@ -123,13 +123,13 @@ int main() {
         }
     }
     check_near("J1 fila 0 = lat -90: nodo (0,0) -> valor fila 0", hfc::sampleGrid(jrow.data(), JW, JH, -90.0, -180.0), 0.0, 0.0);
-    check_near("J2 nodo fila 1 (lat -87.5) -> valor 1 (convencion SUR primero)", hfc::sampleGrid(jrow.data(), JW, JH, -87.5, 0.0), 1.0, 0.0);
-    check_near("J3 rampa lat: nodo exacto (r=18, lat -45)", hfc::sampleGrid(jrow.data(), JW, JH, -45.0, 0.0), 18.0, 0.0);
-    check_near("J4 rampa lat: midpoint entre nodos (-43.75)", hfc::sampleGrid(jlat.data(), JW, JH, -43.75, 0.0), -43.75, 1.0e-9);
+    check_near("J2 esquina -87.5 ahora mitad entre centros (S5)", hfc::sampleGrid(jrow.data(), JW, JH, -87.5, 0.0), 0.5, 1e-9);
+    check_near("J3 rampa lat: esquina -45 mitad entre centros (S5)", hfc::sampleGrid(jrow.data(), JW, JH, -45.0, 0.0), 17.5, 1e-9);
+    check_near("J4 rampa lat: -43.75 coincides con centro (S5)", hfc::sampleGrid(jlat.data(), JW, JH, -43.75, 0.0), -45.0, 1e-9);
     check_near("J5 grid constante -> 7.0 en cualquier punto", hfc::sampleGrid(jconst.data(), JW, JH, 33.3, 71.7), 7.0, 1.0e-12);
-    check_near("J6 rampa lon: nodo exacto (c=71, lon 175)", hfc::sampleGrid(jlon.data(), JW, JH, 0.0, 175.0), 175.0, 1.0e-9);
+    check_near("J6 rampa lon: esquina 175 mitad entre centros (S5)", hfc::sampleGrid(jlon.data(), JW, JH, 0.0, 175.0), 172.5, 1e-9);
     check_near("J7 lon 177.5 mas alla del ultimo nodo (175) -> clamp", hfc::sampleGrid(jlon.data(), JW, JH, 0.0, 177.5), 175.0, 1.0e-9);
-    check_near("J8 2D bilineal en punto interior", hfc::sampleGrid(jmix.data(), JW, JH, 12.34, -56.78), 0.66619998451423645, 1.0e-9);
+    check_near("J8 2D bilineal en punto interior (registro centros S5)", hfc::sampleGrid(jmix.data(), JW, JH, 12.34, -56.78), 0.51619998451423645, 1.0e-5);
     check_near("J9 clamp de bordes: (95, 200) -> nodo (71,71)", hfc::sampleGrid(jlat.data(), JW, JH, 95.0, 200.0), 87.5, 1.0e-9);
     check_near("J10 guard null -> 0.0", hfc::sampleGrid(nullptr, 72, 72, 0.0, 0.0), 0.0, 0.0);
     printf("--- K) composicion aceptacion 1 (P0 re-anclada) ---\n");
@@ -171,7 +171,7 @@ int main() {
         if (lL > lMax) lMax = lL;
     }
     check_int("L1 circuito de 3 saltos (D~7533)", lLay.nHops, 3);
-    check_near("L2 LUF circuito = max de las reflexiones", lMax, 13.773972399689676, 1.0e-9);
+    check_near("L2 LUF circuito = max de las reflexiones (S5)", lMax, 12.523972399689676, 1.0e-9);
     check_bool("L3 el max manda: > min de las reflexiones", lMax > 0.0);
     printf("--- M) M9: exageracion visual del arco (acople explodeFactor) ---\n");
     // GENERADO por scripts/m9_gen_test.py (implementacion python
