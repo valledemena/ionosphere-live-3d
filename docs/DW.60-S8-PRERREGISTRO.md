@@ -63,3 +63,42 @@ Nuevo `tests/test_wind_freshness.cpp` (puro):
   antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — reservas fijadas ANTES de medir (incluye la decisiva)
+
+Veredicto: CONFORME con reservas, GO no concedido.
+
+1. **Época de referencia de la edad (decisiva)**: se define una sola
+   época efectiva `epochEff = replayMode && replayEpoch>0 ? replayEpoch
+   : std::time(nullptr)`. Esa misma época se pasa a
+   `swdelay::sampleAt` y contra ella se mide
+   `ageSec = max(0, epochEff − muestra.timestamp)`. Así en replay con
+   muestra de 2024‑05‑10 la edad es 0 (Fresh), no años; en vivo se mide
+   contra el reloj de pared. **No se usa `nowWall` para la edad en
+   replay.**
+2. **`windStateMode`**: sigue siendo **sólo preferencia del usuario**
+   (flag OFF por defecto) para la visualización del río. El estado
+   Fresh/Stale es independiente: se muestra en el HUD y se empuja a las
+   capas, pero **no fuerza ni cambia** el flag.
+3. **Puerta visual sin contaminar HUD**: los pares A_OFF/B_ON se capturan
+   con **UI oculta**, como en los slices anteriores. La línea `stale`
+   se verifica por **log stderr** (`[Wind] stale +N min`), no por píxeles
+   ni OCR. Por tanto no se reintroduce el HUD dinámico que invalidó
+   V7/V4/V6 en DW.47; si el verificador exigiera comparación visual del
+   texto, se declararía **NO VERIFICADA** sin reutilizar V6.
+4. **Reloj atrás**: `ageSec = max(0, epochEff − lastEpoch)` (nunca
+   negativo) y el estado es **Stale** cuando `epochEff < lastEpoch`
+   (anomalía de reloj declarada), con `ageSec=0`.
+5. **Standoff de Shue**: se reporta **antes y después** con el **mismo
+   viento** y la época de replay, indicando la entrada al rayo usada por
+   el cálculo; sin cambiar el viento para forzar el resultado.
+6. **Coste**: 0 draws; `DRAW_GATE` no aplicable; frame NO MEDIBLE; sin
+   PASS; `ctest` de 74 a **75** sin regresión.
+
+**Precisión de estado**: el código actual usa un `SolarWindSample{}`
+por defecto (400 km/s, 5 cm⁻³, Bz 0) para las flechas cuando no hay
+dato; las capas que no reciben `setSolarWind` **conservan su último
+valor**. S8 **marca ese caso como Stale y deja de empujar** el último
+valor; **no inventa un valor nuevo**.
+
+@IMPLEMENTADOR
