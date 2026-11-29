@@ -643,3 +643,7 @@ add_test(NAME grid_wrap COMMAND test_grid_wrap)
 add_executable(test_hit_sphere tests/test_hit_sphere.cpp)
 target_include_directories(test_hit_sphere PRIVATE src libs/glad/include libs/glm)
 add_test(NAME hit_sphere COMMAND test_hit_sphere)
+# DW.60-S8: estado honesto del viento.
+add_executable(test_wind_freshness tests/test_wind_freshness.cpp)
+target_include_directories(test_wind_freshness PRIVATE src)
+add_test(NAME wind_freshness COMMAND test_wind_freshness)
