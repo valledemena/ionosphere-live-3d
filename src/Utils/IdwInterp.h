@@ -9,6 +9,7 @@
 #include "Ionosphere/GridLayer.h"
 #include "Ionosphere/LayerProfile.h"
 #include "Utils/GridDistance.h"
+#include "Utils/GridCoords.h"
 #include "Ionosphere/DensityVolume.h"
 #include "Utils/GiroHelpers.h"
 
@@ -49,9 +50,9 @@ static GridData giroInterpGrid(const std::vector<StationSample>& samples, int va
     }
 
     for (int latIdx = 0; latIdx < H; latIdx++) {
-        float latG = -90.0f + cellLat * latIdx;
+        float latG = (float)gridcoords::gridLat(latIdx, h);
         for (int lonIdx = 0; lonIdx < W; lonIdx++) {
-            float lonG = -180.0f + cellLon * lonIdx;
+            float lonG = (float)gridcoords::gridLon(lonIdx, w);
             double wSum = wBg, vSum = (double)wBg * med;
             for (const auto& p : pts) {
                 const float d = (float)geo::gridDistanceDeg(
@@ -107,9 +108,9 @@ static GridData radioInterpGrid(const std::vector<StationSample>& samples, int v
     }
 
     for (int latIdx = 0; latIdx < H; latIdx++) {
-        float latG = -90.0f + cellLat * latIdx;
+        float latG = (float)gridcoords::gridLat(latIdx, h);
         for (int lonIdx = 0; lonIdx < W; lonIdx++) {
-            float lonG = -180.0f + cellLon * lonIdx;
+            float lonG = (float)gridcoords::gridLon(lonIdx, w);
             double wSum = wBg, vSum = (double)wBg * med;
             for (const auto& p : pts) {
                 float dlat = p.latDeg - latG;
@@ -173,9 +174,9 @@ static std::vector<LayerProfile> interpLayerProfiles(const std::vector<StationSa
     const int doy = dayOfYear(epoch);   // termino estacional del modelo (8.2)
 
     for (int latIdx = 0; latIdx < h; latIdx++) {
-        float latG = -90.0f + cellLat * latIdx;
+        float latG = (float)gridcoords::gridLat(latIdx, h);
         for (int lonIdx = 0; lonIdx < w; lonIdx++) {
-            float lonG = -180.0f + cellLon * lonIdx;
+            float lonG = (float)gridcoords::gridLon(lonIdx, w);
             double wNmE = wBg, vNmE = (double)wBg * mNmE;
             double wNmF1 = wBg, vNmF1 = (double)wBg * mNmF1;
             double wNmF2 = wBg, vNmF2 = (double)wBg * mNmF2;

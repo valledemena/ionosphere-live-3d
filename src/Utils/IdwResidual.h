@@ -26,6 +26,7 @@
 #include "Data/IrtamGridEval.h"
 #include "Ionosphere/GridLayer.h"
 #include "Utils/GridDistance.h"
+#include "Utils/GridCoords.h"
 
 namespace idwres {
 
@@ -174,9 +175,9 @@ inline GridData giroResidualGrid(const std::vector<StationSample>& samples,
     const float cellLat = 180.0f / h;
     const float cellLon = 360.0f / w;
     for (int latIdx = 0; latIdx < h; ++latIdx) {
-        const float lat = -90.0f + (latIdx + 0.5f) * cellLat;
+        const float lat = (float)gridcoords::gridLat(latIdx, h);
         for (int lonIdx = 0; lonIdx < w; ++lonIdx) {
-            const float lon = -180.0f + (lonIdx + 0.5f) * cellLon;
+            const float lon = (float)gridcoords::gridLon(lonIdx, w);
             float wsum = kBgWeight;
             float rsum = 0.0f;
             for (size_t i = 0; i < pts.size(); ++i) {
@@ -214,9 +215,9 @@ inline GridData giroResidualGridVar(const std::vector<StationSample>& samples,
         resi[i] = pts[i]->hmF2 - climatologyHmF2(pts[i]->latDeg, pts[i]->lonDeg, utcSeconds);
     const float cellLat = 180.0f / h, cellLon = 360.0f / w;
     for (int y = 0; y < h; ++y) {
-        const float lat = -90.0f + (y + 0.5f) * cellLat;
+        const float lat = (float)gridcoords::gridLat(y, h);
         for (int x = 0; x < w; ++x) {
-            const float lon = -180.0f + (x + 0.5f) * cellLon;
+            const float lon = (float)gridcoords::gridLon(x, w);
             float wsum = kBgWeight, rsum = 0.0f;
             for (size_t i = 0; i < pts.size(); ++i) {
                 const float d = (float)geo::gridDistanceDeg(lat, lon,
