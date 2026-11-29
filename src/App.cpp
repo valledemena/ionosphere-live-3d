@@ -3,6 +3,7 @@
 #include "Utils/IgrfDipole.h"
 #include "Utils/TopsideProfile.h"
 #include "Utils/WindFreshness.h"
+#include "Utils/HfP533.h"
 #include "Utils/FieldFormat.h"
 #include "Utils/IrtamBracket.h"
 #include "Utils/IdwInterp.h"
@@ -451,6 +452,7 @@ struct App::Impl {
     std::string hfCircuitSource = "GIRO";  // "GIRO" o "kc2g"
     long long hfGridStamp = 0;     // identidad de los grids cacheados del circuito
     GridData hfFoF2Grid, hfHmF2Grid, hfLufGrid;   // caches (giroInterpGrid x2 + LUF M7)
+    hfp533::EsSummary hfEs{};   // DW.61-S9: foEs/fbEs del catalogo
 
     // Estacion GIRO bajo el cursor (hover) y fijada con click (pin, por codigo
     // URSI para que sobreviva al refresco incremental de muestras).
@@ -2737,6 +2739,7 @@ void App::update(float dt) {
             impl->hfFoF2Grid = s4OperativeGrid(gsAct, 0, 72, 72, s4ep, s4f);  // foF2
             impl->hfHmF2Grid = s4OperativeGrid(gsAct, 2, 72, 72, s4ep, s4f);  // hmF2
             impl->hfLufGrid  = radioInterpGrid(gsAct, 0, 72, 72, hfEpoch, hfKp, hfFlux);  // LUF M7
+            impl->hfEs = hfp533::foEsFbEs(gsAct);
             impl->hfGridStamp++;
             // Resolver TX/RX por codigo sobre gsAct (coords del catalogo):
             // TX = override del dropdown o estacion pineada o DB049 (default
@@ -5803,7 +5806,7 @@ void App::render() {
     if (ImGui::Checkbox("Ref shells E/F1/F2", &impl->refShellsVisible)) {
         impl->refShells.setVisible(impl->refShellsVisible);
     }
-    if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Reference altitude rings: E fixed at 110 km, F1/F2 follow the measured hmF2 median (dynamic). No data of their own, just height cues.");
+    if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Reference altitude rings: E fixed at 110 km; F2 follows the measured hmF2 median; F1 is an ESTIMATE at 0.8 x hmF2 (not measured). Height cues only.");
 
     // ---- GIRO ionosondas (Fase 3) ----
     ImGui::Separator();

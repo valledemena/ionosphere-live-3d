@@ -647,3 +647,7 @@ add_test(NAME hit_sphere COMMAND test_hit_sphere)
 add_executable(test_wind_freshness tests/test_wind_freshness.cpp)
 target_include_directories(test_wind_freshness PRIVATE src)
 add_test(NAME wind_freshness COMMAND test_wind_freshness)
+# DW.61-S9: oros HF (LUF capa D, D-RAP, secante P.533).
+add_executable(test_hf_luf tests/test_hf_luf.cpp)
+target_include_directories(test_hf_luf PRIVATE src libs/glad/include libs/glm)
+add_test(NAME hf_luf COMMAND test_hf_luf)

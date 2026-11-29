@@ -1,4 +1,5 @@
 #include "HFTraceLayer.h"
+#include "Utils/HfP533.h"
 #include "Ionosphere/DensityVolume.h"  // densityDir: marco del motor (bug 180 del bucket)
 #include <glm/gtc/type_ptr.hpp>
 #include <cstdio>
@@ -187,11 +188,26 @@ void HFTraceLayer::update(const Input& in) {
                               hfc::reflectionFraction(k, lay.nHops), rLat, rLon);
                 const double foF2R = hfc::sampleGrid(in.foF2Grid, in.gridW, in.gridH, rLat, rLon);
                 const double hmF2R = hfc::sampleGrid(in.hmF2Grid, in.gridW, in.gridH, rLat, rLon);
-                const double lufR  = hfc::sampleGrid(in.lufGrid, in.gridW, in.gridH, rLat, rLon);
-                const double mufK = hfc::mufForHopMHz(foF2R, hmF2R, lay.hopKm);
+                // DW.61-S9: absorcion D en ENTRADA/SALIDA (1/4 y 3/4 del
+                // salto), no en el punto de reflexion (1/2). Se reporta la
+                // media de entrada/salida; la reflexion queda como referencia.
+                const double f0 = (double)k / (double)lay.nHops;
+                const double f1 = (double)(k + 1) / (double)lay.nHops;
+                double eLat = 0.0, eLon = 0.0, xLat = 0.0, xLon = 0.0;
+                hfc::arcPoint(in.txLatDeg, in.txLonDeg, in.rxLatDeg, in.rxLonDeg,
+                              f0 + 0.25 * (f1 - f0), eLat, eLon);
+                hfc::arcPoint(in.txLatDeg, in.txLonDeg, in.rxLatDeg, in.rxLonDeg,
+                              f0 + 0.75 * (f1 - f0), xLat, xLon);
+                const double lufEntry = hfc::sampleGrid(in.lufGrid, in.gridW, in.gridH, eLat, eLon);
+                const double lufExit  = hfc::sampleGrid(in.lufGrid, in.gridW, in.gridH, xLat, xLon);
+                const double lufR     = hfc::sampleGrid(in.lufGrid, in.gridW, in.gridH, rLat, rLon);
+                (void)lufR;   // referencia del punto de reflexion (no se usa)
+                const double lufK = 0.5 * (lufEntry + lufExit);
+                // Mismo M(D) que hfc::mufForHopMHz: ahora fuente P.533 unica.
+                const double mufK = hfp533::secantMuf(foF2R, lay.hopKm, hmF2R);
                 r.hopMufMHz.push_back(mufK);
                 if (mufK < worstMuf) worstMuf = mufK;
-                if (lufR > worstLuf) worstLuf = lufR;
+                if (lufK > worstLuf) worstLuf = lufK;
             }
             r.mufMHz = worstMuf;
             r.fotMHz = hfc::fotOfMHz(worstMuf);
