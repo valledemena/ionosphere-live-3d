@@ -622,3 +622,7 @@ add_test(NAME igrf_full COMMAND test_igrf_full)
 add_executable(test_settings_atomic tests/test_settings_atomic.cpp)
 target_include_directories(test_settings_atomic PRIVATE src)
 add_test(NAME settings_atomic COMMAND test_settings_atomic)
+# DW.51-S1: oro del bottomside F2 IRI.
+add_executable(test_f2_bottomside tests/test_f2_bottomside.cpp)
+target_include_directories(test_f2_bottomside PRIVATE src libs/glad/include libs/glm)
+add_test(NAME f2_bottomside COMMAND test_f2_bottomside)

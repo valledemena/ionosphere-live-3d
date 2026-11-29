@@ -71,6 +71,15 @@ inline float chapmanAlpha(float Nm, float hm, float H, float h) {
     return Nm * expf(0.5f * (1.0f - z - expf(-z)));
 }
 
+// DW.51-S1: bottomside F2 de IRI (Bilitza/Rawer). exp(-x^B1)/cosh(x),
+// NO exp(-x^B1/cosh x). Monotona decreciente para B1>0: no necesita
+// clamp xmax ni taper. Unica fuente usada por f2FloorKm y ambos evalNeTotal.
+inline float f2Bottom(const LayerProfile& p, float hKm) {
+    const float B0 = p.B0 > 0.0f ? p.B0 : 100.0f;
+    const float x = (p.hmF2 - hKm) / B0;
+    return p.NmF2 * expf(-powf(x, p.B1)) / coshf(x);
+}
+
 // Suelo de validez F2: mayor h con NeE(h) >= NeF2(h),
 // clamp hmE; NINGUNO (-1.0f) sin hasE. Puro, determinista, sin estado.
 // NeE via chapmanAlpha (compartido); Epstein abajo replica 1:1 la rama
@@ -84,21 +93,12 @@ static inline float f2FloorKm(const LayerProfile& p) {
     // antes habia una comparacion; memoizacion POR COLUMNA pre-autorizada
     // en 124 sec.2 si el perf-baseline lo exigiera.
     {
-        float B0e = p.B0 > 0.0f ? p.B0 : 100.0f;
-        float xe = (p.hmF2 - p.hmE) / B0e;
-        const float xmaxe = 1.6f;
-        float xce = xe < xmaxe ? xe : xmaxe;
-        float NeF2_at_hmE = p.NmF2 * expf(-powf(xce, p.B1) / coshf(xce));
-        if (xe > xmaxe) NeF2_at_hmE *= expf(-(xe - xmaxe) / 1.2f);
-        if (p.NmE <= NeF2_at_hmE) return p.hmE;
+        if (p.NmE <= f2Bottom(p, p.hmE)) return p.hmE;
     }
     float sup = p.hmE;
     for (float h = p.hmF2; h >= 60.0f; h -= 1.0f) {
         float e = chapmanAlpha(p.NmE, p.hmE, 10.0f, h);
-        float B0 = p.B0 > 0.0f ? p.B0 : 100.0f;
-        float x = (p.hmF2 - h) / B0, xc = x < 1.6f ? x : 1.6f;
-        float f = p.NmF2 * expf(-powf(xc, p.B1) / coshf(xc));
-        if (x > 1.6f) f *= expf(-(x - 1.6f) / 1.2f);
+        float f = f2Bottom(p, h);
         if (e >= f && h > sup) sup = h;
     }
     return sup;
@@ -124,6 +124,13 @@ inline float evalNeTotal(const LayerProfile& p, float hKm, float cosChi, float f
         float v = chapmanAlpha(p.NmE, p.hmE, 10.0f, hKm);
         if (v > best) { best = v; win = 1; }
     }
+    // DW.51-S1: suelo nocturno E/D. Sin foE medida, el valle quedaria casi
+    // vacio con el bottomside corregido. Chapman Nm=2e9, H=10, hm=110;
+    // se etiqueta D (0) para no anunciar una capa E no medida.
+    if (cosChi <= 0.0f && !p.hasE) {
+        float v = chapmanAlpha(2.0e9f, 110.0f, 10.0f, hKm);
+        if (v > best) { best = v; win = 0; }
+    }
     if (p.hasF1) {
         float v = chapmanAlpha(p.NmF1, p.hmF1, 25.0f, hKm);
         if (v > best) { best = v; win = 2; }
@@ -131,17 +138,7 @@ inline float evalNeTotal(const LayerProfile& p, float hKm, float cosChi, float f
     if (p.hasF2) {
         float NeF2 = 0.0f;
         if (hKm <= p.hmF2) {
-            // Epstein modificado. El minimo real de x^B1/cosh(x) esta en
-            // x*tanh(x)=B1 (x*~=1.97 para B1=1.9): clampear a 3.0 YA resucita
-            // con B1 realista. Clamp a 1.6 (seguro para B1>=1.7, saneado arriba)
-            // + taper exponencial mas alla, en vez de meseta.
-            float B0 = p.B0 > 0.0f ? p.B0 : 100.0f;
-            float x = (p.hmF2 - hKm) / B0;
-            const float xmax = 1.6f;
-            float xc = x < xmax ? x : xmax;
-            float base = p.NmF2 * expf(-powf(xc, p.B1) / coshf(xc));
-            if (x > xmax) base *= expf(-(x - xmax) / 1.2f);
-            NeF2 = base;
+            NeF2 = f2Bottom(p, hKm);
         } else {
             float Htop = 60.0f * (1.0f + (hKm - p.hmF2) / 300.0f);
             NeF2 = p.NmF2 * expf(-(hKm - p.hmF2) / Htop);
@@ -171,6 +168,13 @@ inline float evalNeTotalWithFloor(const LayerProfile& p, float hKm, float cosChi
         float v = chapmanAlpha(p.NmE, p.hmE, 10.0f, hKm);
         if (v > best) { best = v; win = 1; }
     }
+    // DW.51-S1: suelo nocturno E/D. Sin foE medida, el valle quedaria casi
+    // vacio con el bottomside corregido. Chapman Nm=2e9, H=10, hm=110;
+    // se etiqueta D (0) para no anunciar una capa E no medida.
+    if (cosChi <= 0.0f && !p.hasE) {
+        float v = chapmanAlpha(2.0e9f, 110.0f, 10.0f, hKm);
+        if (v > best) { best = v; win = 0; }
+    }
     if (p.hasF1) {
         float v = chapmanAlpha(p.NmF1, p.hmF1, 25.0f, hKm);
         if (v > best) { best = v; win = 2; }
@@ -178,17 +182,7 @@ inline float evalNeTotalWithFloor(const LayerProfile& p, float hKm, float cosChi
     if (p.hasF2) {
         float NeF2 = 0.0f;
         if (hKm <= p.hmF2) {
-            // Epstein modificado. El minimo real de x^B1/cosh(x) esta en
-            // x*tanh(x)=B1 (x*~=1.97 para B1=1.9): clampear a 3.0 YA resucita
-            // con B1 realista. Clamp a 1.6 (seguro para B1>=1.7, saneado arriba)
-            // + taper exponencial mas alla, en vez de meseta.
-            float B0 = p.B0 > 0.0f ? p.B0 : 100.0f;
-            float x = (p.hmF2 - hKm) / B0;
-            const float xmax = 1.6f;
-            float xc = x < xmax ? x : xmax;
-            float base = p.NmF2 * expf(-powf(xc, p.B1) / coshf(xc));
-            if (x > xmax) base *= expf(-(x - xmax) / 1.2f);
-            NeF2 = base;
+            NeF2 = f2Bottom(p, hKm);
         } else {
             float Htop = 60.0f * (1.0f + (hKm - p.hmF2) / 300.0f);
             NeF2 = p.NmF2 * expf(-(hKm - p.hmF2) / Htop);

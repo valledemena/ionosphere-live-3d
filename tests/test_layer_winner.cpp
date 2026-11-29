@@ -4,8 +4,8 @@
 // Test de logica pura: sin GL, sin GLFW, sin red. Llama a PRODUCCION
 // (f2FloorKm + evalNeTotal, inline de src/Ionosphere/LayerProfile.h).
 //
-// Pines: suelos exactos donde la regla es estructural (early-out hmE,
-// NINGUNO -1 sin hasE, cruce E-fuerte == 167.0 medido con produccion),
+// Pines DW.51-S1: suelos exactos MEDIDOS con la formula IRI corregida
+// (exp(-x^B1)/cosh x): 152.0, 207.0, 202/222/180; NINGUNO -1 sin hasE.
 // winners robustos por margenes amplios, e invariante best
 // contra replica independiente del max() viejo (aislacion del gate).
 // =============================================================================
@@ -48,16 +48,18 @@ static float evalRefMax(const LayerProfile& p, float hKm, float cosChi, int* w) 
         float v = chapmanAlpha(p.NmF1, p.hmF1, 25.0f, hKm);
         if (v > best) { best = v; win = 2; }
     }
+    // DW.51-S1: suelo nocturno E/D (replica independiente de la produccion).
+    if (cosChi <= 0.0f && !p.hasE) {
+        float v = chapmanAlpha(2.0e9f, 110.0f, 10.0f, hKm);
+        if (v > best) { best = v; win = 0; }
+    }
     if (p.hasF2) {
         float NeF2 = 0.0f;
         if (hKm <= p.hmF2) {
+            // IRI corregido: exp(-x^B1)/cosh(x) (exp(-x^B1/cosh x) era el bug).
             float B0 = p.B0 > 0.0f ? p.B0 : 100.0f;
             float x = (p.hmF2 - hKm) / B0;
-            const float xmax = 1.6f;
-            float xc = x < xmax ? x : xmax;
-            float base = p.NmF2 * expf(-powf(xc, p.B1) / coshf(xc));
-            if (x > xmax) base *= expf(-(x - xmax) / 1.2f);
-            NeF2 = base;
+            NeF2 = p.NmF2 * expf(-powf(x, p.B1)) / coshf(x);
         } else {
             float Htop = 60.0f * (1.0f + (hKm - p.hmF2) / 300.0f);
             NeF2 = p.NmF2 * expf(-(hKm - p.hmF2) / Htop);
@@ -79,7 +81,7 @@ int main() {
     std::printf("== f2FloorKm: casos estructurales ==\n");
     {
         LayerProfile p = dayNoF1();
-        expectSame("sumergido B0=100 -> suelo == hmE exacto", f2FloorKm(p), 110.0f);
+        expectSame("sumergido B0=100 -> suelo == 152.0 (IRI)", f2FloorKm(p), 152.0f);
     }
     {
         LayerProfile p;
@@ -95,7 +97,7 @@ int main() {
         expectTrue("cruce: hmE < suelo <= hmF2", f > 110.0f && f <= 300.0f);
         // Pin E-fuerte exacto (veredicto 126 sec.4.2): valor MEDIDO con produccion,
         // no rango. Caza el early-out defectuoso (daba 110.0 aqui).
-        expectSame("cruce E-fuerte B0=60 -> suelo == 167.0 exacto", f, 167.0f);
+        expectSame("cruce E-fuerte B0=60 -> suelo == 207.0 (IRI)", f, 207.0f);
     }
     {
         // Continuidad: B0 a +-2 km del mismo perfil -> suelos a pocos km.
@@ -124,7 +126,7 @@ int main() {
             p.B1 = 3.0f;
             p.hasF2 = true;
             p.B0 = (k == 0) ? 60.0f : ((k == 1) ? 45.0f : 80.0f);
-            const float want = (k == 0) ? 145.0f : ((k == 1) ? 155.0f : 136.0f);
+            const float want = (k == 0) ? 202.0f : ((k == 1) ? 222.0f : 180.0f);
             char what[64];
             std::snprintf(what, sizeof(what), "REAL-shape B0=%.0f -> suelo == %.1f",
                           (double)p.B0, (double)want);
@@ -153,7 +155,7 @@ int main() {
         p.NmF1 = 3.1e11f; p.hmF1 = 240.0f; p.hasF1 = true;
         const float cosChi = 0.9f;
         int w = -9;
-        expectSame("suelo == hmE (early-out)", f2FloorKm(p), 110.0f);
+        expectSame("suelo == 152.0 (IRI, sin early-out)", f2FloorKm(p), 152.0f);
         evalNeTotal(p, 60.0f, cosChi, 1.0f, &w);
         expectTrue("60 dia -> D", w == 0);
         evalNeTotal(p, 100.0f, cosChi, 1.0f, &w);
@@ -176,7 +178,9 @@ int main() {
         int w = -9;
         expectSame("sin-E -> NINGUNO", f2FloorKm(p), -1.0f);
         evalNeTotal(p, 60.0f, 0.9f, 1.0f, &w);
-        expectTrue("dia sin-E 60 -> F2", w == 3);
+        expectTrue("dia sin-E 60 -> D (IRI)", w == 0);
+        evalNeTotal(p, 200.0f, 0.9f, 1.0f, &w);
+        expectTrue("dia sin-E 200 -> F2", w == 3);
     }
 
     std::printf("== invariante best: replica viejo-max bit-identico ==\n");
