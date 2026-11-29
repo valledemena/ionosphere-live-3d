@@ -111,6 +111,13 @@
 #include "Utils/SolarPosition.h"
 #include "Utils/CoordinateSystem.h"
 
+// DW.52-S10: resultado publicado por el worker del volumen.
+struct VolumeBuild {
+    DensityVolume vol;
+    PeakGrids pk;
+    GridData tecModel, flatH;
+};
+
 struct App::Impl {
     // --- Bundles publicados por el hilo worker (inmutables, refcount) ---
     struct TecBundle { GridData grid; bool simulated = false; bool fromCache = false; };  // M10: badge cache
@@ -165,6 +172,16 @@ struct App::Impl {
     std::shared_ptr<const SdoBundle> getSdo() const { std::lock_guard<std::mutex> lk(bundleMutex); return sdoB; }  // M11
     std::shared_ptr<const irtamfetch::IrtamBundle> getIrtam() const { std::lock_guard<std::mutex> lk(bundleMutex); return irtam; }  // M-IRTAM-F2 (P4)
     // Hilo worker de red + progreso de carga inicial.
+    std::thread volThread;                 // DW.52-S10
+    std::mutex volMutex;
+    std::condition_variable volCv;
+    bool volStop = false, volPending = false;
+    VolumeBuildKey volKey;
+    std::vector<StationSample> volSamples;
+    glm::vec3 volSun = glm::vec3(1.0f, 0.0f, 0.0f);
+    double volEpoch = 0.0, volF107 = 120.0, volFlare = 1.0;
+    std::shared_ptr<const VolumeBuild> volPublished;
+    const VolumeBuild* volConsumed = nullptr;
     std::thread fetchThread;
     // M0.2: las precargas en background pasan de detach() a miembros joinables
     // (cerrar la ventana durante una precarga podia usar impl tras liberarlo).
@@ -1868,6 +1885,7 @@ void main() {
 
     // Hilo worker de red: indices + TEC + viento + aurora + propagacion.
     // El arranque ya no espera a la red (pantalla de carga con progreso).
+    impl->volThread = std::thread(&App::volumeWorker, this);
     impl->fetchThread = std::thread(&App::fetchWorker, this);
 
     // Framebuffers (M1: la escena con MSAA persistible; bloom sin MSAA:
@@ -2741,16 +2759,12 @@ void App::update(float dt) {
     // muestras activas (sigue live, replay, sol y flares).
     // Ruling 190 (b): guard de clave enumerada — con todos los inputs
     // estaticos (replay en pausa) se salta el rebuild entero (cero stalls).
+    // DW.52-S10: el worker construye el volumen; aqui solo se pide y consume.
     static double lastVolBuild = -1.0;
     static VolumeBuildKey lastVolKey;
     if (now - lastVolBuild > 5.0) {
         lastVolBuild = now;
-        const double tVol0 = glfwGetTime();
         glm::vec3 sd = glm::normalize(impl->sunDirection);
-        // M5: mismo vector solar y mismo epoch del volumen para el fondo
-        // climatologico (el dia del modelo sigue al terminador, M2/effEpoch);
-        // f107 del snapshot que lee el HUD (P4: real o mock 105; 120 solo
-        // si aun no hay bundle).
         double volEpoch = (replayEpoch > 0.0) ? replayEpoch : (double)std::time(nullptr);
         double f107 = 120.0;
         auto idxB = impl->getIndices();
@@ -2768,39 +2782,38 @@ void App::update(float dt) {
                          (!impl->giroReplayCache.empty() ? 4u : 0u);
         key.armed = true;
         if (!volumeShouldRebuild(key, lastVolKey)) {
-            impl->watchVolMs = 0.0;   // skip: inputs estaticos, volumen vigente
+            impl->watchVolMs = 0.0;   // skip: inputs estaticos (guard 190b)
         } else {
-        lastVolKey = key;
-        auto profs = interpLayerProfiles(gsAct, 72, 72, sd, volEpoch, f107);
-        applyDayNight(profs, 72, 72, sd.x, sd.y, sd.z);
-        DensityVolume vol = buildDensityVolume(profs, 72, 72, 60, 60.0f, 700.0f,
-                                               sd.x, sd.y, sd.z, flare);
-        vol.timestamp = volEpoch;
-        impl->volumeLayer.updateVolume(vol);
-        impl->lastVolume = vol;
-        if (impl->sliceOn) rebuildSlice(true);
-        // Fases 2/3: cascaras derivadas del volumen (barato, cada 5 s).
-        {
-            PeakGrids pk = extractPeakGrids(vol);
-            if (pk.logNe.valid)
-                impl->peakShell.updateFromGrids(pk.logNe, pk.hmKm);
-            GridData tecModel, flatH;
-            tecModel.width = flatH.width = vol.lonRes;
-            tecModel.height = flatH.height = vol.latRes;
-            tecModel.values.reserve((size_t)vol.lonRes * vol.latRes);
-            flatH.values.reserve((size_t)vol.lonRes * vol.latRes);
-            for (int la = 0; la < vol.latRes; la++) {
-                for (int lo = 0; lo < vol.lonRes; lo++) {
-                    tecModel.values.push_back(integrateTEC(vol, la, lo));
-                    flatH.values.push_back(300.0f);
-                }
+            lastVolKey = key;
+            {
+                std::lock_guard<std::mutex> lk(impl->volMutex);
+                impl->volKey = key;
+                impl->volSamples = gsAct;
+                impl->volSun = sd;
+                impl->volEpoch = volEpoch;
+                impl->volF107 = f107;
+                impl->volFlare = flare;
+                impl->volPending = true;
             }
-            tecModel.valid = flatH.valid = vol.valid;
-            tecModel.timestamp = flatH.timestamp = vol.timestamp;
-            impl->tecColShell.updateFromGrids(tecModel, flatH);
+            impl->volCv.notify_one();
         }
+    }
+    std::shared_ptr<const VolumeBuild> volBuilt;
+    {
+        std::lock_guard<std::mutex> lk(impl->volMutex);
+        volBuilt = impl->volPublished;
+    }
+    if (volBuilt && volBuilt.get() != impl->volConsumed) {
+        const double tApply = glfwGetTime();
+        impl->volConsumed = volBuilt.get();
+        impl->volumeLayer.updateVolume(volBuilt->vol);
+        impl->lastVolume = volBuilt->vol;
+        if (impl->sliceOn) rebuildSlice(true);
+        if (volBuilt->pk.logNe.valid)
+            impl->peakShell.updateFromGrids(volBuilt->pk.logNe, volBuilt->pk.hmKm);
+        impl->tecColShell.updateFromGrids(volBuilt->tecModel, volBuilt->flatH);
         std::vector<float> hv;
-        for (const auto& s : gsAct) if (s.valid && s.hmF2 > 0.0f) hv.push_back(s.hmF2);
+        for (const auto& sp : gsAct) if (sp.valid && sp.hmF2 > 0.0f) hv.push_back(sp.hmF2);
         if (!hv.empty()) {
             std::sort(hv.begin(), hv.end());
             float mh = hv[hv.size() / 2];
@@ -2808,8 +2821,7 @@ void App::update(float dt) {
                 printf("[App] WARNING: median hmF2 %.0f km approaches volume ceiling (700 km)\n", mh);
             impl->refShells.updateAltitudes(110.0f, std::max(150.0f, 0.8f * mh), mh);
         }
-        impl->watchVolMs = (glfwGetTime() - tVol0) * 1000.0;
-        }   // else volumeShouldRebuild (guard 190b)
+        impl->watchVolMs = (glfwGetTime() - tApply) * 1000.0;
     }
 
     // DW.20: retardo L1 -> Tierra con la velocidad de cada muestra (x/v).
@@ -3929,6 +3941,50 @@ static void evalAlertRules(alerts::Engine& eng,
     if (utc <= 0.0) return;
     in.utc = utc;
     eng.evaluate(in);
+}
+
+void App::volumeWorker() {
+    // DW.52-S10: construccion del volumen fuera del hilo de render.
+    for (;;) {
+        VolumeBuildKey key;
+        std::vector<StationSample> samples;
+        glm::vec3 sd(1.0f, 0.0f, 0.0f);
+        double ep = 0.0, f107 = 120.0, flare = 1.0;
+        {
+            std::unique_lock<std::mutex> lk(impl->volMutex);
+            impl->volCv.wait(lk, [this] { return impl->volStop || impl->volPending; });
+            if (impl->volStop) return;
+            key = impl->volKey;
+            samples = impl->volSamples;
+            sd = impl->volSun;
+            ep = impl->volEpoch;
+            f107 = impl->volF107;
+            flare = impl->volFlare;
+            impl->volPending = false;
+        }
+        auto profs = interpLayerProfiles(samples, 72, 72, sd, ep, f107);
+        applyDayNight(profs, 72, 72, sd.x, sd.y, sd.z);
+        auto build = std::make_shared<VolumeBuild>();
+        build->vol = buildDensityVolume(profs, 72, 72, 60, 60.0f, 700.0f,
+                                        sd.x, sd.y, sd.z, flare);
+        build->vol.timestamp = ep;
+        build->pk = extractPeakGrids(build->vol);
+        build->tecModel.width = build->flatH.width = build->vol.lonRes;
+        build->tecModel.height = build->flatH.height = build->vol.latRes;
+        build->tecModel.values.reserve((size_t)build->vol.lonRes * build->vol.latRes);
+        build->flatH.values.reserve((size_t)build->vol.lonRes * build->vol.latRes);
+        for (int la = 0; la < build->vol.latRes; ++la)
+            for (int lo = 0; lo < build->vol.lonRes; ++lo) {
+                build->tecModel.values.push_back(integrateTEC(build->vol, la, lo));
+                build->flatH.values.push_back(300.0f);
+            }
+        build->tecModel.valid = build->flatH.valid = build->vol.valid;
+        build->tecModel.timestamp = build->flatH.timestamp = build->vol.timestamp;
+        {
+            std::lock_guard<std::mutex> lk(impl->volMutex);
+            impl->volPublished = build;
+        }
+    }
 }
 
 void App::consumeBundles() {
@@ -7368,6 +7424,10 @@ void App::render() {
 void App::shutdown() {
     saveSettings();
     impl->shutdownRequested.store(true);
+    { std::lock_guard<std::mutex> lk(impl->volMutex);
+      impl->volStop = true; }
+    impl->volCv.notify_all();
+    if (impl->volThread.joinable()) impl->volThread.join();
     if (impl->fetchThread.joinable()) impl->fetchThread.join();
     // M0.2: esperar las precargas ANTES de destruir impl (leen impl).
     if (impl->histPreloadThread.joinable()) impl->histPreloadThread.join();
