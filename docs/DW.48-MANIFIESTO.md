@@ -21,3 +21,27 @@ auroraEpoch=1795957740, Kp=0.00 en los 10 pasos. hideUI=true (sin panel ni modal
 Contraste = max-min YAVG rejilla 3x3 (comando de DW.47-ADDENDUM); 12.21-128.61 > 5.
 Pares estrictos: V6 (6/7) y V12 (8/9). NO estrictos: V5a (viento), V7 (h'/HF), V4 (viento/LUF).
 Proxy de no-uniformidad, NO prueba del efecto del flag.
+
+## Veredictos del verificador (DW.48)
+
+- **V6 `dofEnabled` — PASS VISUAL** (el primero del plan). Par ESTRICTO:
+  18 campos y cámara idénticos, `rx=0.350`, `ry=0`, `cineSpeed=0`,
+  UI oculta, `cineMode=true` en ambos. Diferencia de render clara y
+  localizada: OFF globo con halo verde y partículas suaves, ON fondo
+  negro, halo desaparece y puntos nítidos. El halo es específico de
+  `cineMode=true` y dentro del par la única diferencia es `dofEnabled`:
+  cambio atribuible al flag. **PASS solo visual**: no cierra coste ni
+  criterios globales y no autoriza merge.
+- **V5a** — PARCIAL/NO VERIFICADO (par NO ESTRICTO: viento 454,2/456,0;
+  sin UI no se ve grading global).
+- **V7** — PARCIAL/NO VERIFICADO (par NO ESTRICTO: `h'` 221,6/223,7,
+  elev 4,17/4,26, HF MUF/FOT/LUF cambian; anillo verde/cian en ambos,
+  sin cortinas en ON).
+- **V4** — PARCIAL/NO VERIFICADO (par NO ESTRICTO: viento 456,0/462,6,
+  LUF 11,93/12,46; fondo oscuro en ambos).
+- **V12** — NO VERIFICADO (par ESTRICTO y sin UI, pero composición casi
+  idéntica: sólo partículas animadas baseline; no se observa cambio de
+  wind state).
+
+Coste: `DRAW_GATE` no aplicable (0 draws), frame NO MEDIBLE (DW.38-DW.44),
+coste real NO VERIFICADO. El PASS de V6 es por slice y sólo visual.
