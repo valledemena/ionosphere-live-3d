@@ -31,7 +31,7 @@ Backfill GloTEC: maxima historia soportada, 72 h (432 frames a 10 min), de nuevo
 
 **HF Circuit en replay** (DW.15/DW.16/DW.18): la ruta se dibuja siempre; cuando la fuente activa (GIRO o kc2g) no tiene dato fresco en el cursor se muestra en **gris estatico** y el panel dice `sin datos <fuente>`. Con dato, el color de cada salto respeta **LUF antes que MUF** (rojo si la frecuencia esta por debajo del LUF). Detalle: `docs/HF-CIRCUIT-REPLAY.md`.
 
-Ver `CREDITS.md` para el detalle de los commits de revisión.
+Ver `CREDITS.md` para las fuentes de datos, texturas incluidas y licencias.
 
 Real-time 3D ionosphere and space-weather visualizer (C++17 / OpenGL 4.0).
 A textured Earth with day/night terminator, city lights and animated clouds,
@@ -285,6 +285,16 @@ Access policy: polite cadence and mirrors lower the risk; they don't remove
 it — we have measured 429/504 under load, which is why the kc2g failover exists.
 LGDC traffic (catalog/getbest/gambit) shares one 15 s pacing gate with
 timestamped `stderr` trace lines (`[LGDC …] launch / gate-consult / result`).
+Ebre `.SAO` captures are never redistributed: `test_ebro_parse` skips
+(CTest 77) when `tests/fixtures/ebro/` is absent, so a plain clone builds
+green without them.
+
+## Contact
+
+Data-source issues, permission requests or questions: open an issue at
+https://github.com/valledemena/ionosphere-live-3d/issues (English or
+Spanish). This is also the contact channel referenced by the app's
+anonymous FTP fetches (Ebre observatory).
 
 ## Honest states
 
