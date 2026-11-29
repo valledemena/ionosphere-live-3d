@@ -1,10 +1,22 @@
-# Ionosphere Live 3D (C2a / C2b — master verde: 43/43)
+# Ionosphere Live 3D
 
-Estado de la revisión (C2a + C2b completados):
-- `master` (`d5c1ff4`) pasa `ctest`: 43/43, incluyendo `tle_orchestration` (59 OK, 0 FAIL) y `tle_csv` (42 OK, 0 FAIL).
-- Parser CSV (`parseCelesTrakCsv`) con cabecera RFC 4180, `FORMAT=csv`, NORAD de 6 dígitos, cache v2 (`format=csv` + cuerpo crudo).
-- Fixture `T0` alineado con `kCatalogEpochUtc`; mock verifica `FORMAT=csv` en cada llamada; `TZ` independiente (`daysFromCivil`).
-- Pendiente (C2b pendiente / defecto activo): grupos `amateur` + `stations` (puerta + cache por grupo), dedup por NORAD, `active` explícito.
+Estado vigente (2026-11-29): `master = a587697`, `ctest` 68/68, CI 2/2.
+El plan conjunto de mejoras visuales/cientificas esta completo: **V1-V13 y
+F1-F6** mergeados (PRs #33-#55). Extensiones posteriores: mitigacion de
+stalls (DW.38/DW.44), cielo fisico aproximado (V4), DOF en tour (V6) y
+captura de pantalla con **F9** (DW.45).
+
+La fuente canonica del estado es `HANDOFF_ACTIVE.md`; el historial,
+`HANDOFF_LOG.md`. Las actas de cada slice viven en
+`CROSS/dw12-honestidad/arquitecto/`.
+
+**Salvedades declaradas**: el gate de coste de frame completo es NO MEDIBLE
+en este entorno (la presentacion `glfwSwapBuffers` domina ~64 ms/frame,
+diagnostico DW.50); de los criterios visuales solo V6 tiene PASS verificado
+(DW.48), el resto son PARCIAL/NO VERIFICADO. No se afirma un PASS global.
+
+Binario desplegado: `64D35443...`, con los 21 shaders del head en el
+directorio de trabajo. **F9** guarda un PNG del frame en `captures/`.
 
 ## Release / Build
 
