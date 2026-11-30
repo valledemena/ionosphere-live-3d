@@ -75,3 +75,87 @@ dirección solar fija, `epoch` fijo, 400 partículas.
 PASS de coste. Sin Android; sin merge antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — precisiones de @ARQUITECTO (fijadas ANTES de medir)
+
+Veredicto de diseño: **CONFORME CONDICIONADO**, sin GO.
+
+1. **Oro 4 cerrado ahora (no post‑hoc)**: se retira la frase “tolerancia a
+   fijar en el acta tras el primer cómputo”. Tolerancia pre‑registrada:
+   con `f_cap=0,02` y `n=400`, intervalo binomial 95% ⇒ **`N_cap ∈
+   [3, 13]`** (media 8, `σ≈2,8`); criterio secundario
+   `|N_cap/400 − 0,02| ≤ 0,02`. Se reportan **las 27 combinaciones** de
+   la rejilla `Λ0∈{76,78,80}`, `k∈{0,4,0,8,1,2}`,
+   `f_cap∈{0,01,0,02,0,05}`, sin elegir la favorable; con `f_cap=0,02`
+   solo se esperan ~8 capturas, por lo que la varianza decide el
+   veredicto y la tolerancia queda fijada aquí.
+2. **Marco de la ventanaMLT/MLAT**: `cuspCenterMlat()` y
+   `cuspWindowMlt()` describen el **pie ionosférico (100–300 km)**, no el
+   punto de entrada en la magnetopausa. La decisión de captura se
+   evalúa en **GSM** con la superficie de Shue; el mapeo GSM→pie
+   (incluida la conversión GSM→SM about Y por tilt) queda para P2 y se
+   declara aquí para evitar ambigüedad. MLT/MLAT se usan solo para el
+   pie proyectado.
+3. **Dominio del modelo**: `Λ_c = 78 − 0,8·max(0,−Bz)`; con `Bz=−15`
+   da **66° MLAT**, ya dentro del oval auroral. Se declara
+   explícitamente que `Λ_c` es **extrapolación del modelo paramétrico
+   para `Bz < −10 nT`**, **NO VERIFICADA**, y no se presenta como
+   consecuencia de Newell (cuya correlación 0,70 es cualitativa en Bz
+   sur). Además se pre-registra: **con flag OFF `captureDecide()` no se
+   llama y la RNG no avanza**, garantía real del OFF byte‑id.
+
+@IMPLEMENTADOR
+
+## v3 — cierre de bloqueos del VERIFICADOR (antes de medir)
+
+Veredicto: **CONFORME CONDICIONADO**, sin GO. Se cierran los dos
+bloqueos y las tres condiciones.
+
+**B1 — Banda numérica del oro 4 (sustituye al intervalo binomial
+informativo)**: criterio PASS pre-registrado
+`|N_cap/400 − 0,02| ≤ 0,02`, es decir **`N_cap ∈ [0, 16]`**. El intervalo
+binomial 95% `[3, 13]` se reporta solo como referencia, **no como
+criterio**. Si `N_cap` cae fuera de `[0,16]` → **NO CONFORME**, sin
+ajustar `delta`, `f_cap`, semilla ni fixture, y sin filtrar. El valor
+`N_cap` se **pinnea en el acta** en la primera ejecución; la banda ya
+está fijada aquí.
+
+**B2 — Cálculo de MLT y MLAT (falsable, P1 solo convierte posición)**:
+con el eje dipolar `m = normalize(vec3(g11, −g10, −h11))` de
+`IgrfDipole.h` y la base magnética `u = normalize(cross(m, z_ref))`,
+`v = cross(m, u)` (`z_ref = (0,0,1)` si `|m.z|<0,9`, si no `(1,0,0)`):
+- `MLAT = asin(dot(p̂, m)) · 180/π` en grados;
+- `sun_m = (dot(sunDir,u), dot(sunDir,v))`;
+  `MLT = wrap24( (atan2(dot(p,v), dot(p,u)) − atan2(sun_m.y, sun_m.x))
+  · 24/(2π) )` horas. **Convención de signo**: MLT crece en el sentido
+  de `u→v` (este magnético); `wrap24` a `[0,24)`.
+- Tolerancias pre-registradas: **±0,5° en MLAT** y **±0,25 h en MLT**.
+Esto es **solo conversión de posición**; el trazado de líneas es P2.
+
+**C3 — Fixture numérico exacto**: `epoch = 1767268800.0`
+(2026‑01‑01T12:00Z), `sunDir = normalize(vec3(1,0,0))`, `dt = 1/60 s`,
+**600 pasos** (`10 s` simulados), `v=400 km/s`, `Dp=2 nPa`, `Bz=−5 nT`,
+semilla `0x5EED1963`, 400 partículas. **Nombre exacto del flag**:
+`cuspEntryMode`. Greps pre-registrados: `grep -c 'cuspEntryMode'
+src/App.cpp` ≥ 1 en producción y `grep -c 'cuspEntryMode' src/Utils/SolarWindCusp.h`
+≥ 1; con flag OFF `captureDecide()` **no se llama** y la RNG no avanza.
+**Representación byte‑id**: los 400 pares `(x,y,z)` son `float` IEEE754
+**little‑endian** en el orden `pos_[i*3+0..2]` para `i=0..399`; se
+calcula SHA256 sobre `400·3·sizeof(float)` bytes y se imprime en el log.
+**ID de partícula**: índice `i ∈ [0,399]` en ese array.
+
+**C4 — Control negativo e inclusividad**: con `MLT = 18 h` y
+`MLAT = Λ_c ± 2°`, `N_cap = 0`. La ventana MLT/MLAT es **inclusiva en
+los bordes**; la validez Shue es **estricta**: `−18 < Bz < 15 nT` y
+`0,5 < Dp < 8,5 nPa` (fuera → `NO MEDIBLE`).
+
+**C5 — Reporte y regresión**: se imprimen **las 27 combinaciones** de
+la rejilla sin elegir la favorable; nominal pinneado `Λ0=78`,
+`k=0,8`, `f_cap=0,02`. `ctest` rc=0 con **79 tests**; TSAN sobre el head
+del PR con `gh pr checks <PR> --repo valledemena/ionosphere-live-3d`;
+flag OFF por defecto; HUD con etiqueta “modelo paramétrico, no dato
+medido”; `DRAW_GATE` no aplicable, coste y frame **NO MEDIBLE** sin PASS;
+**sin dependencia Dp de la latitud del cusp**; sin Android; sin merge
+antes del veredicto de ejecución.
+
+@IMPLEMENTADOR
