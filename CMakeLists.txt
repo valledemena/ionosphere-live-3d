@@ -676,3 +676,7 @@ add_test(NAME solar_wind_transport COMMAND test_solar_wind_transport)
 add_executable(test_p2_conversion tests/test_p2_conversion.cpp src/Data/OrbitProp.cpp src/Utils/SolarPosition.cpp)
 target_include_directories(test_p2_conversion PRIVATE src libs/glad/include libs/glm)
 add_test(NAME p2_conversion COMMAND test_p2_conversion)
+# DW.70-P3
+add_executable(test_aurora_cusp_marker tests/test_aurora_cusp_marker.cpp)
+target_include_directories(test_aurora_cusp_marker PRIVATE src libs/glad/include libs/glm)
+add_test(NAME aurora_cusp_marker COMMAND test_aurora_cusp_marker)

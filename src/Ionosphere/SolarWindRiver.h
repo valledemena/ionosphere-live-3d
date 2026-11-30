@@ -44,6 +44,9 @@ public:
     // DW.68-P1: captura en cusp, flag OFF por defecto.
     void setCuspEntry(bool v);
     void setFieldAligned(bool v);      // DW.69-P2 OFF por defecto
+    void setCuspAuroraMode(bool v);   // DW.70-P3 OFF por defecto
+    bool cuspAuroraMode() const { return cuspAurora_; }
+    int markerCount() const;
     bool fieldAligned() const { return fieldAligned_; }
     int footprintCount() const;
     bool cuspEntry() const { return cuspEnabled_; }
@@ -87,6 +90,7 @@ private:
     bool windStateMode_ = false;
     bool cuspEnabled_ = false;
     bool fieldAligned_ = false;
+    bool cuspAurora_ = false;
     bool tf_ = false;
     GLuint tfProg_ = 0;
     GLuint tfSimVao_[2] = {0, 0};

@@ -2,6 +2,7 @@
 #include "Data/ShueMath.h"
 #include "Utils/SolarWindCusp.h"
 #include "Utils/SolarWindTransport.h"
+#include "Utils/AuroraCuspMarker.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -112,6 +113,23 @@ public:
     bool footprintMeasurable(int i) const { return i >= 0 && i < kCount && footMeas_[i]; }
     const glm::vec3* footprints() const { return foot_; }
 
+    // DW.70-P3: marcador ENTRADA MODELO separado. Flag OFF por defecto;
+    // OFF no llama P3; ON solo emite marcadores; NO toca OVATION/curtain;
+    // NO dibuja; sin RNG; sin pie P2 measurable no marcador.
+    void setCuspAuroraMode(bool on) { cuspAurora_ = on; }
+    bool cuspAuroraMode() const { return cuspAurora_; }
+    int markerCount() const {
+        if (!cuspAurora_) return 0;
+        int n = 0;
+        for (int i = 0; i < kCount; ++i)
+            if (cuspaurora::markerFromFoot(captured_[i], footRes_[i], i).active) ++n;
+        return n;
+    }
+    cuspaurora::CuspMarker marker(int i) const {
+        if (!cuspAurora_ || i < 0 || i >= kCount) return cuspaurora::CuspMarker{};
+        return cuspaurora::markerFromFoot(captured_[i], footRes_[i], i);
+    }
+
     void step(float dt, float speedKms, float densityCm3, float bzNT) {
         const float dist = stepLength(dt, speedKms);
         if (dist <= 0.0f) return;
@@ -168,6 +186,7 @@ public:
                                      (float)fr.footTierra.z);
                 footMeas_[i] = true;
             }
+            footRes_[i] = fr;
         }
     }
 
@@ -203,6 +222,8 @@ private:
     bool fieldAligned_ = false;
     glm::vec3 foot_[kCount] = {};
     bool footMeas_[kCount] = {};
+    swt::FootResult footRes_[kCount];
+    bool cuspAurora_ = false;
 };
 
 }  // namespace swriver
