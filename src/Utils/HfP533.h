@@ -89,6 +89,11 @@ inline double attenuationDb(double hafMhz, double freqMHz) {
 inline double mufEs(double foEsMHz, double hopKm,
                     double hKm = 110.0, double radiusKm = 6371.0) {
     if (!(foEsMHz > 0.0) || !(hopKm > 0.0)) return 0.0;
+    // DW.66-F1: horizonte de la capa Es a h km. Mas alla no hay
+    // reflexion: devolver 0 en lugar de un numero finito.
+    const double hopMax = 2.0 * radiusKm *
+                          std::acos(radiusKm / (radiusKm + hKm));
+    if (hopKm > hopMax) return 0.0;
     const double theta = hopKm / radiusKm;
     const double half = theta * 0.5;
     const double den = radiusKm + hKm - radiusKm * std::cos(half);
@@ -100,7 +105,7 @@ inline double mufEs(double foEsMHz, double hopKm,
 struct EsSummary {
     int n = 0;
     float foEsMedian = 0.0f;
-    float fbEs = 0.0f;
+    float foEsRef = 0.0f;
 };
 
 inline EsSummary foEsFbEs(const std::vector<StationSample>& samples) {
@@ -113,7 +118,7 @@ inline EsSummary foEsFbEs(const std::vector<StationSample>& samples) {
     std::sort(vals.begin(), vals.end());
     s.n = (int)vals.size();
     s.foEsMedian = vals[vals.size() / 2];
-    s.fbEs = s.foEsMedian;   // DW.65-E1: bloqueo fisico, fbEs <= foEs
+    s.foEsRef = s.foEsMedian;   // DW.66-F1: foEs de referencia (no fbEs)
     return s;
 }
 
@@ -127,13 +132,13 @@ struct PathResult {
 };
 
 inline PathResult pathOpen(double freqMHz, double luf, double fot, double muf,
-                           double fbEs, double hopKm = 0.0) {
+                           double foEsRef, double hopKm = 0.0) {
     PathResult r;
     r.lufGate = freqMHz < luf;
     const bool aboveLuf = !r.lufGate;
     r.open = aboveLuf && (freqMHz <= fot);
     r.marginal = aboveLuf && (freqMHz <= muf) && !r.open;
-    const double esLimit = hopKm > 0.0 ? mufEs(fbEs, hopKm) : fbEs;
+    const double esLimit = hopKm > 0.0 ? mufEs(foEsRef, hopKm) : foEsRef;
     r.esSupported = aboveLuf && (freqMHz <= esLimit);
     return r;
 }

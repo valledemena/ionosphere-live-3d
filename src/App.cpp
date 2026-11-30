@@ -2772,6 +2772,19 @@ void App::update(float dt) {
                 hfIn.hmF2Grid = impl->hfHmF2Grid.values.data();
             if (impl->hfLufGrid.valid && !impl->hfLufGrid.values.empty())
                 hfIn.lufGrid = impl->hfLufGrid.values.data();
+        // DW.66-F1: grid de foEs para la MUF de Es por salto.
+        static GridData hfFoEsGrid;
+        hfFoEsGrid.width = hfFoEsGrid.height = 72;
+        hfFoEsGrid.values.assign((size_t)72 * 72, 0.0f);
+        for (const auto& sp : gsAct) {
+            if (!sp.valid || sp.stale || !(sp.foEs > 0.0f)) continue;
+            const int gy = (int)((sp.latDeg + 90.0f) / 180.0f * 72.0f);
+            const int gx = (int)((sp.lonDeg + 180.0f) / 360.0f * 72.0f);
+            const int cy = glm::clamp(gy, 0, 71), cx = glm::clamp(gx, 0, 71);
+            hfFoEsGrid.values[(size_t)cy * 72 + cx] = sp.foEs;
+        }
+        hfFoEsGrid.valid = true;
+        hfIn.foEsGrid = hfFoEsGrid.values.data();
             hfIn.gridW = 72;
             hfIn.gridH = 72;
             impl->hfTrace.update(hfIn);
@@ -6960,8 +6973,10 @@ void App::render() {
                     ImGui::SameLine();
                     ImGui::Text("%5.1f MHz", hfFreqs[i]);
                     ImGui::SameLine();
-                    const hfc::BandState hfb = hfc::bandState((double)hfFreqs[i],
-                                                              hfR.lufMHz, hfR.fotMHz, hfR.mufMHz);
+                    double esLimit = 0.0;
+                    for (double v : hfR.hopEsLimitMHz) if (v > esLimit) esLimit = v;
+                    const hfc::BandState hfb = hfc::bandStateWithEs(
+                        (double)hfFreqs[i], hfR.lufMHz, hfR.fotMHz, hfR.mufMHz, esLimit);
                     if (hfb == hfc::BAND_OPEN)
                         ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.4f, 1.0f), "open");
                     else if (hfb == hfc::BAND_MARGINAL)

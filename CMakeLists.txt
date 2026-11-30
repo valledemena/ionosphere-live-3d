@@ -656,3 +656,7 @@ add_test(NAME idw_background COMMAND test_idw_background)
 add_executable(test_hf_luf tests/test_hf_luf.cpp)
 target_include_directories(test_hf_luf PRIVATE src libs/glad/include libs/glm)
 add_test(NAME hf_luf COMMAND test_hf_luf)
+# DW.66-F1: MUF Es en banda y horizonte.
+add_executable(test_es_band tests/test_es_band.cpp)
+target_include_directories(test_es_band PRIVATE src libs/glad/include libs/glm)
+add_test(NAME es_band COMMAND test_es_band)

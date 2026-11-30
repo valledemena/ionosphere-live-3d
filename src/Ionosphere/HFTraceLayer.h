@@ -6,6 +6,7 @@
 #include <vector>
 #include "Render/Shader.h"
 #include "Utils/HfMath.h"
+#include "Utils/HfP533.h"
 
 // =============================================================================
 // HFTraceLayer — M8 (plan 11): ray-tracing HF multi-salto.
@@ -160,6 +161,17 @@ enum BandState { BAND_CLOSED = 0, BAND_MARGINAL = 1, BAND_OPEN = 2 };
 inline BandState bandState(double fMHz, double lufMHz, double fotMHz, double mufMHz) {
     if (fMHz >= lufMHz && fMHz <= fotMHz) return BAND_OPEN;
     if (fMHz >= 0.85 * lufMHz && fMHz <= mufMHz) return BAND_MARGINAL;
+    return BAND_CLOSED;
+}
+
+// DW.66-F1: estado de banda combinando F2 y Es. LUF gata ANTES de todo;
+// si Es abre por encima de F2, la banda queda abierta y se rotula.
+inline BandState bandStateWithEs(double fMHz, double lufMHz, double fotMHz,
+                                 double mufMHz, double esLimitMHz) {
+    if (fMHz < lufMHz) return BAND_CLOSED;   // LUF antes que MUF/Es
+    if (fMHz <= fotMHz) return BAND_OPEN;
+    if (esLimitMHz > 0.0 && fMHz <= esLimitMHz) return BAND_MARGINAL;  // apertura Es
+    if (fMHz <= mufMHz) return BAND_MARGINAL;
     return BAND_CLOSED;
 }
 
@@ -390,6 +402,8 @@ struct HFCircuitResult {
     double txLatDeg = 0.0, txLonDeg = 0.0;   // resueltos (marcadores)
     double rxLatDeg = 0.0, rxLonDeg = 0.0;
     std::vector<double> hopMufMHz;           // por salto (detalle/depuracion)
+    std::vector<double> hopEsLimitMHz;       // DW.66-F1: MUF Es por salto
+    double esLimitMHz = 0.0;                 // max sobre saltos (para el HUD)
 };
 
 class HFTraceLayer {
@@ -405,6 +419,7 @@ public:
         const float* foF2Grid = nullptr;     // giroInterpGrid var 0 (72x72)
         const float* hmF2Grid = nullptr;     // giroInterpGrid var 2
         const float* lufGrid = nullptr;      // radioInterpGrid var 0 (M7)
+    const float* foEsGrid = nullptr;     // DW.66-F1: grid de foEs 72x72
         int gridW = 72, gridH = 72;
     };
 
