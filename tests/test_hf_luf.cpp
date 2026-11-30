@@ -48,11 +48,13 @@ int main() {
     near("LUF flare = 9.159", flare, 9.159, 0.02);
     check("delta flare en [4,5] MHz", flare - calm >= 4.0 && flare - calm <= 5.0);
 
-    // Oro 2: dRapLuf queda como referencia del bug, NO se reaplica sobre
-    // deriveLUF (que ya incluye el SID). Solo se reporta.
-    const double dRap = hfp533::dRapLuf(5.0, 1e-5);
-    std::printf("dRapLuf(5,1e-5)=%.3f MHz (referencia, no aplicado sobre SID)\n", dRap);
-    check("dRapLuf sin flare es identidad", hfp533::dRapLuf(5.0, 0.0) == 5.0);
+    // Oro 2 (DW.63-C3): D-RAPNOAA verificado, sin duplicar el SID de
+    // deriveLUF. Tabla M1->15, M5->20 con tolerancia +/-2 MHz.
+    const double hafM1 = hfp533::hafSubsolarMhz(1e-5);
+    const double hafM5 = hfp533::hafSubsolarMhz(5e-5);
+    std::printf("NOAA HAF: M1=%.3f M5=%.3f MHz\n", hafM1, hafM5);
+    check("NOAA M1=15 +/-2 MHz", std::fabs(hafM1 - 15.0) <= 2.0);
+    check("NOAA M5=20 +/-2 MHz", std::fabs(hafM5 - 20.0) <= 2.0);
 
     // Oro 3: secantMuf P.533 coincide con el MUF historico.
     const double m533 = hfp533::secantMuf(9.0, 2500.0, 250.0);

@@ -60,10 +60,26 @@ inline double secantMuf(double foF2MHz, double hopKm, double hmF2Km) {
     return foF2MHz * hfmath::mFactor(hmF2Km, hopKm);
 }
 
-// D-RAP parametrico declarado: multiplicador sobre el LUF base.
-inline double dRapLuf(double lufBase, double xrayFlux) {
-    const double f = std::max(0.0, xrayFlux);
-    return lufBase * std::sqrt(1.0 + f / 1.0e-6);
+// DW.63-C3: D-RAP segun documentacion NOAA SWPC (leida y verificada):
+//   HAF = 10*log10(F [W/m2]) + 65 MHz en el punto subsolar
+//   tabla M1->15, M5->20, X1->25, X5->30 MHz (ajuste +/-2 MHz)
+//   atenuacion a otros puntos: (cos chi)^0.75
+//   A(f) = (f0/f)^1.5 * A(f0) dB
+// HAF es para incidencia VERTICAL; el circuito HF es oblicuo (1/sin(alpha)).
+// El SID de deriveLUF NO se duplica aqui: estas funciones son diagnosticas.
+inline double hafSubsolarMhz(double xrayFlux) {
+    if (!(xrayFlux > 0.0)) return 0.0;
+    return 10.0 * std::log10(xrayFlux) + 65.0;
+}
+
+inline double hafAtZenithMhz(double xrayFlux, double cosChi) {
+    return hafSubsolarMhz(xrayFlux) *
+           std::pow(std::max(0.0, std::min(1.0, cosChi)), 0.75);
+}
+
+inline double attenuationDb(double hafMhz, double freqMHz) {
+    if (!(hafMhz > 0.0) || !(freqMHz > 0.0)) return 0.0;
+    return std::pow(hafMhz / freqMHz, 1.5);   // A(f0)=1 dB en HAF
 }
 
 struct EsSummary {

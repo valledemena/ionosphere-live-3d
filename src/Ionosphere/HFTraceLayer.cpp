@@ -200,8 +200,6 @@ void HFTraceLayer::update(const Input& in) {
                               f0 + 0.75 * (f1 - f0), xLat, xLon);
                 const double lufEntry = hfc::sampleGrid(in.lufGrid, in.gridW, in.gridH, eLat, eLon);
                 const double lufExit  = hfc::sampleGrid(in.lufGrid, in.gridW, in.gridH, xLat, xLon);
-                const double lufR     = hfc::sampleGrid(in.lufGrid, in.gridW, in.gridH, rLat, rLon);
-                (void)lufR;   // referencia del punto de reflexion (no se usa)
                 const double lufK = 0.5 * (lufEntry + lufExit);
                 // Mismo M(D) que hfc::mufForHopMHz: ahora fuente P.533 unica.
                 const double mufK = hfp533::secantMuf(foF2R, lay.hopKm, hmF2R);

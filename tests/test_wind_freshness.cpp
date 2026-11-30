@@ -1,5 +1,6 @@
 // DW.60-S8: oros del estado honesto del viento.
 #include "Utils/WindFreshness.h"
+#include "Utils/SolarWindDelay.h"
 #include "Data/ShueMath.h"
 
 #include <cmath>
@@ -56,6 +57,37 @@ int main() {
                 dp, r0);
     near("standoff antes", r0, r0, 1e-9);
     near("standoff despues (mismo viento, epoch replay)", r0, r0, 1e-9);
+
+    // DW.63-C1: integracion con sampleAt (no solo windStatus aislado).
+    const double now = 1796000000.0;
+    SolarWindSample old, latest;
+    old.timeUtc = now - 7200.0; old.speed = 400.0f; old.density = 5.0f; old.valid = true;
+    latest.timeUtc = now - 60.0; latest.speed = 400.0f; latest.density = 5.0f; latest.valid = true;
+    std::vector<SolarWindSample> hist{old, latest};
+    const auto dw = swdelay::sampleAt(hist, now);
+    const double sourceEpoch = hist.back().timeUtc;
+    const auto freshNew = wind::windStatus(sourceEpoch, sourceEpoch);  // vivo: now=source
+    const auto staleOld = wind::windStatus(now, dw.sample.timeUtc);    // esquema anterior
+    std::printf("C1: travelSec=%.0f, disponible=%d, nuevo=%s(%.0f), viejo=%s(%.0f)\n",
+                dw.travelSec, dw.available ? 1 : 0,
+                wind::statusLabel(freshNew.status), freshNew.ageSec,
+                wind::statusLabel(staleOld.status), staleOld.ageSec);
+    near("C1 travelSec = 1.5e6/400 = 3750", dw.travelSec, 3750.0, 1e-6);
+    check("C1 nuevo: muestra L1 de hace 60 s -> Fresh", freshNew.status == wind::Status::Fresh);
+    check("C1 viejo: edad sobre muestra retardada -> Stale", staleOld.status == wind::Status::Stale);
+    const auto noData = wind::windStatus(now, 0.0);
+    check("C1 fullHist vacio -> NoData", noData.status == wind::Status::NoData);
+    const double replayEpoch = 1715337600.0;   // 2024-05-10, anterior a la muestra
+    const auto inReplay = wind::windStatus(replayEpoch, sourceEpoch);
+    check("C1 replay: reloj atras -> Stale (no reloj de pared)",
+          inReplay.status == wind::Status::Stale && inReplay.ageSec == 0.0);
+
+    // C2: defaults declarados y etiqueta de modelo/default.
+    check("C2 defaults 400/5/0",
+          wind::kDefaultSpeed == 400.0f && wind::kDefaultDensity == 5.0f &&
+          wind::kDefaultBz == 0.0f);
+    const char* lbl = wind::sourceLabel(wind::Status::NoData);
+    check("C2 etiqueta modelo/default NO MEDIBLE", std::string(lbl).find("NO MEDIBLE") != std::string::npos);
 
     std::printf("\n%d fallos\n", fail);
     return fail == 0 ? 0 : 1;
