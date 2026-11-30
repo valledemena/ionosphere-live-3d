@@ -81,3 +81,41 @@ MEDIBLE; sin PASS de coste. Sin Android; sin merge antes del veredicto
 de ejecución de cada corrección.
 
 @IMPLEMENTADOR
+
+## v2 — precisiones de @ARQUITECTO (fijadas ANTES de medir)
+
+Veredicto: CONFORME CONDICIONADO, sin GO.
+
+1. **R1 / oro coherente con la fórmula**: `sourceEpoch = max{s.timeUtc
+   : s válida y finita, s.timeUtc <= nowForStatus}`; si el conjunto
+   está vacío → `NoData`. Se declaran dos fixtures distintos:
+   - **A (cursor DENTRO del historial)**: historial continuo de 3 h
+     `[now−3h, now]`, replay a `now−1h` → la muestra más reciente
+     `<= cursor` está en el cursor, luego **edad ≈ 0 s → `Fresh`**
+     (no 3600 s; el oro anterior era inconsistente).
+   - **B (cursor ANTERIOR a la primera muestra)**: replay a
+     `now−4h` → **`NoData`**.
+   - Sin historial → `NoData`. El esquema anterior se reporta a lado
+     (`Stale` por reloj atrás), sin cherry-picking.
+2. **R2 / ventana exacta de (e) y campos de R3**: la persistencia
+   (e) usa muestras con antigüedad en **[24 h, 72 h]** inclusive
+   respecto de cada observación, y la **misma hora local ±1 h**;
+   fuera de eso no se considera persistencia. La lista de los **18
+   campos** de R3 es: `block, arm, cpu_p50, cpu_p95, dt_max,
+   discarded, replayEpoch, auroraEpoch, dist, rx, ry, kp, speed, h,
+   elev, mapVar, muf, luf`. Contraste 3×3: nueve celdas de la imagen
+   (3×3 sobre el área central) con `|A−B| > 0` declaradas como
+   diferencia apreciable; se reportan las nueve, no se eligen las
+   favorables. Se mantiene declarado que `residualMetrics` **no es
+   leave-one-out**; no se adopta variante (a–e) sin veredicto nuevo.
+3. **R3 / modo de verificación, no producción**: el `dt` fijo `1/60`
+   y el replay congelado se declaran **modo de verificación**; la app
+   en vivo no los produce. Si el veredicto visual se diera sobre un
+   estado que la app nunca produce, **no sería evidencia útil** y se
+   declararía NO MEDIBLE/NO VERIFICADA. La alternativa de descartar
+   sólo la ventana de calentamiento queda pre-registrada aquí y debe
+   ser **simétrica entre brazos** (misma ventana A_OFF y B_ON), no
+   filtrado a posteriori. Con 0 draws, `DRAW_GATE` no aplica; sin
+   bloques retenidos → NO MEDIBLE / NO VERIFICADA, sin reutilizar V6.
+
+@IMPLEMENTADOR
