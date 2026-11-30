@@ -164,6 +164,40 @@ inline BandState bandState(double fMHz, double lufMHz, double fotMHz, double muf
     return BAND_CLOSED;
 }
 
+// DW.67-G1: nube de Es por estaciones, no grid disperso. Se descartan
+// estaciones stale/no validas; gana la mas cercana dentro del radio.
+struct EsPoint {
+    double latDeg = 0.0, lonDeg = 0.0, foEsMHz = 0.0;
+    std::string code;   // desempate determinista en DW.67-G1
+};
+inline double foEsNear(const std::vector<EsPoint>& st, double latDeg,
+                       double lonDeg, double radiusKm = 300.0) {
+    double best = 0.0, bestD = radiusKm;
+    std::string bestCode;
+    for (const auto& q : st) {
+        const double d = hfc::greatCircleKm(latDeg, lonDeg,
+                                             q.latDeg, q.lonDeg);
+        // Desempate por codigo de estacion: gana el lexicograficamente
+        // menor, declarado antes de medir (determinista).
+        if (d < bestD || (d == bestD && best > 0.0 && !q.code.empty() &&
+                          q.code < bestCode)) {
+            bestD = d; best = q.foEsMHz; bestCode = q.code;
+        }
+    }
+    return best;
+}
+
+// DW.67-G2: limite del CAMINO = min sobre saltos de max(MUF_F2, Es).
+inline double pathLimitWithEs(const std::vector<double>& hopMuf,
+                              const std::vector<double>& hopEs) {
+    double limit = std::numeric_limits<double>::max();
+    for (std::size_t k = 0; k < hopMuf.size(); ++k) {
+        const double es = k < hopEs.size() ? hopEs[k] : 0.0;
+        limit = std::min(limit, std::max(hopMuf[k], es));
+    }
+    return limit == std::numeric_limits<double>::max() ? 0.0 : limit;
+}
+
 // DW.66-F1: estado de banda combinando F2 y Es. LUF gata ANTES de todo;
 // si Es abre por encima de F2, la banda queda abierta y se rotula.
 inline BandState bandStateWithEs(double fMHz, double lufMHz, double fotMHz,
@@ -419,7 +453,7 @@ public:
         const float* foF2Grid = nullptr;     // giroInterpGrid var 0 (72x72)
         const float* hmF2Grid = nullptr;     // giroInterpGrid var 2
         const float* lufGrid = nullptr;      // radioInterpGrid var 0 (M7)
-    const float* foEsGrid = nullptr;     // DW.66-F1: grid de foEs 72x72
+        std::vector<hfc::EsPoint> esPoints;   // DW.67-G1: estaciones con foEs
         int gridW = 72, gridH = 72;
     };
 

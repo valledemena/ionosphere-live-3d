@@ -660,3 +660,7 @@ add_test(NAME hf_luf COMMAND test_hf_luf)
 add_executable(test_es_band tests/test_es_band.cpp)
 target_include_directories(test_es_band PRIVATE src libs/glad/include libs/glm)
 add_test(NAME es_band COMMAND test_es_band)
+# DW.67-G1/G2: nearest-foEs y minimo por salto.
+add_executable(test_es_nearest tests/test_es_nearest.cpp)
+target_include_directories(test_es_nearest PRIVATE src libs/glad/include libs/glm)
+add_test(NAME es_nearest COMMAND test_es_nearest)

@@ -206,12 +206,10 @@ void HFTraceLayer::update(const Input& in) {
                 const double mufK = hfp533::secantMuf(foF2R, lay.hopKm, hmF2R);
                 // DW.66-F1: MUF Es en el punto de reflexion del salto, con
                 // el foEs local (no la mediana global del catalogo).
-                double esLimitK = 0.0;
-                if (in.foEsGrid) {
-                    const double foEsR = hfc::sampleGrid(in.foEsGrid, in.gridW,
-                                                          in.gridH, rLat, rLon);
-                    esLimitK = hfp533::mufEs(foEsR, lay.hopKm);
-                }
+                // DW.67-G1: foEs de la estacion mas cercana (radio 300 km),
+                // no bilineal sobre un grid disperso.
+                const double foEsR = hfc::foEsNear(in.esPoints, rLat, rLon);
+                const double esLimitK = hfp533::mufEs(foEsR, lay.hopKm);
                 r.hopEsLimitMHz.push_back(esLimitK);
                 if (esLimitK > r.esLimitMHz) r.esLimitMHz = esLimitK;
                 r.hopMufMHz.push_back(mufK);
