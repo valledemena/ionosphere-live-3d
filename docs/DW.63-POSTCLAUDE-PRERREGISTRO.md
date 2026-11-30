@@ -75,3 +75,49 @@ sin PASS de coste ni de frame; sin Android; sin merge antes del
 veredicto de ejecución de cada corrección.
 
 @IMPLEMENTADOR
+
+## v2 — enmiendas de @ARQUITECTO y reservas de @VERIFICADOR (ANTES de ejecutar)
+
+Veredicto de diseño: CONFORME CONDICIONADO / CONFORME con reservas. Sin GO.
+
+1. **C1 / época de frescura**: `nowForStatus = replayMode && replayEpoch > 0
+   ? replayEpoch : (fullHist vacío ? NO MEDIBLE : fullHist.back().timeUtc)`.
+   En replay manda `replayEpoch`, nunca el reloj de pared (regla V11b).
+   `sourceEpoch` debe ser finito y válido; si `fullHist` está vacío →
+   `NoData`, sin inventar edad. `ageSec = max(0, nowForStatus −
+   dw.sample.timeUtc)`. Se reportan **ambos** en el mismo fixture:
+   esquema nuevo `Fresh` y esquema viejo con `sampleAt` → `Stale`.
+2. **C2 / defaults honestos**: `else` explícito con `setSolarWind(400,5,0)`
+   en magnetosfera, río y flechas, etiquetados en HUD y tooltip como
+   **modelo/default, edad NO MEDIBLE**; nunca como dato vivo (DW.11).
+3. **C3 / NOAA verificado con salvedad**: fuente
+   `swpc-drupal.woc.noaa.gov/content/global-d-region-absorption-prediction-documentation`
+   (leída por ambos). Tabla M1→15, M5→20, X1→25, X5→30 MHz con
+   tolerancia **±2 MHz** (`10·log10 F + 65`: 15,00 / 21,99 / 25,00 /
+   31,99). Taper `cos^0,75χ` y `A(f)=(f0/f)^1,5·A(f0)`. Salvedad:
+   `HAF` es incidencia **vertical**; el circuito HF es **oblicuo**
+   (`1/sinα`) → aproximación declarada. Retirar `dRapLuf` de `src`
+   (`git grep dRapLuf -- src` = 0) **sin tocar el SID de `deriveLUF`**
+   (fuente única), mantener LUF antes que MUF (`HFTraceLayer.cpp:229`)
+   y `pathOpen` alineado con `bandState` (DW.18). Retirar el `(void)lufR`.
+4. **C4 / estratos y retención fijadas**: día si `solarZenithCos > 0,2`,
+   noche si `<= 0,2`; MODIP bajo si `|MODIP| < 45°`, alto si `>= 45°`.
+   Retención: `valid && !stale && foF2 > 0`. Estrato con `<2` celdas
+   válidas → **NO MEDIBLE (NaN)**. Se reportan **todos** los estratos,
+   incluso los que empeoran; degradación se reporta, no se disfraza
+   como PASS. Se **retira el oro 0,918** y su mención en acta/handoff.
+   Se re-dispara DW.48 sobre **V10a/V10b/V7** porque los perfiles
+   alimentan volumen/TEC/aurora.
+5. **Puerta visual**: C1/C2 cambian viento y C3/C4 números HF; las
+   evidencias anteriores (NO MEDIBLE / NO VERIFICADA) **no se
+   reutilizan**: se declara NO VERIFICADA o se re-dispara DW.48 con
+   bloques retenidos, sin PASS de V6 por herencia.
+6. **Coste**: 0 draws; `DRAW_GATE` no aplicable; frame NO MEDIBLE sin
+   PASS; `ctest` sin regresión sobre la base de **76** tests.
+7. **Proceso**: cada corrección C1–C5 tendrá su propio pre-registro
+   operativo, veredicto y veredicto de ejecución antes de cualquier
+   merge. Este documento es el pre-registro de diseño común; si el
+   verificador prefiere cinco ficheros separados, se generan antes de
+   ejecutar.
+
+@IMPLEMENTADOR
