@@ -44,6 +44,12 @@ int main() {
     check("cuspAuroraMode ON", sim.cuspAuroraMode());
     // sin capturas/P2 no hay marcadores aunque ON
     check("sin capturas sin marcador (ON)", sim.markerCount() == 0);
+    // Condicion1 verificador: P3 exige P2 fieldAligned vigente
+    check("cuspAuroraMode ON sin fieldAligned (P2) -> sin marcador", !sim.fieldAligned() && sim.markerCount() == 0);
+    sim.setFieldAligned(true);
+    check("fieldAligned ON sin captura -> sin marcador", sim.markerCount() == 0);
+    sim.setFieldAligned(false);   // apagar P2 limpia pie
+    check("apagar P2 (fieldAligned OFF) -> sin marcador", !sim.fieldAligned() && sim.markerCount() == 0);
 
     // OFF byte-id + P2 independiente + no toca OVATION
     {

@@ -103,7 +103,12 @@ public:
     // DW.69-P2: transporte campo-alineado. Flag OFF por defecto; OFF no
     // cambia el rio ni la RNG (byte-id). Con ON solo se calculan pies
     // aurorales para las capturadas (no se mueve el rio; no se reabre P1).
-    void setFieldAligned(bool on) { fieldAligned_ = on; }
+    void setFieldAligned(bool on) {
+        fieldAligned_ = on;
+        if (!on) {  // P2 apagado: no pie vigente; P3 no puede contar marcador
+            for (int i = 0; i < kCount; ++i) { footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
+        }
+    }
     bool fieldAligned() const { return fieldAligned_; }
     int footprintCount() const {
         int n = 0;
@@ -119,14 +124,15 @@ public:
     void setCuspAuroraMode(bool on) { cuspAurora_ = on; }
     bool cuspAuroraMode() const { return cuspAurora_; }
     int markerCount() const {
-        if (!cuspAurora_) return 0;
+        if (!cuspAurora_ || !fieldAligned_) return 0;   // P3 exige P1 + pie P2 vigente
         int n = 0;
         for (int i = 0; i < kCount; ++i)
-            if (cuspaurora::markerFromFoot(captured_[i], footRes_[i], i).active) ++n;
+            if (footMeas_[i] && cuspaurora::markerFromFoot(captured_[i], footRes_[i], i).active) ++n;
         return n;
     }
     cuspaurora::CuspMarker marker(int i) const {
-        if (!cuspAurora_ || i < 0 || i >= kCount) return cuspaurora::CuspMarker{};
+        if (!cuspAurora_ || !fieldAligned_ || i < 0 || i >= kCount || !footMeas_[i])
+            return cuspaurora::CuspMarker{};
         return cuspaurora::markerFromFoot(captured_[i], footRes_[i], i);
     }
 
@@ -157,7 +163,8 @@ public:
                                       (std::fabs(mlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
                 if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
             }
-            if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false; }
+            if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false;
+                       footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
         }
         if (fieldAligned_) computeFootprints(speedKms);
     }
@@ -170,7 +177,7 @@ public:
             glm::dvec3(mf.m.x, mf.m.y, mf.m.z),
             glm::dvec3(sunDir_.x, sunDir_.y, sunDir_.z));
         for (int i = 0; i < kCount; ++i) {
-            footMeas_[i] = false;
+            footMeas_[i] = false; footRes_[i] = swt::FootResult{};
             if (!captured_[i]) continue;
             const float* p = &pos_[i * 3];
             glm::dvec3 pSm = swt::toFrame(f, glm::dvec3(p[0], p[1], p[2]));
