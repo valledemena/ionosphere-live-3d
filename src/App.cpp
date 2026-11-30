@@ -6973,8 +6973,10 @@ void App::render() {
                     ImGui::SameLine();
                     ImGui::Text("%5.1f MHz", hfFreqs[i]);
                     ImGui::SameLine();
-                    const hfc::BandState hfb = hfc::bandState((double)hfFreqs[i],
-                                                              hfR.lufMHz, hfR.fotMHz, hfR.mufMHz);
+                    double esLimit = 0.0;
+                    for (double v : hfR.hopEsLimitMHz) if (v > esLimit) esLimit = v;
+                    const hfc::BandState hfb = hfc::bandStateWithEs(
+                        (double)hfFreqs[i], hfR.lufMHz, hfR.fotMHz, hfR.mufMHz, esLimit);
                     if (hfb == hfc::BAND_OPEN)
                         ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.4f, 1.0f), "open");
                     else if (hfb == hfc::BAND_MARGINAL)

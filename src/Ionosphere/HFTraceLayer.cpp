@@ -213,6 +213,7 @@ void HFTraceLayer::update(const Input& in) {
                     esLimitK = hfp533::mufEs(foEsR, lay.hopKm);
                 }
                 r.hopEsLimitMHz.push_back(esLimitK);
+                if (esLimitK > r.esLimitMHz) r.esLimitMHz = esLimitK;
                 r.hopMufMHz.push_back(mufK);
                 if (mufK < worstMuf) worstMuf = mufK;
                 if (lufK > worstLuf) worstLuf = lufK;

@@ -33,6 +33,9 @@ int main() {
     check("F1 pathOpen Es cierra 28MHz", !q.esSupported);
     const auto l = hfp533::pathOpen(4.0, 5.0, 20.0, 30.0, 5.0, 2000.0);
     check("F1 LUF antes que MUF/Es", l.lufGate && !l.esSupported);
+    // F1 en produccion: bandStateWithEs abre por Es cuando F2 ya no llega.
+    check("F1 banda 21MHz abierta por Es (F2 no llega)", hfc::bandStateWithEs(21.0, 5.0, 20.0, 22.0, 26.9105) == hfc::BAND_MARGINAL);
+
     std::printf("\n%d fallos\n", fail);
     return fail == 0 ? 0 : 1;
 }

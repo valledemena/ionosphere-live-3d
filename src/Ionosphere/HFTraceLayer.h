@@ -164,6 +164,17 @@ inline BandState bandState(double fMHz, double lufMHz, double fotMHz, double muf
     return BAND_CLOSED;
 }
 
+// DW.66-F1: estado de banda combinando F2 y Es. LUF gata ANTES de todo;
+// si Es abre por encima de F2, la banda queda abierta y se rotula.
+inline BandState bandStateWithEs(double fMHz, double lufMHz, double fotMHz,
+                                 double mufMHz, double esLimitMHz) {
+    if (fMHz < lufMHz) return BAND_CLOSED;   // LUF antes que MUF/Es
+    if (fMHz <= fotMHz) return BAND_OPEN;
+    if (esLimitMHz > 0.0 && fMHz <= esLimitMHz) return BAND_MARGINAL;  // apertura Es
+    if (fMHz <= mufMHz) return BAND_MARGINAL;
+    return BAND_CLOSED;
+}
+
 // aViable por salto (plan 11.3 literal: "0/0.5/1 segun MUF del salto vs
 // frecuencia del panel" — el LUF gatea la matriz, no el color del arco):
 //   1   si f <= 0.85·MUF_hop (tipo-FOT)
@@ -392,6 +403,7 @@ struct HFCircuitResult {
     double rxLatDeg = 0.0, rxLonDeg = 0.0;
     std::vector<double> hopMufMHz;           // por salto (detalle/depuracion)
     std::vector<double> hopEsLimitMHz;       // DW.66-F1: MUF Es por salto
+    double esLimitMHz = 0.0;                 // max sobre saltos (para el HUD)
 };
 
 class HFTraceLayer {
