@@ -2859,10 +2859,21 @@ void App::update(float dt) {
     // DW.63-C1: frescura de la FUENTE (ultima muestra L1), NO de la
     // muestra retardada por x/v. `now` es replayEpoch en replay (nunca
     // el reloj de pared) y reloj de pared en vivo. Sin historial -> NoData.
-    const double sourceEpoch = hasWindHist
-        ? impl->lastWind->fullHist.back().timeUtc : 0.0;
+    // DW.64-R1: ultima muestra VALIDA con timeUtc <= nowForStatus (no la
+    // ultima del array: en replay puede ser posterior al cursor). Vacio -> NoData.
     const double nowForStatus = (impl->replayMode && impl->replayEpoch > 0.0)
         ? impl->replayEpoch : nowWall;
+    double sourceEpoch = 0.0;
+    if (hasWindHist) {
+        const auto& h = impl->lastWind->fullHist;
+        for (std::size_t k = h.size(); k-- > 0;) {
+            if (h[k].valid && std::isfinite(h[k].timeUtc) &&
+                h[k].timeUtc <= nowForStatus) {
+                sourceEpoch = h[k].timeUtc;
+                break;
+            }
+        }
+    }
     impl->windStateInfo = wind::windStatus(nowForStatus, sourceEpoch);
     {
         const int staleMin = (int)(impl->windStateInfo.ageSec / 60.0);
