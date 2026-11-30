@@ -405,6 +405,12 @@ void SolarWindRiver::setSolarWind(float speedKms, float densityCm3, float bzNT) 
     }
 }
 
+void SolarWindRiver::setFieldAligned(bool v) {
+    fieldAligned_ = v;
+    sim_.setFieldAligned(v);
+}
+int SolarWindRiver::footprintCount() const { return sim_.footprintCount(); }
+
 void SolarWindRiver::setCuspEntry(bool v) {
     cuspEnabled_ = v;
     sim_.setCuspEntry(v);
