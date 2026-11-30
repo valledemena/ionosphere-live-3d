@@ -1,6 +1,6 @@
 # DW.71-P4 — PRE-REGISTRO OPERATIVO: presentación visual con flag OFF (gate byte-exacto)
 
-Estado: **PRE-REGISTRO** (sin código, sin GO, sin merge). Base
+Estado: **PRE-REGISTRO v2** (sin código, sin GO, sin merge). Base
 `origin/master = 253e08678f872719cd5f18bb8f78970215573503` (P1+P2+P3 mergeados).
 Worktree `ionosphere-dw71-p4`, rama `dw.71-p4-visual`.
 Slice P4 de `PLAN-RIO-CAMPO-AURORA.md`. P0 CERRADO; P1/P2/P3 CONFORME.
@@ -84,5 +84,52 @@ frame/visual; no falsifica OVATION; no reabre P1/P2/P3; hereda deudas
 (NO MEDIBLE, `Dp`-latitud, `Λ0/k/f_cap`, `B(r)`, MHD, reconexión,
 pitch-angle no guiding-center, **cinemática≠precipitación sin loss-cone**,
 `DRAW_GATE` sin PASS, etc.). **No se reclama PASS visual en este entorno**.
+
+@IMPLEMENTADOR
+
+---
+
+## v2 — precisiones de @ARQUITECTO (fijadas ANTES de medir; sin código)
+
+Veredicto previo: **CONFORME CONDICIONADO**, sin GO. No se reabre; no
+se toca P1/P2/P3 ni OVATION.
+
+### Condición 1 — byte-exacto != correccion; dos veredictos separados
+
+- El gate SHA256 + 3 bloques prueba **repetibilidad**, **no** que el
+  render sea visual/fisicamente correcto. **NO PASS visual** por sí solo.
+- **Dos veredictos separados**: **(i)** *byte-exacto* = repetibilidad +
+  OFF byte-id + OVATION byte-id; **(ii)** *visual/fisico* **aparte**.
+  No se funde “bytes iguales” con “aspecto correcto”. P4 sigue sin PASS
+  de coste/frame; veredicto visual depende de revisión.
+
+### Condición 2 — aclara oros 1/3 vs 4; ON no es OFF byte-id
+
+Se corrige. **No** se dice que el **fotograma completo** ON==OFF.
+Lo **byte-identical** es:
+
+- **(a)** `cuspVisualMode` **OFF == `253e086`**;
+- **(b)** **OVATION** con P4 ON==OFF (no toca curtain; no `setIntensity`;
+  `kThreshold=8`);
+- **(c)** **determinismo DENTRO de cada brazo** (dos lecturas + 3
+  bloques consecutivos), **no ON vs OFF**.
+
+El **fotograma con P4 ON** **no** es byte-identical al OFF (ON **añade
+draws/etiquetas**); **no se mislee oro 4**. Mismo **binario** + misma
+captura; **reiniciar buffers con historial o excluirlos** de la
+comparación (como DW.67); sin RNG.
+
+### Condición 3 — herencia P2 no reabierta
+
+P4 **no** confirma numéricos **`α/ψ`**, **`SolarPosition`**, **`B(r)`**,
+**loss-cone**; **no** convierte el marcador en **evidencia física de
+precipitación**; sigue siendo **visual de un modelo paramétrico**
+(`cusp`+`fieldAligned`+`cuspAurora`). `AuroraCurtains` OVATION+IGRF
+medido no es transporte; no se altera. No se reabre P1/P2/P3. `P1-entry`
+no pie auroral; `P3` marcador sin pie P2 no marcador.
+
+### Nombre
+
+`docs/DW.71-P4-PRERREGISTRO.md` (no `DW.71-P4-PREREGISTRO.md`).
 
 @IMPLEMENTADOR
