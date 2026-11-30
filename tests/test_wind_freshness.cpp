@@ -89,6 +89,39 @@ int main() {
     const char* lbl = wind::sourceLabel(wind::Status::NoData);
     check("C2 etiqueta modelo/default NO MEDIBLE", std::string(lbl).find("NO MEDIBLE") != std::string::npos);
 
+    // DW.64-R1: fixture con timestamps exactos. 19 muestras tR1+i*600,
+    // tR1 = now-10800. Regla: ultima valida con timeUtc <= cursor.
+    const double tR1 = 1767268800.0 - 10800.0;
+    std::vector<SolarWindSample> h3;
+    for (int i = 0; i < 19; ++i) {
+        SolarWindSample q;
+        q.timeUtc = tR1 + i * 600.0;
+        q.speed = 400.0f; q.density = 5.0f; q.valid = true;
+        h3.push_back(q);
+    }
+    auto sourceAt = [&](double cursor) {
+        for (std::size_t k = h3.size(); k-- > 0;)
+            if (h3[k].valid && h3[k].timeUtc <= cursor) return h3[k].timeUtc;
+        return 0.0;
+    };
+    const double cA = tR1 + 7200.0, cA2 = tR1 + 7500.0, cB = tR1 - 600.0;
+    const auto sA = wind::windStatus(cA, sourceAt(cA));
+    const auto sA2 = wind::windStatus(cA2, sourceAt(cA2));
+    const auto sB = wind::windStatus(cB, sourceAt(cB));
+    const auto oldA = wind::windStatus(cA, h3.back().timeUtc);
+    std::printf("R1 A=%.0fs(%s) A2=%.0fs(%s) B=%s viejo=%s(%.0f)\n",
+                sA.ageSec, wind::statusLabel(sA.status),
+                sA2.ageSec, wind::statusLabel(sA2.status),
+                wind::statusLabel(sB.status),
+                wind::statusLabel(oldA.status), oldA.ageSec);
+    near("R1 A: cursor tR1+7200 -> edad 0", sA.ageSec, 0.0, 1e-9);
+    check("R1 A Fresh", sA.status == wind::Status::Fresh);
+    near("R1 A2: cursor tR1+7500 -> edad 300", sA2.ageSec, 300.0, 1e-9);
+    check("R1 A2 Fresh", sA2.status == wind::Status::Fresh);
+    check("R1 B: cursor anterior a primera -> NoData", sB.status == wind::Status::NoData);
+    check("R1 esquema viejo: Stale edad 0 a lado",
+          oldA.status == wind::Status::Stale && oldA.ageSec == 0.0);
+
     std::printf("\n%d fallos\n", fail);
     return fail == 0 ? 0 : 1;
 }
