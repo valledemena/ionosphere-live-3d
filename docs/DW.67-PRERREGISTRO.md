@@ -100,3 +100,12 @@ Android; sin merge antes del veredicto de ejecución.
    Sonda temporal con `grep 0`, sin `glDraw` nuevos.
 
 @IMPLEMENTADOR
+
+## v3 — oro G2 corregido por el veredicto (antes de medir)
+
+El oro original de la línea 52 (21 MHz **CLOSED** con un salto sin
+Es) era incorrecto. Se sustituye por **MARGINAL**: un salto sin dato
+de Es aporta su MUF F2, y Es **sólo añade, nunca resta**. pathLimit
+sigue siendo min_k(max(MUF_F2_k, esLimit_k)); la banda a 21 MHz
+queda MARGINAL por la MUF F2 del salto débil. Declarado aquí y en el
+acta antes del merge.
