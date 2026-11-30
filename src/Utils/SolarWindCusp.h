@@ -16,7 +16,8 @@ constexpr float kK = 0.8f;             // grados por nT, modelo declarado
 constexpr float kFcap = 0.02f;         // fraccion declarada ~2%
 constexpr float kWidthNorthH = 2.1f;   // Newell 1989 (verificado P0)
 constexpr float kWidthSouthH = 2.8f;   // Newell 1989 (verificado P0)
-constexpr float kMlatHalf = 0.5f;      // tolerancia pre-registrada
+constexpr float kMlatHalf = 0.5f;      // tolerancia pre-registrada MLAT +-0.5 grados
+constexpr float kMltTolH = 0.25f;      // tolerancia pre-registrada MLT +-0.25 h
 
 inline float cuspCenterMlat(float bzNT) {
     return kLambda0 - kK * std::max(0.0f, -bzNT);

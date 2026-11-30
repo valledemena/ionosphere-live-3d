@@ -61,6 +61,8 @@ int main() {
     const int nCap=on.capturedCount();
     std::printf("P1 N_cap=%d (banda 3..13, nominal 8)\\n", nCap);
     check("N_cap en [3,13] (N_cap=0 NO CONFORME)", nCap>=3 && nCap<=13);
+    // Condicion verificador P1: cota inferior explicita.
+    check("N_cap>=1 (ningun rio sin capturas es conforme)", nCap>=1);
     const std::string hOff=sha256((const unsigned char*)off.positions(), swriver::kCount*3*sizeof(float));
     std::printf("P1 OFF sha256=%s\\n", hOff.c_str());
 
@@ -77,6 +79,12 @@ int main() {
     cusp::magneticCoords(foot,f,glm::vec3(1,0,0),mlat,mlt);
     near("control positivo MLAT=Lambda_c",mlat,cusp::cuspCenterMlat(bz),0.5);
     near("control positivo MLT=12",mlt,12.0,0.25);
+    // Control positivo pre-registrado: pie constructivo dentro + cota inferior.
+    const float half=cusp::cuspWindowMltHours(bz)*0.5f;
+    const bool inside=(std::fabs(mlat-cusp::cuspCenterMlat(bz))<=cusp::kMlatHalf) &&
+                      (mlt>=12.0f-half-cusp::kMltTolH) && (mlt<=12.0f+half+cusp::kMltTolH);
+    check("control positivo => dentro de ventana", inside);
+    check("control positivo => N_cap>=1", inside && nCap>=1);
     float mlat2=0,mlt2=0;
     cusp::magneticCoords(-foot,f,glm::vec3(1,0,0),mlat2,mlt2);
     check("control negativo antipoda fuera", std::fabs(mlt2-12.0)>cusp::cuspWindowMltHours(bz)*0.5);

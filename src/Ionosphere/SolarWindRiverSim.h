@@ -120,8 +120,8 @@ public:
                 const glm::vec3 foot = cusp::footPoint(cusp::cuspCenterMlat(bzNT));
                 cusp::magneticCoords(foot, frame, sunDir_, mlat, mlt);
                 const float half = cusp::cuspWindowMltHours(bzNT) * 0.5f;
-                const bool inWindow = (mlt >= 12.0f - half - cusp::kMlatHalf) &&
-                                      (mlt <= 12.0f + half + cusp::kMlatHalf) &&
+                const bool inWindow = (mlt >= 12.0f - half - cusp::kMltTolH) &&
+                                      (mlt <= 12.0f + half + cusp::kMltTolH) &&
                                       (std::fabs(mlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
                 if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
             }
