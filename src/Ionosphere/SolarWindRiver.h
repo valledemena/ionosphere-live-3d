@@ -41,6 +41,12 @@ public:
     bool transformFeedback() const { return tf_; }
     void setWindStateMode(bool v);          // DW.31 V12: flag OFF por defecto
     bool windStateMode() const { return windStateMode_; }
+    // DW.68-P1: captura en cusp, flag OFF por defecto.
+    void setCuspEntry(bool v);
+    bool cuspEntry() const { return cuspEnabled_; }
+    void setDipoleAxis(const glm::vec3& m);
+    int capturedCount() const;
+    const bool* capturedFlags() const;
     static const char* windRegime(float speedKms);
 
     // Viento vivo. Cada valor no finito se ignora (conserva el ultimo valido).
@@ -76,6 +82,7 @@ private:
 
     // DW.24 V3b: dos buffers de posiciones (marco solar) en ping-pong.
     bool windStateMode_ = false;
+    bool cuspEnabled_ = false;
     bool tf_ = false;
     GLuint tfProg_ = 0;
     GLuint tfSimVao_[2] = {0, 0};
