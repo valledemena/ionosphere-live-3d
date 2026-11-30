@@ -405,6 +405,12 @@ void SolarWindRiver::setSolarWind(float speedKms, float densityCm3, float bzNT) 
     }
 }
 
+void SolarWindRiver::setCuspAuroraMode(bool v) {
+    cuspAurora_ = v;
+    sim_.setCuspAuroraMode(v);
+}
+int SolarWindRiver::markerCount() const { return sim_.markerCount(); }
+
 void SolarWindRiver::setFieldAligned(bool v) {
     fieldAligned_ = v;
     sim_.setFieldAligned(v);
