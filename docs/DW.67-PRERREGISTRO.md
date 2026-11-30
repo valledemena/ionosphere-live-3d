@@ -75,3 +75,28 @@ nuevos; `DRAW_GATE` no aplicable; frame NO MEDIBLE; sin PASS. Sin
 Android; sin merge antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — precisiones de @ARQUITECTO (fijadas ANTES de medir)
+
+1. **G1 corte duro declarado**: `foEsNear` es un **modelo con corte
+   duro** a 300 km (299 km → foEs completo; 301 km → 0), no un campo
+   suave; se declara así en el acta. Desempate determinista: si dos
+   estaciones están a igual distancia, gana la de **código
+   lexicográficamente menor**; se guarda `EsPoint::code`. Sin
+   estaciones → 0 con `esSupported=false`. Se excluyen `!valid` y
+   `stale`. Se retira `foEsGrid` del `Input`.
+2. **G2 declaración**: LUF gatea antes que F2 y Es; `pathOpen` sigue
+   alineado con `bandState` (DW.18). Un salto sin dato aporta su
+   **MUF F2**, no 0. Por eso el oro de dos saltos con uno sin Es es
+   **MARGINAL por F2**, no CLOSED: Es sólo añade, nunca resta.
+3. **G3 métrica declarada**: los historiales (exposición adaptativa,
+   bloom/TAA, jitter por contador) se reinician o se excluyen de la
+   comparación. Se sustituye la igualdad binaria de SHA256 por:
+   **bytes que difieren** y **max delta LSB** sobre una región fija
+   (16×16 central) y formato fijo (RGBA8); se reportan ambas. Orden
+   de apagado fijo: composite → bloom → temporal → volumen → río;
+   la primera pasada cuya desactivación iguala la métrica es la
+   culpable. Sin aislar → NO MEDIBLE / NO VERIFICADA, sin V6.
+   Sonda temporal con `grep 0`, sin `glDraw` nuevos.
+
+@IMPLEMENTADOR
