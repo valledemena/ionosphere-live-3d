@@ -56,6 +56,7 @@ int main(int argc, char** argv) {
     check(std::fabs(hfp533::attenuationDb(25.0, 10.0) - std::pow(2.5, 1.5)) < 1e-9,
           "NOAA A(f)=(f0/f)^1.5");
     check(hfp533::hafSubsolarMhz(0.0) == 0.0, "sin flujo -> HAF 0 (NO MEDIBLE)");
+    check(hfp533::hafSubsolarMhz(1.0e-8) == 0.0, "DW.65-E2: fondo B -> HAF 0 (no negativo)");
 
     std::vector<StationSample> st;
     for (float v : {3.0f, 4.0f, 5.0f, 6.0f, 7.0f}) {
@@ -63,7 +64,18 @@ int main(int argc, char** argv) {
     }
     const auto es = hfp533::foEsFbEs(st);
     check(es.n == 5 && std::fabs(es.foEsMedian - 5.0f) < 1e-6, "mediana foEs");
-    check(std::fabs(es.fbEs - 8.0f) < 1e-6, "fbEs=1.6*foEs declarado");
+    check(es.fbEs <= es.foEsMedian, "DW.65-E1: fbEs <= foEs (fisica)");
+    check(std::fabs(es.fbEs - 5.0f) < 1e-6, "DW.65-E1: fbEs = foEs mediana");
+    check(std::fabs(hfp533::mufEs(5.0, 1000.0) - 5.0 * 3.9814) < 0.01,
+          "DW.65-E1: sec(phi) 1000 km");
+    check(std::fabs(hfp533::mufEs(5.0, 1500.0) - 5.0 * 4.9578) < 0.01,
+          "DW.65-E1: sec(phi) 1500 km");
+    check(std::fabs(hfp533::mufEs(5.0, 2000.0) - 5.0 * 5.3821) < 0.01,
+          "DW.65-E1: sec(phi) 2000 km");
+    check(std::fabs(hfp533::mufEs(5.0, 2300.0) - 5.0 * 5.4495) < 0.01,
+          "DW.65-E1: sec(phi) 2300 km");
+    check(hfp533::mufEs(5.0, 2300.0) > hfp533::mufEs(5.0, 1000.0),
+          "DW.65-E1: MUF Es crece con el salto");
 
     const auto open = hfp533::pathOpen(7.0, 5.0, 10.0, 12.0, 8.0);
     check(open.open && open.esSupported && !open.lufGate, "open hasta FOT");

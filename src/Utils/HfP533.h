@@ -69,7 +69,7 @@ inline double secantMuf(double foF2MHz, double hopKm, double hmF2Km) {
 // El SID de deriveLUF NO se duplica aqui: estas funciones son diagnosticas.
 inline double hafSubsolarMhz(double xrayFlux) {
     if (!(xrayFlux > 0.0)) return 0.0;
-    return 10.0 * std::log10(xrayFlux) + 65.0;
+    return std::max(0.0, 10.0 * std::log10(xrayFlux) + 65.0);
 }
 
 inline double hafAtZenithMhz(double xrayFlux, double cosChi) {
@@ -80,6 +80,21 @@ inline double hafAtZenithMhz(double xrayFlux, double cosChi) {
 inline double attenuationDb(double hafMhz, double freqMHz) {
     if (!(hafMhz > 0.0) || !(freqMHz > 0.0)) return 0.0;
     return std::pow(hafMhz / freqMHz, 1.5);   // A(f0)=1 dB en HAF
+}
+
+// DW.65-E1: MUF oblicua de Es. La frecuencia de bloqueo cumple
+// fbEs <= foEs; lo que abre 6/10 m es foEs*sec(phi), con phi el angulo
+// de incidencia a h=110 km sobre una Tierra esferica de R=6371 km.
+// theta = hopKm/R, tan(phi) = R*sin(theta/2) / (R + h - R*cos(theta/2)).
+inline double mufEs(double foEsMHz, double hopKm,
+                    double hKm = 110.0, double radiusKm = 6371.0) {
+    if (!(foEsMHz > 0.0) || !(hopKm > 0.0)) return 0.0;
+    const double theta = hopKm / radiusKm;
+    const double half = theta * 0.5;
+    const double den = radiusKm + hKm - radiusKm * std::cos(half);
+    if (!(den > 0.0)) return 0.0;
+    const double tanPhi = radiusKm * std::sin(half) / den;
+    return foEsMHz * std::sqrt(1.0 + tanPhi * tanPhi);
 }
 
 struct EsSummary {
@@ -98,7 +113,7 @@ inline EsSummary foEsFbEs(const std::vector<StationSample>& samples) {
     std::sort(vals.begin(), vals.end());
     s.n = (int)vals.size();
     s.foEsMedian = vals[vals.size() / 2];
-    s.fbEs = 1.6f * s.foEsMedian;   // convencion declarada
+    s.fbEs = s.foEsMedian;   // DW.65-E1: bloqueo fisico, fbEs <= foEs
     return s;
 }
 
@@ -111,13 +126,15 @@ struct PathResult {
     bool lufGate = false;      // f < LUF -> cerrado por abajo (DW.18)
 };
 
-inline PathResult pathOpen(double freqMHz, double luf, double fot, double muf, double fbEs) {
+inline PathResult pathOpen(double freqMHz, double luf, double fot, double muf,
+                           double fbEs, double hopKm = 0.0) {
     PathResult r;
     r.lufGate = freqMHz < luf;
     const bool aboveLuf = !r.lufGate;
     r.open = aboveLuf && (freqMHz <= fot);
     r.marginal = aboveLuf && (freqMHz <= muf) && !r.open;
-    r.esSupported = aboveLuf && (freqMHz <= fbEs);
+    const double esLimit = hopKm > 0.0 ? mufEs(fbEs, hopKm) : fbEs;
+    r.esSupported = aboveLuf && (freqMHz <= esLimit);
     return r;
 }
 
