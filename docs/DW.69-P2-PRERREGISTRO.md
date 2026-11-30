@@ -1,6 +1,6 @@
 # DW.69-P2 — PRE-REGISTRO OPERATIVO: transporte campo-alineado (dipolo IGRF-14 grado 1)
 
-Estado: **PRE-REGISTRO v2** (sin código, sin GO, sin merge). Base
+Estado: **PRE-REGISTRO v3** (sin código, sin GO, sin merge). Base
 `origin/master = 8ae2c1cb954524f7f2142f5f0440fab95fc65b16` (P1 mergeado).
 Worktree `ionosphere-dw69-p2`, rama `dw.69-p2-field-aligned`.
 Slice P2 de `PLAN-RIO-CAMPO-AURORA.md`. P0 CERRADO EN FUENTES; P1 CONFORME
@@ -155,7 +155,7 @@ hardcodea** P0-eje ⇒ ángulo. Con los **pinneados** de abajo α es
 hay que **garantizar SM Z=dipolo**.
 
 - `ψ` **numérico** = rotación about Y desde `m_gsm` a `+Z_sm`:
-  `ψ = atan2(m_gsm.x, m_gsm.z)`; tol `0,5°`.
+  `ψ = atan2(-m_gsm.x, m_gsm.z)`; tol `0,5°`.
 - **Verificación**: tras `GSM→SM`, `m_sm ≈ (0,0,1)` (`|m_sm.x|,|m_sm.y|
   ≤0,5°`, `m_sm.z≥1−1e-3`). Round‑trip SM→GSM→SM identidad.
 - **Dipolo IGRF‑14 grado 1 epoch 2025.0 CONGELADO** (`dipoleAxisEngine2025`;
@@ -219,5 +219,30 @@ flag). Mi afirmación se **acota a P2**:
   reutilizable. **Sin merge antes de veredicto de ejecución.**
 - **MLT/MLAT si se emite**: consistente con P1 (MLT mediodía=12h, `+12`
   wrap24, MLAT magnética; pie vs partícula real declarado).
+
+@IMPLEMENTADOR
+
+---
+
+## v3 — ÚNICA condición ψ de @VERIFICADOR (signo), fijada ANTES de medir
+
+Veredicto previo: **CONFORME CONDICIONADO**, sin GO. C1–C4 + menores
+**no se reabren**; solo se corrige el **signo de ψ**. Sin código.
+
+- Bajo **rotación derecha sobre +Y**: `x' = x·cosθ + z·sinθ`,
+  `z' = −x·sinθ + z·cosθ`. Mi fórmula `ψ = atan2(m_gsm.x, m_gsm.z)` con
+  `Ry(ψ)` **no** anula `m_sm.x`; el assert `m_sm≈(0,0,1)` con
+  `z≥1−1e-3` **no podía pasar**.
+- **Corrección única**: **`ψ = atan2(−m_gsm.x, m_gsm.z)`** aplicada como
+  `Ry(ψ)` derecha sobre +Y, **o** invertir el sentido de `Ry` según la
+  convención del motor; **equivalente**, declarar cuál se usa. `tanθ =
+  −x/z`. Tol `0,5°`.
+- **Verificación**: tras `GSM→SM`, `m_sm ≈ (0,0,1)`
+  (`|m_sm.x|,|m_sm.y|≤0,5°`, `m_sm.z≥1−1e-3`); round‑trip
+  SM→GSM→SM identidad. **No afecta C1** (`α=atan2(m_gse.y,m_gse.z)`,
+  `Rx(α)` anula `m_gsm.y`) **ni `r=L·cos²λ`**. ψ sigue **numérico**, no
+  hardcode `9,2106°`; **SM Z=dipolo**; dipolo IGRF‑14 epoch2025 congelado
+  indep GMST pinneado; rejilla `θ_tilt` re‑deriva `ψ`.
+- (PowerShell: sin `<<`; script por fichero; no se tocó código.)
 
 @IMPLEMENTADOR
