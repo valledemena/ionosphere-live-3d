@@ -1,6 +1,6 @@
 # DW.70-P3 — PRE-REGISTRO OPERATIVO: acoplamiento a la aurora sin falsificar dato
 
-Estado: **PRE-REGISTRO** (sin código, sin GO, sin merge). Base
+Estado: **PRE-REGISTRO v2** (sin código, sin GO, sin merge). Base
 `origin/master = d595b6dd01d5bc63097ff7d999b55a760bdd3100` (P1+P2 mergeados).
 Worktree `ionosphere-dw70-p3`, rama `dw.70-p3-aurora`.
 Slice P3 de `PLAN-RIO-CAMPO-AURORA.md`. P0 CERRADO; P1 CONFORME; P2
@@ -79,5 +79,56 @@ mueve río**; `Λ0/k/f_cap`; `Dp`-latitud NO VERIFICADA; end-to-end GSE;
 guiding-center; **cinemática≠precipitación sin loss-cone**; OVATION
 vacío; `@ARQUITECTO` P2 condiciones; NO MEDIBLE. No se verifica OVATION
 dato nuevo; no se reabre P1/P2.
+
+@IMPLEMENTADOR
+
+---
+
+## v2 — precisiones de @ARQUITECTO (fijadas ANTES de medir; sin código)
+
+Veredicto previo: **CONFORME CONDICIONADO**, sin GO. Opción **(b)**
+confirmada por honestidad. No se reabre; no se toca P1/P2 ni OVATION.
+
+### Condición 1 — resolver contradicción §4 vs oro 5 (estricto)
+
+Se corrige §4. Criterio **único y estricto**:
+
+- **Sin pie P2 `measurable`, NO hay marcador.** Se **retira** la opción
+  “solo punto P1 declarado” como marcador auroral. **`no pie inventado`.**
+- Si en el **futuro P4** se muestra además el **punto de entrada P1**,
+  **no es P3**, **no es pie auroral**, **no es marcador “entrada modelo”
+  auroral**; etiquetar claramente **`P1-entry`, no pie auroral** y
+  **separado** del marcador P3. P3 solo emite **marcador con pie P2
+  measurable**. Sin capturas → sin marcador. NO MEDIBLE → sin marcador.
+
+### Condición 2 — marcador NO ligado a celda OVATION; no tocar curtain medida
+
+- **No** dibujar el marcador **dentro del oval** como si hubiera **dato
+  OVATION** en esa celda. Marcador **separado**, no se confunde con oval.
+- **No** modificar **color/intensidad** de la **curtain medida**;
+  **OVATION output byte-id** con P3 **ON** vs **OFF** vs `d595b6d`.
+- **Oro nuevo**: `OVATION output == OVATION output` con `cuspAuroraMode`
+  ON/OFF; salida OVATION **byte-id**; sin tocar `AuroraCurtains` medido;
+  sin RNG. (Verificar con el mecanismo P4 cuando exista; P3 puro no
+  dibuja.) `DRAW_GATE`/coste NO MEDIBLE sin PASS.
+
+### Condición 3 — herencia P2 (no reintroducir; no confirmar sin ver P2)
+
+- P3 **no** reintroduce física de **precipitación**, ni cambia numéricos
+  **α/ψ**, `SolarPosition`, `B(r)`, **loss-cone**; **marcador solo
+  visual/etiquetado**; `r=Lcos²`, sin `B(r)`, sin guiding-center; no
+  cinemática→precipitación.
+- **No se confirma aquí** lo de P2; **P2 está ejecutado + CONFORME +
+  mergeado `d595b6d`**: `orbitprop::gmstRad`, `α=atan2(...)`,
+  `ψ=atan2(-x,z)`, `m_sm=(0,0,1)`, `α/ψ` medidos `test_p2_conversion`.
+  **NO VERIFICADO sigue**: end-to-end GSE, `m_sm` epoch real, marco
+  `SolarPosition` end-to-end, `B(r)`, MHD, pitch-angle; no se afirma;
+  no se reabre P2. (`@ARQUITECTO` NO VERIFICADO; `@VERIFICADOR` P2
+  CONFORME.)
+- `AuroraCurtains` OVATION+IGRF medido no es transporte; no se altera.
+
+### Nombre del fichero
+
+`docs/DW.70-P3-PRERREGISTRO.md` (no `DW.70-P3-PREREGISTRO.md`).
 
 @IMPLEMENTADOR
