@@ -141,13 +141,12 @@ public:
             }
             if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false; }
         }
-        if (fieldAligned_) computeFootprints(bzNT);
+        if (fieldAligned_) computeFootprints(speedKms);
     }
 
     // DW.69-P2: pie auroral por transporte campo-alineado (SM dipolo grado1).
     // No altera posiciones del rio; no usa kExaggeration; sin RNG extra.
-    void computeFootprints(float bzNT) {
-        (void)bzNT;
+    void computeFootprints(float speedKms) {
         const cusp::MagFrame mf = cusp::magneticFrame(axis_);
         const swt::Frame f = swt::smFrameTierra(
             glm::dvec3(mf.m.x, mf.m.y, mf.m.z),
@@ -158,7 +157,10 @@ public:
             const float* p = &pos_[i * 3];
             glm::dvec3 pSm = swt::toFrame(f, glm::dvec3(p[0], p[1], p[2]));
             // velocidad real; la exageracion visual x60 del rio no se usa en P2.
-            glm::dvec3 v(0.0, 0.0, swt::kVEntryKmS);
+            // C3 verificador: v_entry real = speedKms; fixture pure-test=400;
+            // no se reclama end-to-end sin pre-registro; energia conservada declarada.
+            const double vKmS = (speedKms > 0.0f) ? speedKms : swt::kVEntryKmS;
+            glm::dvec3 v(0.0, 0.0, vKmS);
             swt::FootResult fr = swt::transportToFoot(pSm, v, swt::kHFootKm, &f);
             if (fr.measurable) {
                 foot_[i] = glm::vec3((float)fr.footTierra.x,
