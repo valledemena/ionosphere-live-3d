@@ -62,8 +62,7 @@ dirección solar fija, `epoch` fijo, 400 partículas.
 3. **Ventana**: toda captura está en MLT `[12−anchura/2, 12+anchura/2]`
    y MLAT `[Λ_c−0,5, Λ_c+0,5]`; fuera → 0 capturas.
 4. **Fracción**: `N_cap / 400` coherente con `f_cap=0,02` declarado
-   (tolerancia a fijar en el acta tras el primer cómputo, sin cambiar el
-   parámetro).
+   [SUPERSEDIDO en v3/v4: la banda quedó fijada antes de medir; no se fija en el acta].
 5. **NO MEDIBLE**: con `Bz = −20` o `Dp = 0,1`, `N_cap = 0` y estado
    `NO MEDIBLE` en HUD/log.
 6. Regresión: `ctest` rc=0 sin degradar los 79 tests; TSAN; `grep` del
@@ -111,14 +110,15 @@ Veredicto de diseño: **CONFORME CONDICIONADO**, sin GO.
 Veredicto: **CONFORME CONDICIONADO**, sin GO. Se cierran los dos
 bloqueos y las tres condiciones.
 
-**B1 — Banda numérica del oro 4 (sustituye al intervalo binomial
-informativo)**: criterio PASS pre-registrado
-`|N_cap/400 − 0,02| ≤ 0,02`, es decir **`N_cap ∈ [0, 16]`**. El intervalo
-binomial 95% `[3, 13]` se reporta solo como referencia, **no como
-criterio**. Si `N_cap` cae fuera de `[0,16]` → **NO CONFORME**, sin
-ajustar `delta`, `f_cap`, semilla ni fixture, y sin filtrar. El valor
-`N_cap` se **pinnea en el acta** en la primera ejecución; la banda ya
-está fijada aquí.
+**B1 — Banda numérica del oro 4 (CORREGIDA en v4, sustituye a la banda
+`[0,16]` de v3)**: la banda anterior permitía `N_cap=0`, es decir un río
+que no captura nada podía ser conforme. Criterio PASS pre-registrado:
+**`N_cap ∈ [3, 13]`** (intervalo binomial 95% para `p=0,02`, `n=400`;
+media 8, `σ≈2,8`). **`N_cap=0` ⇒ NO CONFORME.** No se ajusta la banda,
+`f_cap`, semilla ni fixture después de medir; no se filtra. El valor
+`N_cap` se pinnea en el acta en la primera ejecución; la banda ya está
+fijada aquí. El criterio secundario `|N_cap/400−0,02|≤0,02` queda como
+informativo y **no sustituye** a la cota inferior.
 
 **B2 — Cálculo de MLT y MLAT (falsable, P1 solo convierte posición)**:
 con el eje dipolar `m = normalize(vec3(g11, −g10, −h11))` de
@@ -127,8 +127,11 @@ con el eje dipolar `m = normalize(vec3(g11, −g10, −h11))` de
 - `MLAT = asin(dot(p̂, m)) · 180/π` en grados;
 - `sun_m = (dot(sunDir,u), dot(sunDir,v))`;
   `MLT = wrap24( (atan2(dot(p,v), dot(p,u)) − atan2(sun_m.y, sun_m.x))
-  · 24/(2π) )` horas. **Convención de signo**: MLT crece en el sentido
-  de `u→v` (este magnético); `wrap24` a `[0,24)`.
+  · 24/(2π) + 12 )` horas. **Convención CORREGIDA en v4**: se suma
+  **+12 antes de `wrap24`** para que el **punto subsolar sea MLT=12 h**
+  y el antisolar MLT=0/24 h; sin ese término, con `sunDir=(1,0,0)` el
+  subsolar daba 0 h y la ventana 10,60–13,40 h caía en el lado nocturno.
+  MLT crece en el sentido `u→v` (este magnético); `wrap24` a `[0,24)`.
 - Tolerancias pre-registradas: **±0,5° en MLAT** y **±0,25 h en MLT**.
 Esto es **solo conversión de posición**; el trazado de líneas es P2.
 
@@ -157,5 +160,34 @@ flag OFF por defecto; HUD con etiqueta “modelo paramétrico, no dato
 medido”; `DRAW_GATE` no aplicable, coste y frame **NO MEDIBLE** sin PASS;
 **sin dependencia Dp de la latitud del cusp**; sin Android; sin merge
 antes del veredicto de ejecución.
+
+@IMPLEMENTADOR
+
+## v4 — cierre de los dos bloqueos del VERIFICADOR (antes de medir)
+
+Veredicto: **CONFORME CONDICIONADO**, sin GO.
+
+1. **MLT con mediodía a 12 h y control positivo**: se aplica `+12`
+   antes de `wrap24` en la fórmula de MLT. Con el fixture
+   `m=(−0,04743, 0,98711, −0,15288)`, `zref=(0,0,1)`,
+   `u=(0,99885, 0,048, 0)`, `v=(0,00734, −0,1527, −0,98825)` y
+   `sunDir=(1,0,0)`, el punto subsolar da ahora **MLT=12,00 h** y el
+   antisolar **MLT=0,00 h**.
+   - **Control positivo**: partícula en
+     `p = sin(Λ_c)·m + cos(Λ_c)·normalize(sunDir − dot(sunDir,m)·m)`
+     ⇒ `MLAT=Λ_c`, `MLT=12 h` ⇒ **dentro de la ventana**, `N_cap ≥ 1`.
+   - **Control negativo**: la antípoda `−p` ⇒ MLT=0 h, MLAT=−Λ_c ⇒
+     **fuera**, `N_cap = 0` (se mantiene además el control MLT=18 h y
+     `Λ_c±2°` de v3).
+2. **Cota inferior**: criterio PASS **`N_cap ∈ [3,13]`**; `N_cap=0` es
+   **NO CONFORME**. La banda `[0,16]` de v3 queda **SUPERSEDIDA** y se
+   retira; no se cambia nada después de medir.
+3. **TSAN**: se creará PR para esta rama antes del veredicto final;
+   `gh pr checks <PR> --repo valledemena/ionosphere-live-3d` debe dar
+   `ctest` y `ThreadSanitizer` en success. Si no hay PR o checks, se
+   declara **TSAN NO VERIFICADO**, no PASS.
+4. **Precisión de commit**: el mensaje de commit anterior mencionaba
+   GMST, pero la fórmula v3/v4 usa `sunDir` fijado; **GMST no se presenta
+   como verificado aquí** (pertenece a la conversión completa de P2).
 
 @IMPLEMENTADOR
