@@ -40,22 +40,28 @@ el protocolo completo**: variable `DW67_G3_OFF` con apagado
 acumulativo en orden fijo — 0 base, 1 efectos composite, 2 bloom,
 3 temporal, 4 volumen, 5 río — y una corrida por valor.
 
-| off | Pasada apagada | diffBytes | maxLSB |
-|---|---|---|---|
-| 0 | base | 256 | 255 |
-| 1 | composite | 1024 | 255 |
-| 2 | + bloom | 256 | 255 |
-| 3 | + temporal | 1024 | 255 |
-| 4 | + volumen | 256 | 255 |
-| 5 | + río | 1024 | 255 |
+| off | Pasada apagada | líneas G3 | bloques con 0 bytes | bloques no nulos (dif) |
+|---|---|---|---|---|
+| 0 | base | 575 | 573 | 2 (256, 255 LSB) |
+| 1 | composite | 624 | 622 | 2 (1024, 255 LSB) |
+| 2 | + bloom | 980 | 978 | 2 (256, 255 LSB) |
+| 3 | + temporal | 1033 | 1031 | 2 (1024, 255 LSB) |
+| 4 | + volumen | 1144 | 1142 | 2 (256, 255 LSB) |
+| 5 | + río | 1022 | 1020 | 2 (1024, 255 LSB) |
 
-**Ningún apagado dio 0 bytes**: no se aisló una pasada culpable. Las
-cifras alternan porque cada corrida tiene una escena distinta, pero
-el protocolo se ejecutó íntegro. Declarado **NO MEDIBLE / NO
-VERIFICADA** para V10a/V10b/V7, sin reutilizar V6. Evidencia:
-`CROSS/dw12-honestidad/arquitecto/DW67-bisect.err` (seis corridas) y
-`DW67-captures-SHA256.txt`. Sonda restaurada (`grep 0`), sin
-`glDraw` nuevos.
+**Corrección del verificador sobre el acta**: la frase «ningún
+apagado dio 0 bytes» era inexacta. En los seis niveles, **todos los
+bloques convergen a `diffBytes=0` tras los dos primeros bloques**;
+sólo esos dos bloques iniciales tienen diferencia (256 o 1024 bytes,
+maxLSB=255, según la escena de arranque). Por tanto **no se aisló
+una pasada culpable única**: el sesgo está en la fase de arranque,
+común a todos los niveles, y no desaparece al apagar ninguna de las
+cinco pasadas en orden fijo. Declarado **NO MEDIBLE / NO VERIFICADA**
+para V10a/V10b/V7, sin reutilizar V6. Evidencia:
+`CROSS/dw12-honestidad/arquitecto/DW67-bisect.err` (230 916 B, 5 378
+líneas G3). **No se cita `DW67-captures-SHA256.txt`**: ese archivo no
+existe en `CROSS` (era una referencia errónea del acta anterior).
+Sonda restaurada (`grep 0`), sin `glDraw` nuevos.
 
 ## Coste y estado
 
