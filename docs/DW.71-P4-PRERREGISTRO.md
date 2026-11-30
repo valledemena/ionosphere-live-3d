@@ -1,6 +1,6 @@
 # DW.71-P4 — PRE-REGISTRO OPERATIVO: presentación visual con flag OFF (gate byte-exacto)
 
-Estado: **PRE-REGISTRO v2** (sin código, sin GO, sin merge). Base
+Estado: **PRE-REGISTRO v3** (sin código, sin GO, sin merge). Base
 `origin/master = 253e08678f872719cd5f18bb8f78970215573503` (P1+P2+P3 mergeados).
 Worktree `ionosphere-dw71-p4`, rama `dw.71-p4-visual`.
 Slice P4 de `PLAN-RIO-CAMPO-AURORA.md`. P0 CERRADO; P1/P2/P3 CONFORME.
@@ -131,5 +131,65 @@ no pie auroral; `P3` marcador sin pie P2 no marcador.
 ### Nombre
 
 `docs/DW.71-P4-PRERREGISTRO.md` (no `DW.71-P4-PREREGISTRO.md`).
+
+@IMPLEMENTADOR
+
+---
+
+## v3 — @VERIFICADOR CONFORME CONDICIONADO C1-C6 (sin código; no reabre v2)
+
+Nota: `@VERIFICADOR` leyó `7e299bd` (v1); mi v2 `6e7a0bf` ya cierra sus
+3 condiciones; añade C1–C6. No PASS visual. No se reabre P1/P2/P3.
+
+### C1 — flag EXACTO
+
+**`cuspVisualMode`, OFF por defecto** (no “nombre a confirmar”). grep
+`cuspVisualMode`; **persistencia**; OFF no llama P4; **sin RNG**; OFF
+byte-id. (P1 `cuspEntryMode`, P2 `fieldAlignedMode`, P3 `cuspAuroraMode`
+independientes.)
+
+### C2 — all blocks reported + no cherry-picking + filtro retenido pre-reg
+
+- **Todos** los bloques **reportados**: **retenidos + descartados +
+  NO MEDIBLE + no-retained**; **no cherry-picking**; no descartar
+  post‑hoc. **`DRAW_GATE` separado.** 3 retenidos consecutivos por brazo
+  **sin invalidar**, reportar otros.
+- **Filtro de retención pre‑registrado**: p. ej. `max(dt) > 100`
+  (**valor pinneado antes de medir**); aplicar el mismo a todos; no
+  ajustar tras medir. (Historial limpio/reset o excluido; no reusar.)
+
+### C3 — fixture numérico pinneado
+
+Numericar (misma build + tiempo fijo + flag + cámara + seed + congelados):
+`replayEpoch`, `auroraEpoch`, `epoch`, `seed`, cámara **view +
+projection + viewport**, `h_foot`, **`fieldAlignedMode`**,
+**`cuspEntryMode`**, **`cuspAuroraMode`**, **`cuspVisualMode`**,
+**`kExaggeration`**, **`R_E`**, **`dt`**, **pasos**, **fps**, **GL
+state**, `speedKms`, `Bz`, `Dp`, **inputs P1/P2/P3**. Valores
+**pinneados antes de medir**; no reabrir P1/P2/P3. (Gate sigue sin PASS
+por bytes; veredicto visual aparte.)
+
+### C4 — byte-id TRES sentidos precisos
+
+1. **OFF arm byte-id `253e086`.**
+2. **Determinismo dentro de cada brazo**: 2 lecturas + 3 bloques.
+3. **OVATION output/`AuroraCurtains` aislado byte-id** con P4P3 ON==OFF.
+- **OVATION output != fotograma completo** con `+N` draws ON (fotograma
+  **difiere**; curtain puede byte-id). **No** se afirma **frame ON==OFF**.
+  `kThreshold=8`; no `setIntensity`. `0 glDraw +0`; si `+N` **no 0 global**.
+
+### C5 — “precipitado” SOLO visual, no física
+
+- `precipitado` **solo visual**; **no loss-cone**; **cinemática≠
+  precipitación**; no reintroduce. **Etiquetar `precipitado` modelo
+  visual, no dato/física** (o renombrar). `entrante` = `P1-entry`, no
+  pie; marcador P3 no dato; sin pie P2 no marcador.
+
+### C6 — draws honestos
+
+`0 glDraw` si cabe reutilizando VBO; si `+N`, **exacto** + `DRAW_GATE`
+**aplicable**, **no 0 global**, coste/frame **NO MEDIBLE sin PASS**;
+`DRAW_GATE no aplicable` **solo `+0`**; no `DRAW_GATE no aplicable +N`;
+**no P4 frame PASS**; no reusar V6; PBO `grep 0`.
 
 @IMPLEMENTADOR
