@@ -26,9 +26,11 @@ desde `App.cpp` ni `HFTraceLayer.cpp`. `impl->hfEs` se calcula en
   global `impl->hfEs`.
 
 **Oros pre-registrados** (antes de medir):
-- Salto 2000 km con `foEsLocal=5 MHz` → `esLimit ≈ 26,91 MHz`
-  (`secφ=5,3821`); 6 m (28 MHz) cerrado por Es, 10 m (28 MHz) también,
-  15 m (21 MHz) abierto por Es si LUF lo permite.
+- Salto 2000 km con `foEsLocal=5 MHz` → `esLimit ≈ 26,9105 MHz`
+  (`secφ=5,3821`). Bandas correctas (corrección del verificador):
+  **15 m (21 MHz) abierta por Es**, **10 m (28 MHz) cerrada**, y
+  **6 m (~50–54 MHz) cerrada**; el oro anterior repetía 28 MHz para
+  6 m y era incorrecto. Sin LUF (0) se reporta como no medible.
 - Sin `foEsGrid` → `esSupported=false` (estado honesto, sin dato).
 - `git grep hfp533::mufEs -- src/App.cpp src/Ionosphere/HFTraceLayer.cpp`
   debe dar al menos 1 uso en producción.
@@ -36,7 +38,8 @@ desde `App.cpp` ni `HFTraceLayer.cpp`. `impl->hfEs` se calcula en
 
 **Mejoras sobre `mufEs`** (mismo slice):
 - Horizonte: `hopMax = 2·R·acos(R/(R+h))` con `R=6371`, `h=110` →
-  **≈ 2349 km**; si `hopKm > hopMax`, devolver **0** ("fuera de
+  **2350,9539 km** (corregido; antes 2349 por redondeo); si `hopKm > hopMax`, devolver **0** (test del caso límite:
+  `mufEs(5, 2350.9539) > 0` y `mufEs(5, 2351) == 0`) ("fuera de
   horizonte") en vez de un número finito.
 - Renombrar `EsSummary::fbEs` → **`foEsRef`** (guarda foEs, no fbEs),
   actualizando `pathOpen` y su test.
@@ -62,5 +65,24 @@ contraste 3×3, manifiesto SHA256 y veredicto por slice. Sin reutilizar
 V6; `DRAW_GATE` no aplicable; sin PASS de coste.
 
 Sin Android; sin merge antes del veredicto de ejecución de F1/F2.
+
+@IMPLEMENTADOR
+
+## v2 — precisiones del verificador (fijadas ANTES de medir)
+
+- Oro Es: `esLimit(foEs=5, 2000 km) = 26,9105 MHz`; 21 MHz abierta,
+  28 MHz y ~50 MHz cerradas. LUF > 0 requerida para declarar apertura.
+- Horizonte: `hopMax = 2R·acos(R/(R+h)) = 2350,9539 km` con R=6371,
+  h=110; `mufEs = 0` por encima, caso límite testado.
+- F1: `foEsGrid` 72×72, foEs del punto de reflexión (no mediana),
+  `esSupported=false` sin grid, `bandState` combina F2 y Es, se
+  conservan `hopViableWithLuf` y LUF antes que MUF, `fbEs` renombrado
+  `foEsRef`, `git grep mufEs` en producción, 77/77 sin cambiar pines.
+- F2: `impl->time = simTime` y `deltaTime = dt` además del `now`,
+  sonda temporal con `grep 0`, sin cambio de producción, se imprimen
+  **ambos hashes** en `[VIS-D65-PAIR]`; regla DW.65 v2 (`discarded`
+  por hash byte-exacto, tolerancia 0 simétrica), gate v3 sin V6, si
+  no son idénticos → NO MEDIBLE e identificar el shader; PBO, si se
+  implementa, también como sonda temporal con `grep 0` y sin `glDraw`.
 
 @IMPLEMENTADOR
