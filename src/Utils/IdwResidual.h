@@ -234,39 +234,4 @@ inline GridData giroResidualGridVar(const std::vector<StationSample>& samples,
     return g;
 }
 
-// DW.63-C4: punto de residuo (sin grid) para interpLayerProfiles, con el
-// MISMO fondo y la MISMA metrica que giroResidualGrid: mapa y volumen
-// dejan de usar dos climatologias distintas.
-inline float residualAt(double lat, double lon,
-                        const std::vector<StationSample>& samples,
-                        double utcSeconds, float f107) {
-    float wsum = kBgWeight, rsum = 0.0f;
-    for (const auto& s : samples) {
-        if (!s.valid || s.stale || !(s.foF2 > 0.0f)) continue;
-        const float d = (float)geo::gridDistanceDeg(lat, lon,
-            (double)s.latDeg, (double)s.lonDeg);
-        if (d > kRadiusDeg) continue;
-        const float wt = 1.0f / (1.0f + d * d);
-        wsum += wt;
-        rsum += wt * (s.foF2 - climatologyFoF2(s.latDeg, s.lonDeg, utcSeconds, f107));
-    }
-    return climatologyFoF2(lat, lon, utcSeconds, f107) + rsum / wsum;
-}
-
-inline float hmResidualAt(double lat, double lon,
-                          const std::vector<StationSample>& samples,
-                          double utcSeconds) {
-    float wsum = kBgWeight, rsum = 0.0f;
-    for (const auto& s : samples) {
-        if (!s.valid || s.stale || !(s.hmF2 > 0.0f)) continue;
-        const float d = (float)geo::gridDistanceDeg(lat, lon,
-            (double)s.latDeg, (double)s.lonDeg);
-        if (d > kRadiusDeg) continue;
-        const float wt = 1.0f / (1.0f + d * d);
-        wsum += wt;
-        rsum += wt * (s.hmF2 - climatologyHmF2(s.latDeg, s.lonDeg, utcSeconds));
-    }
-    return climatologyHmF2(lat, lon, utcSeconds) + rsum / wsum;
-}
-
 }  // namespace idwres
