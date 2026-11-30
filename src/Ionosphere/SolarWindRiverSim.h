@@ -1,5 +1,6 @@
 #pragma once
 #include "Data/ShueMath.h"
+#include "Utils/SolarWindCusp.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -85,10 +86,25 @@ public:
 
     // Avanza el rio. dt en segundos (el llamante lo acota), viento en sus
     // unidades habituales (km/s, cm^-3, nT). dt <= 0 no mueve nada.
+    // DW.68-P1: setters solo afectan si cuspEnabled_ esta activo.
+    void setCuspEntry(bool on) { cuspEnabled_ = on; }
+    bool cuspEntry() const { return cuspEnabled_; }
+    void setSunDirection(const glm::vec3& s) { sunDir_ = glm::normalize(s); }
+    void setDipoleAxis(const glm::vec3& m) { axis_ = glm::normalize(m); }
+    int capturedCount() const {
+        int n = 0;
+        for (int i = 0; i < kCount; ++i) if (captured_[i]) ++n;
+        return n;
+    }
+    const bool* capturedFlags() const { return captured_; }
+
     void step(float dt, float speedKms, float densityCm3, float bzNT) {
         const float dist = stepLength(dt, speedKms);
         if (dist <= 0.0f) return;
         const float dp = shuemath::dynamicPressure(densityCm3, speedKms);
+        // Camino OFF: identical al bundle eb6a7d6 (sin RNG extra).
+        const bool doCusp = cuspEnabled_ && cusp::shueValid(bzNT, dp);
+        const cusp::MagFrame frame = doCusp ? cusp::magneticFrame(axis_) : cusp::MagFrame{};
         for (int i = 0; i < kCount; ++i) {
             float* p = &pos_[i * 3];
             p[0] -= dist;
@@ -97,7 +113,19 @@ public:
                 p[1] *= push;
                 p[2] *= push;
             }
-            if (p[0] < kRecycleX) respawn(i);
+            if (doCusp && !tested_[i] && push > 1.0f) {
+                tested_[i] = true;
+                // Pie declarado en el cusp (MLT 12 h, MLAT Lambda_c).
+                float mlat = 0.0f, mlt = 0.0f;
+                const glm::vec3 foot = cusp::footPoint(cusp::cuspCenterMlat(bzNT));
+                cusp::magneticCoords(foot, frame, sunDir_, mlat, mlt);
+                const float half = cusp::cuspWindowMltHours(bzNT) * 0.5f;
+                const bool inWindow = (mlt >= 12.0f - half - cusp::kMltTolH) &&
+                                      (mlt <= 12.0f + half + cusp::kMltTolH) &&
+                                      (std::fabs(mlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
+                if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
+            }
+            if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false; }
         }
     }
 
@@ -123,7 +151,12 @@ private:
     }
 
     float pos_[kCount * 3] = {};
+    bool captured_[kCount] = {};
+    bool tested_[kCount] = {};
     Mulberry32 rng_;
+    bool cuspEnabled_ = false;
+    glm::vec3 sunDir_ = glm::vec3(1.0f, 0.0f, 0.0f);
+    glm::vec3 axis_ = glm::vec3(0.0f, 1.0f, 0.0f);
 };
 
 }  // namespace swriver

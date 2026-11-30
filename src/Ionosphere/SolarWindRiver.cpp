@@ -405,6 +405,14 @@ void SolarWindRiver::setSolarWind(float speedKms, float densityCm3, float bzNT) 
     }
 }
 
+void SolarWindRiver::setCuspEntry(bool v) {
+    cuspEnabled_ = v;
+    sim_.setCuspEntry(v);
+}
+void SolarWindRiver::setDipoleAxis(const glm::vec3& m) { sim_.setDipoleAxis(m); }
+int SolarWindRiver::capturedCount() const { return sim_.capturedCount(); }
+const bool* SolarWindRiver::capturedFlags() const { return sim_.capturedFlags(); }
+
 void SolarWindRiver::setSunDirection(const glm::vec3& sunWorld) {
     const float len = glm::length(sunWorld);
     if (!std::isfinite(len) || len < 1e-6f) return;
