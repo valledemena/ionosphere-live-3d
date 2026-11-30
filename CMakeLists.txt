@@ -647,6 +647,11 @@ add_test(NAME hit_sphere COMMAND test_hit_sphere)
 add_executable(test_wind_freshness tests/test_wind_freshness.cpp)
 target_include_directories(test_wind_freshness PRIVATE src)
 add_test(NAME wind_freshness COMMAND test_wind_freshness)
+# DW.64-R2: experimento de fondo a-e (diagnostico, no adopta variante).
+add_executable(test_idw_background tests/test_idw_background.cpp src/Data/IrtamGridEval.cpp src/Data/IrtamCoeffParse.cpp src/Data/IrtamCoeffCache.cpp)
+target_include_directories(test_idw_background PRIVATE src libs/glad/include libs/glm)
+target_link_libraries(test_idw_background PRIVATE CURL::libcurl)
+add_test(NAME idw_background COMMAND test_idw_background)
 # DW.61-S9: oros HF (LUF capa D, D-RAP, secante P.533).
 add_executable(test_hf_luf tests/test_hf_luf.cpp)
 target_include_directories(test_hf_luf PRIVATE src libs/glad/include libs/glm)

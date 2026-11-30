@@ -119,3 +119,23 @@ Veredicto: CONFORME CONDICIONADO, sin GO.
    bloques retenidos → NO MEDIBLE / NO VERIFICADA, sin reutilizar V6.
 
 @IMPLEMENTADOR
+
+## v3 — oro R1 con timestamps exactos (verificado por el verificador)
+
+Fixture: `t0 = now − 10800`; **19 muestras** con `timeUtc = t0 + i·600`
+para `i = 0..18` (3 h, paso 600 s); `maxAge = 1800 s` sin cambios.
+Regla: `sourceEpoch = max{s.timeUtc válida y finita : s.timeUtc <=
+nowForStatus}`; si el conjunto está vacío → `NoData`.
+
+| Cursor | `nowForStatus` | Última muestra ≤ cursor | Edad | Estado |
+|---|---|---|---|---|
+| A `t0+7200` (`now−3600`) | cursor | `t0+7200` | **0 s** | `Fresh` |
+| A2 `t0+7500` (`now−3300`) | cursor | `t0+7200` | **300 s** | `Fresh` |
+| B `t0−600` (`now−11400`) | cursor | ninguna | — | `NoData` |
+
+Con el esquema anterior (`windStatus(cursor, hist.back().timeUtc)`),
+A y A2 dan `Stale` con `ageSec=0` por reloj atrás; se reportan a lado.
+Sin historial → `NoData`. `nowForStatus = replayEpoch` en replay y
+reloj de pared en vivo (regla V11b).
+
+@IMPLEMENTADOR
