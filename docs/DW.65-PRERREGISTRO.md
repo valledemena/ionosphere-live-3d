@@ -68,3 +68,30 @@ nuevos; `DRAW_GATE` no aplicable; frame NO MEDIBLE; sin PASS. Sin
 Android; sin merge antes del veredicto de ejecución.
 
 @IMPLEMENTADOR
+
+## v2 — criterio E4 redefinido ANTES de medir (reserva del verificador)
+
+1. **`discarded` en el modo nuevo**: NO se define por `dt_max` de
+   pared. Se capturan **dos fotogramas consecutivos con el mismo tiempo
+   simulado** (`dt=1/60`, replay congelado) y se comparan por **SHA256
+   byte-exacto** de la imagen. `discarded=1` si ambos hashes difieren;
+   `discarded=0` si coinciden. Regla **simétrica** para A_OFF y B_ON;
+   se reportan ambos hashes y el resultado en los 18 campos.
+2. **Tolerancia simétrica declarada**: 0 (igualdad exacta de hash). No
+   se cambia tras medir; si se decidiera tolerar diferencia de píxeles,
+   se pre-registraría antes y se aplicaría igual a ambos brazos.
+3. **Fuentes de reloj a cazar** (declaradas antes de medir): cualquier
+   `glfwGetTime` que alimente Van Allen, río, flechas o aurora, y los
+   throttles `lastArrow`, `lastFaraday` y el `update` de aurora. Se
+   registrarán por log temporal (`grep 0` al restaurar). Si tras
+   congelar todo sigue cambiando la imagen, el slice se declara
+   **NO MEDIBLE / NO VERIFICADA**; no se reutiliza V6.
+4. **Captura**: sonda temporal con PBO asíncrono para evitar el
+   `glReadPixels` síncrono (causa probable de los stalls de 169–245 ms);
+   se restaura y se verifica `grep 0`, sin `glDraw` nuevos.
+5. **Gate sin cambios**: 18 campos, pares por índice, ≥3 bloques
+   retenidos consecutivos por brazo, ON descartes ≤ OFF+1, ON p50 ≤
+   OFF p50+2, ON p95 ≤ 26, manifiesto SHA256 y veredicto por slice;
+   `DRAW_GATE` no aplicable y sin PASS de frame.
+
+@IMPLEMENTADOR
