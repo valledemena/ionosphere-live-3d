@@ -43,6 +43,9 @@ public:
     bool windStateMode() const { return windStateMode_; }
     // DW.68-P1: captura en cusp, flag OFF por defecto.
     void setCuspEntry(bool v);
+    void setFieldAligned(bool v);      // DW.69-P2 OFF por defecto
+    bool fieldAligned() const { return fieldAligned_; }
+    int footprintCount() const;
     bool cuspEntry() const { return cuspEnabled_; }
     void setDipoleAxis(const glm::vec3& m);
     int capturedCount() const;
@@ -83,6 +86,7 @@ private:
     // DW.24 V3b: dos buffers de posiciones (marco solar) en ping-pong.
     bool windStateMode_ = false;
     bool cuspEnabled_ = false;
+    bool fieldAligned_ = false;
     bool tf_ = false;
     GLuint tfProg_ = 0;
     GLuint tfSimVao_[2] = {0, 0};

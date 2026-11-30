@@ -1,6 +1,7 @@
 #pragma once
 #include "Data/ShueMath.h"
 #include "Utils/SolarWindCusp.h"
+#include "Utils/SolarWindTransport.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -98,6 +99,19 @@ public:
     }
     const bool* capturedFlags() const { return captured_; }
 
+    // DW.69-P2: transporte campo-alineado. Flag OFF por defecto; OFF no
+    // cambia el rio ni la RNG (byte-id). Con ON solo se calculan pies
+    // aurorales para las capturadas (no se mueve el rio; no se reabre P1).
+    void setFieldAligned(bool on) { fieldAligned_ = on; }
+    bool fieldAligned() const { return fieldAligned_; }
+    int footprintCount() const {
+        int n = 0;
+        for (int i = 0; i < kCount; ++i) if (footMeas_[i]) ++n;
+        return n;
+    }
+    bool footprintMeasurable(int i) const { return i >= 0 && i < kCount && footMeas_[i]; }
+    const glm::vec3* footprints() const { return foot_; }
+
     void step(float dt, float speedKms, float densityCm3, float bzNT) {
         const float dist = stepLength(dt, speedKms);
         if (dist <= 0.0f) return;
@@ -126,6 +140,32 @@ public:
                 if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
             }
             if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false; }
+        }
+        if (fieldAligned_) computeFootprints(bzNT);
+    }
+
+    // DW.69-P2: pie auroral por transporte campo-alineado (SM dipolo grado1).
+    // No altera posiciones del rio; no usa kExaggeration; sin RNG extra.
+    void computeFootprints(float bzNT) {
+        (void)bzNT;
+        const cusp::MagFrame mf = cusp::magneticFrame(axis_);
+        const swt::Frame f = swt::smFrameTierra(
+            glm::dvec3(mf.m.x, mf.m.y, mf.m.z),
+            glm::dvec3(sunDir_.x, sunDir_.y, sunDir_.z));
+        for (int i = 0; i < kCount; ++i) {
+            footMeas_[i] = false;
+            if (!captured_[i]) continue;
+            const float* p = &pos_[i * 3];
+            glm::dvec3 pSm = swt::toFrame(f, glm::dvec3(p[0], p[1], p[2]));
+            // velocidad real; la exageracion visual x60 del rio no se usa en P2.
+            glm::dvec3 v(0.0, 0.0, swt::kVEntryKmS);
+            swt::FootResult fr = swt::transportToFoot(pSm, v, swt::kHFootKm, &f);
+            if (fr.measurable) {
+                foot_[i] = glm::vec3((float)fr.footTierra.x,
+                                     (float)fr.footTierra.y,
+                                     (float)fr.footTierra.z);
+                footMeas_[i] = true;
+            }
         }
     }
 
@@ -157,6 +197,10 @@ private:
     bool cuspEnabled_ = false;
     glm::vec3 sunDir_ = glm::vec3(1.0f, 0.0f, 0.0f);
     glm::vec3 axis_ = glm::vec3(0.0f, 1.0f, 0.0f);
+    // DW.69-P2
+    bool fieldAligned_ = false;
+    glm::vec3 foot_[kCount] = {};
+    bool footMeas_[kCount] = {};
 };
 
 }  // namespace swriver

@@ -668,3 +668,11 @@ add_test(NAME es_nearest COMMAND test_es_nearest)
 add_executable(test_cusp_capture tests/test_cusp_capture.cpp)
 target_include_directories(test_cusp_capture PRIVATE src libs/glad/include libs/glm)
 add_test(NAME cusp_capture COMMAND test_cusp_capture)
+# DW.69-P2: transporte campo-alineado
+add_executable(test_solar_wind_transport tests/test_solar_wind_transport.cpp)
+target_include_directories(test_solar_wind_transport PRIVATE src libs/glad/include libs/glm)
+add_test(NAME solar_wind_transport COMMAND test_solar_wind_transport)
+# DW.69-P2: conversion GMST + SolarPosition + GSE->GSM->SM
+add_executable(test_p2_conversion tests/test_p2_conversion.cpp src/Data/OrbitProp.cpp src/Utils/SolarPosition.cpp)
+target_include_directories(test_p2_conversion PRIVATE src libs/glad/include libs/glm)
+add_test(NAME p2_conversion COMMAND test_p2_conversion)
