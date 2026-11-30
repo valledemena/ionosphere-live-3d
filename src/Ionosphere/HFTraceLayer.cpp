@@ -1,5 +1,6 @@
 #include "HFTraceLayer.h"
 #include "Utils/HfP533.h"
+#include "Utils/HfP533.h"
 #include "Ionosphere/DensityVolume.h"  // densityDir: marco del motor (bug 180 del bucket)
 #include <glm/gtc/type_ptr.hpp>
 #include <cstdio>
@@ -203,6 +204,15 @@ void HFTraceLayer::update(const Input& in) {
                 const double lufK = 0.5 * (lufEntry + lufExit);
                 // Mismo M(D) que hfc::mufForHopMHz: ahora fuente P.533 unica.
                 const double mufK = hfp533::secantMuf(foF2R, lay.hopKm, hmF2R);
+                // DW.66-F1: MUF Es en el punto de reflexion del salto, con
+                // el foEs local (no la mediana global del catalogo).
+                double esLimitK = 0.0;
+                if (in.foEsGrid) {
+                    const double foEsR = hfc::sampleGrid(in.foEsGrid, in.gridW,
+                                                          in.gridH, rLat, rLon);
+                    esLimitK = hfp533::mufEs(foEsR, lay.hopKm);
+                }
+                r.hopEsLimitMHz.push_back(esLimitK);
                 r.hopMufMHz.push_back(mufK);
                 if (mufK < worstMuf) worstMuf = mufK;
                 if (lufK > worstLuf) worstLuf = lufK;

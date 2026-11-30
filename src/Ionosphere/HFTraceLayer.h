@@ -6,6 +6,7 @@
 #include <vector>
 #include "Render/Shader.h"
 #include "Utils/HfMath.h"
+#include "Utils/HfP533.h"
 
 // =============================================================================
 // HFTraceLayer — M8 (plan 11): ray-tracing HF multi-salto.
@@ -390,6 +391,7 @@ struct HFCircuitResult {
     double txLatDeg = 0.0, txLonDeg = 0.0;   // resueltos (marcadores)
     double rxLatDeg = 0.0, rxLonDeg = 0.0;
     std::vector<double> hopMufMHz;           // por salto (detalle/depuracion)
+    std::vector<double> hopEsLimitMHz;       // DW.66-F1: MUF Es por salto
 };
 
 class HFTraceLayer {
@@ -405,6 +407,7 @@ public:
         const float* foF2Grid = nullptr;     // giroInterpGrid var 0 (72x72)
         const float* hmF2Grid = nullptr;     // giroInterpGrid var 2
         const float* lufGrid = nullptr;      // radioInterpGrid var 0 (M7)
+    const float* foEsGrid = nullptr;     // DW.66-F1: grid de foEs 72x72
         int gridW = 72, gridH = 72;
     };
 

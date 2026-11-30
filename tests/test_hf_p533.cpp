@@ -64,8 +64,8 @@ int main(int argc, char** argv) {
     }
     const auto es = hfp533::foEsFbEs(st);
     check(es.n == 5 && std::fabs(es.foEsMedian - 5.0f) < 1e-6, "mediana foEs");
-    check(es.fbEs <= es.foEsMedian, "DW.65-E1: fbEs <= foEs (fisica)");
-    check(std::fabs(es.fbEs - 5.0f) < 1e-6, "DW.65-E1: fbEs = foEs mediana");
+    check(es.foEsRef <= es.foEsMedian, "DW.65-E1: fbEs <= foEs (fisica)");
+    check(std::fabs(es.foEsRef - 5.0f) < 1e-6, "DW.65-E1: fbEs = foEs mediana");
     check(std::fabs(hfp533::mufEs(5.0, 1000.0) - 5.0 * 3.9814) < 0.01,
           "DW.65-E1: sec(phi) 1000 km");
     check(std::fabs(hfp533::mufEs(5.0, 1500.0) - 5.0 * 4.9578) < 0.01,
@@ -87,6 +87,6 @@ int main(int argc, char** argv) {
     check(!above.open && !above.marginal && !above.lufGate, "cerrado por encima de MUF");
 
     std::printf("F6 hf p533: failures=%d m=%.3f luf=%.3f fbEs=%.3f\n",
-                failures, m2, hfp533::hafSubsolarMhz(1.0e-6), es.fbEs);
+                failures, m2, hfp533::hafSubsolarMhz(1.0e-6), es.foEsRef);
     return failures == 0 ? 0 : 1;
 }
