@@ -1,6 +1,6 @@
 # DW.69-P2 — PRE-REGISTRO OPERATIVO: transporte campo-alineado (dipolo IGRF-14 grado 1)
 
-Estado: **PRE-REGISTRO** (sin código, sin GO, sin merge). Base
+Estado: **PRE-REGISTRO v2** (sin código, sin GO, sin merge). Base
 `origin/master = 8ae2c1cb954524f7f2142f5f0440fab95fc65b16` (P1 mergeado).
 Worktree `ionosphere-dw69-p2`, rama `dw.69-p2-field-aligned`.
 Slice P2 de `PLAN-RIO-CAMPO-AURORA.md`. P0 CERRADO EN FUENTES; P1 CONFORME
@@ -122,5 +122,102 @@ inyección nocturna, `Bz<-10` `Λ_c`, triplete IGRF web (se usa local
 mapeo preciso GSM→pie real, `Dp`-latitud. **Heredado P1**:
 `inWindow` sobre pie declarado; `Dp`-latitud NO VERIFICADA; `Λ0/k`
 modelo; OFF byte-id P1. P3 no iniciado.
+
+@IMPLEMENTADOR
+
+---
+
+## v2 — precisiones de @VERIFICADOR (fijadas ANTES de medir; sin código)
+
+Veredicto de diseño previo: **CONFORME CONDICIONADO**, sin GO. Cierra
+C1–C4 + menores. Oros conforman; no se toca banda/flag/honestidad.
+
+### C1 — Ángulo GSE→GSM **about X** (α), no solo el eje
+
+P0 verifica el **eje** dipolar, no el **ángulo**. No se reclama α numérico
+por P0. Se pre-registra el método **y** se exige verificación; **no se
+hardcodea** P0-eje ⇒ ángulo. Con los **pinneados** de abajo α es
+**determinista** y reproducible.
+
+- Se calcula numérico `m_gse` (eje dipolar `dipoleAxisEngine2025`
+  convertido Tierra→inercial GMST→GSE) en el **epoch pinneado**;
+  `α = atan2(m_gse.y, m_gse.z)` (rotación about X que pone dipolo en XZ).
+- **Verificación**: tras `GSE→GSM`, `|m_gsm.y| ≤ 0,5°` (tol pre-reg).
+- **α numérico NO se afirma aquí** (requiere ejecutar
+  `SolarPosition`+GMST en epoch pinneado); se reporta en el acta con el
+  comando exacto; lo que se fija aquí son **inputs pinneados + fórmula +
+  assert**. `sunDir_gse=(1,0,0)` pinneado para tests puros.
+
+### C2 — GSM→SM **about Y** (ψ), SM Z = dipolo
+
+**No** se hardcodea `9,2106°`. `θ_tilt=9,2106°` de `IgrfDipole` es tilt
+**dipolo vs +Y Tierra**, **no** dipolo-vs-GSM-Z. Para `r=L·cos²λ` en SM
+hay que **garantizar SM Z=dipolo**.
+
+- `ψ` **numérico** = rotación about Y desde `m_gsm` a `+Z_sm`:
+  `ψ = atan2(m_gsm.x, m_gsm.z)`; tol `0,5°`.
+- **Verificación**: tras `GSM→SM`, `m_sm ≈ (0,0,1)` (`|m_sm.x|,|m_sm.y|
+  ≤0,5°`, `m_sm.z≥1−1e-3`). Round‑trip SM→GSM→SM identidad.
+- **Dipolo IGRF‑14 grado 1 epoch 2025.0 CONGELADO** (`dipoleAxisEngine2025`;
+  `g10=-29350`, `g11=-1410,30`, `h11=4545,50`; `θ_tilt=9,2106°` informativo)
+  **independiente del epoch GMST pinneado** (`epoch=1767268800.0`); ambos
+  declarados por separado. **Rejilla de sensibilidad `θ_tilt` se mantiene
+  como SENSIBILIDAD**, pero la **base** de SM es `ψ` numérico; con
+  rejilla, re‑derivar `ψ` y verificar `m_sm=(0,0,1)` antes de medir.
+
+### C3 — Fixture numérico exacto (antes de medir)
+
+- `epoch = 1767268800.0` (2026‑01‑01T12:00Z). `sunDir_gse=(1,0,0)`
+  pinneado para tests puros; se **adicionalmente** testea la ruta
+  `GMST(OrbitProp::gmstRad)+SolarPosition::getDirection` en `epoch`.
+- `dipoleAxisEngine2025` fijo. `R_E=6371 km`, `h_foot=120 km` (base;
+  rejilla `{100,120,300}`). `r_foot=(6371+h_foot)/6371 R_E`.
+- **`p_entry` numérico sintético sobre una línea dipolar con `L`
+  conocido**: en SM, `L=6,6`, `λ_entry=30°`, `MLT=12`, meridiano `φ=0`;
+  `r_e = L·cos²(30°)=4,95`; **`p_entry_SM = (r_e·cos30°, 0, r_e·sin30°)
+  = (4,2939, 0, 2,4750) R_E`**. (Conversión GSM→Tierra→geográfico se
+  testea por round‑trip; `p_entry` real de P1 está **dentro de la
+  magnetopausa**, **no** se asume sobre la línea dipolar; `kExaggeration`
+  no afecta `p_entry` pinneado.)
+- **Oro de campo-alineado se exige SOLO si `L` es válido** en `p_entry`
+  (`cos²λ_foot=r_foot/L ≤1`, `r_foot≤L`, `cos²λ_foot>0`, no polo);
+  si no → **NO MEDIBLE**, no se inventa `L`. `captured_[]` reales P1 sin
+  `L` válido → no transportado, **NO MEDIBLE**.
+- **`v_entry` numérico**: `|v_entry|=400 km/s`; dirección pinneada
+  `v_entry=(400,0,0) km/s`; sin RNG extra en P2.
+- **Energía**: `E=½m|v|²` conservada declarada (sin E-field/pérdida);
+  `|v_foot|=|v_entry|=400 km/s` (tol `1e-3` rel); **energía final en
+  latitud magnética del cusp** (oro del plan), con `p_entry` pinneado.
+
+### C4 — Oro ×60 con mecanismo real; alcance acotado
+
+`kExaggeration=60` es **`constexpr`** (no runtime; no se re‑define por
+flag). Mi afirmación se **acota a P2**:
+
+- **Mecanismo**: `SolarWindTransport.h` **no lee `kExaggeration`**;
+  `grep` `kExaggeration` en header P2 + ruta P2 = **0**; P2 no usa
+  `stepLength`. (P1 `stepLength` sigue usando ×60 aparte; **no** se
+  reclama independencia **end‑to‑end P1+P2**.)
+- **Oro P2 con `p_entry` pinneado**: pie P2 **idéntico** con
+  `kExaggeration` **1 vs 60**; mecanismo aceptado = **dos compilaciones**
+  `-DkExaggeration=1` / `-DkExaggeration=60` **solo si compila**, **o**
+  inyección runtime **solo en test**, **o** evidencia grep=0 + no uso;
+  lo que el verificador acepte; **no** se afirma cambio de constexpr sin
+  mostrarlo.
+- Rejilla `h_foot`,`ψ` intactas; **no se reclama** independencia
+  end‑to‑end.
+
+### Menores (recogidos)
+
+- `r=L·cos²λ`, `L=1/cos²λ`. **Precondición**: `cos²λ_foot = r_foot/L
+  ≤1`, `r_foot≤L`, `cos²λ_foot>0`, no polo; si no → **NO MEDIBLE**.
+  λ **magnética** para `r=Lcos²`; **lat/lon geográfica** salida separada.
+- `R_E=6371 km`, `h_foot=120 km`, `r_foot=(6371+h)/6371`. Salida `h_foot`.
+- **`ctest` base `80` (79 + 1 `ebro_parse` skipped)** + nuevos P2;
+  reportar `N pasados + omitidos`, **no 80/80**; TSAN head; `DRAW_GATE`
+  no aplicable, coste/frame **NO MEDIBLE** sin PASS; P4 visual no
+  reutilizable. **Sin merge antes de veredicto de ejecución.**
+- **MLT/MLAT si se emite**: consistente con P1 (MLT mediodía=12h, `+12`
+  wrap24, MLAT magnética; pie vs partícula real declarado).
 
 @IMPLEMENTADOR
