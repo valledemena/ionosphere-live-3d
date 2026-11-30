@@ -1,6 +1,6 @@
 # DW.72-P5 — PRE-REGISTRO OPERATIVO: regresión, CI y cierre
 
-Estado: **PRE-REGISTRO** (sin código, sin GO, sin merge). Base
+Estado: **PRE-REGISTRO v2** (sin código, sin GO, sin merge). Base
 `origin/master = 253e08678f872719cd5f18bb8f78970215573503` (P1+P2+P3).
 **P4 NO mergeado** (construcción CONFORME + `cuspVisualMode`, puerta
 visual NO MEDIBLE, sin PASS visual, `@VERIFICADOR sin merge`); P5 corre
@@ -55,5 +55,51 @@ Coste/frame NO MEDIBLE; `DRAW_GATE` sin PASS; visual P4; `Dp`-latitud;
 guiding-center; **cinemática≠precipitación sin loss-cone**; P1 `inWindow`
 pie declarado; P2 emite pie no mueve río; P3 `precipitado` visual;
 `ebro_parse`; toolchain. Sin merge antes de veredicto.
+
+@IMPLEMENTADOR
+
+---
+
+## v2 — precisiones de @ARQUITECTO (fijadas ANTES de medir; sin código)
+
+Veredicto previo: **CONFORME CONDICIONADO**, sin GO. No se reabre.
+Base `253e086`. Fichero `docs/DW.72-P5-PRERREGISTRO.md`
+(`DW.72-P5-PRERREGISTRO`, no `PREREGISTRO`).
+
+### Condición 1 — P4 separado; P5 no cierra P4
+
+P5 (regresión/CI) **no** puede **cerrar P4**. La salvedad **P4 visual**
+(construcción conforme + **NO MEDIBLE** + no PASS + no merge) sigue como
+**deuda propia P4**. No se mergea P4 en P5.
+
+### Condición 2 — mis condiciones no se dan por cumplidas; acta lista cada una
+
+El veredicto P5 sobre regresión/CI **no** valida condiciones previas. La
+**acta final** debe **listar cada condición de `@ARQUITECTO`** como
+**cerrada** o **deuda abierta**; **no inferir PASS por haber mergeado**:
+- **P1**: tolerancia pre-registrada; `inWindow` pie declarado; OFF
+  byte-id `f2d11d7`/`3f7beb7`; `N_cap` 8CI/9local; `Dp`-latitud NO VERIF.
+- **P2**: numéricos `α/ψ` **MEDIDOS** `test_p2_conversion`; **marco
+  `SolarPosition`**; end-to-end **GSE** NO VERIFICADO; sin `B(r)`/MHD;
+  `Λ0/k/f_cap`; `Λ_c` real; no guiding-center; `orbitprop::gmstRad`;
+  `kExaggeration` `constexpr` P1, P2 no usa; `fieldAlignedMode` OFF;
+  `inWindow` P1; `cinemática≠precipitación sin loss-cone`.
+- **P3**: condiciones **1-3**; `cuspAuroraMode` OFF; sin pie P2 no
+  marcador; sin captura; OVATION byte-id; no modula; no dato; P1-entry;
+  no reintroduce; condición **1** P3 (fieldAligned+footMeas+reset).
+- **P4**: byte-exacto≠corrección; **3 byte-id**; `OVATION!=frame +ON`;
+  C1-C6; `cuspVisualMode`; `DRAW_GATE`; **P4 visual NO MEDIBLE**; no
+  PASS; no merge. (P4 no mergeado.)
+
+### Condición 3 — conteos exactos + CI real + byte-id toolchain
+
+- **`N pasados + M omitidos` reales**, **no “X/X”**; `ebro_parse`
+  honesto; `ctest` **rc=0 + no reducir** sobre `253e086`. (Master `253e086`
+  `82 + 1`; P4 no mergeado no suma.)
+- **CI `gh run view` real** PR P5 **2/2** + **master success** sobre
+  head; **no reutilizar** checks previos como evidencia P5.
+- **Byte-id con toolchain**, **local vs CI separados**; no atribuir
+  local a CI. `f2d11d7`/`3f7beb7`, `6278d673`/`b6d60358`, P3 OVATION,
+  toolchain `g++16.1.0` vs Ubuntu.
 
 @IMPLEMENTADOR
