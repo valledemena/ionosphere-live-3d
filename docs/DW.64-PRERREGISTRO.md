@@ -23,7 +23,7 @@ replay de 2024 sin historial.
 La edad se mide como `max(0, nowForStatus − sourceEpoch)`.
 
 **Oros pre-registrados** (antes de medir):
-- Historial de 3 h, replay a −1 h → **`Fresh`**, edad ≈ 3600 s.
+- [SUPERSEDIDO/RETIRADO] Historial de 3 h, replay a -1 h: el oro de edad ~3600 s Fresh era imposible (maxAge=1800 s) y queda RETIRADO; oro vigente en v3 con timestamps exactos (0 s / 300 s / NoData).
 - Replay anterior a la primera muestra → **`NoData`**.
 - Sin historial → `NoData` (ya cubierto).
 - Reportar el valor anterior (`Stale`, edad 0) a lado, sin cherry-picking.
