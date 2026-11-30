@@ -3,6 +3,7 @@
 #include "Utils/SolarWindCusp.h"
 #include "Utils/SolarWindTransport.h"
 #include "Utils/AuroraCuspMarker.h"
+#include "Utils/CuspVisual.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -118,6 +119,18 @@ public:
     bool footprintMeasurable(int i) const { return i >= 0 && i < kCount && footMeas_[i]; }
     const glm::vec3* footprints() const { return foot_; }
 
+    // DW.71-P4: presentacion visual opcional. Flag OFF por defecto; no
+    // dibuja; no cambia el rio ni la RNG; no PASS visual; no toca OVATION.
+    void setCuspVisualMode(bool on) { cuspVisual_ = on; }
+    bool cuspVisualMode() const { return cuspVisual_; }
+    cuspvisual::VisualPlan visualPlan(int i) const {
+        if (!cuspVisual_ || i < 0 || i >= kCount)
+            return cuspvisual::VisualPlan{};
+        const bool p2 = fieldAligned_ && footMeas_[i] && footRes_[i].measurable;
+        const bool p3 = cuspAurora_ && p2;
+        return cuspvisual::planFor(cuspVisual_, captured_[i], p2, p3, i);
+    }
+
     // DW.70-P3: marcador ENTRADA MODELO separado. Flag OFF por defecto;
     // OFF no llama P3; ON solo emite marcadores; NO toca OVATION/curtain;
     // NO dibuja; sin RNG; sin pie P2 measurable no marcador.
@@ -231,6 +244,7 @@ private:
     bool footMeas_[kCount] = {};
     swt::FootResult footRes_[kCount];
     bool cuspAurora_ = false;
+    bool cuspVisual_ = false;
 };
 
 }  // namespace swriver

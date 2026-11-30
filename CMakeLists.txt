@@ -680,3 +680,7 @@ add_test(NAME p2_conversion COMMAND test_p2_conversion)
 add_executable(test_aurora_cusp_marker tests/test_aurora_cusp_marker.cpp)
 target_include_directories(test_aurora_cusp_marker PRIVATE src libs/glad/include libs/glm)
 add_test(NAME aurora_cusp_marker COMMAND test_aurora_cusp_marker)
+# DW.71-P4
+add_executable(test_cusp_visual tests/test_cusp_visual.cpp)
+target_include_directories(test_cusp_visual PRIVATE src libs/glad/include libs/glm)
+add_test(NAME cusp_visual COMMAND test_cusp_visual)

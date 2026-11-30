@@ -263,6 +263,7 @@ struct App::Impl {
     bool cuspEntryMode = false;       // DW.68-P1: flag OFF por defecto
     bool fieldAlignedMode = false;    // DW.69-P2: flag OFF por defecto
     bool cuspAuroraMode = false;      // DW.70-P3: flag OFF por defecto
+    bool cuspVisualMode = false;      // DW.71-P4: flag OFF por defecto
     bool tfSimulation = false;         // DW.24 V3b: flag OFF por defecto
     bool vanAllenVisible = false;
     bool westFordVisible = false;
@@ -3000,6 +3001,7 @@ void App::update(float dt) {
         impl->swRiver.setCuspEntry(impl->cuspEntryMode);
         impl->swRiver.setFieldAligned(impl->fieldAlignedMode);
         impl->swRiver.setCuspAuroraMode(impl->cuspAuroraMode);
+        impl->swRiver.setCuspVisualMode(impl->cuspVisualMode);
         impl->swRiver.update(dt);
         if (impl->cuspEntryMode) {
             std::fprintf(stderr, "[CUSP] captured=%d\n", impl->swRiver.capturedCount());
@@ -3341,6 +3343,7 @@ void App::saveSettings() {
     emit("cuspEntryMode %d\n", impl->cuspEntryMode ? 1 : 0);
     emit("fieldAlignedMode %d\n", impl->fieldAlignedMode ? 1 : 0);
     emit("cuspAuroraMode %d\n", impl->cuspAuroraMode ? 1 : 0);
+    emit("cuspVisualMode %d\n", impl->cuspVisualMode ? 1 : 0);
     emit("tfSimulation %d\n", impl->tfSimulation ? 1 : 0);
     emit("vanAllenVisible %d\n", impl->vanAllenVisible ? 1 : 0);
     emit("westFordVisible %d\n", impl->westFordVisible ? 1 : 0);
@@ -3565,6 +3568,10 @@ void App::loadSettings() {
     else if (k == "cuspAuroraMode") {
         impl->cuspAuroraMode = clB(v);
         impl->swRiver.setCuspAuroraMode(impl->cuspAuroraMode);
+    }
+    else if (k == "cuspVisualMode") {
+        impl->cuspVisualMode = clB(v);
+        impl->swRiver.setCuspVisualMode(impl->cuspVisualMode);
     }
     else if (k == "tfSimulation") {
         impl->tfSimulation = clB(v);

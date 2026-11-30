@@ -405,6 +405,8 @@ void SolarWindRiver::setSolarWind(float speedKms, float densityCm3, float bzNT) 
     }
 }
 
+void SolarWindRiver::setCuspVisualMode(bool v) { sim_.setCuspVisualMode(v); }
+
 void SolarWindRiver::setCuspAuroraMode(bool v) {
     cuspAurora_ = v;
     sim_.setCuspAuroraMode(v);
