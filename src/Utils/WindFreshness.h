@@ -14,6 +14,10 @@ struct State {
 };
 
 inline constexpr double kMaxAgeSec = 1800.0;   // 30 min, fijado antes de medir
+// DW.63-C2: defaults declarados del modulo, NO una medicion.
+inline constexpr float kDefaultSpeed = 400.0f;
+inline constexpr float kDefaultDensity = 5.0f;
+inline constexpr float kDefaultBz = 0.0f;
 
 inline State windStatus(double nowEpoch, double lastEpoch,
                         double maxAgeSec = kMaxAgeSec) {
@@ -32,5 +36,10 @@ inline State windStatus(double nowEpoch, double lastEpoch,
 inline const char* statusLabel(Status s) {
     return s == Status::Fresh ? "fresh" : (s == Status::Stale ? "stale" : "sin dato");
 }
+// DW.63-C2: texto honesto cuando se empujan los defaults.
+inline const char* sourceLabel(Status s) {
+    return s == Status::Fresh ? "medida L1" : "modelo/default 400/5/0, edad NO MEDIBLE";
+}
+
 
 }  // namespace wind

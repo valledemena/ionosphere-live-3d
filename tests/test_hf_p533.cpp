@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
             const auto a = std::chrono::high_resolution_clock::now();
             const auto cp = hfp533::controlPoints(40.0, -3.0, 50.0, 10.0, 5);
             const double m = hfp533::secantMuf(9.0, 2500.0, 250.0);
-            const double l = hfp533::dRapLuf(5.0, 1.0e-6);
+            const double l = hfp533::hafSubsolarMhz(1.0e-6);
             const auto r = hfp533::pathOpen(7.0, 5.0, 10.0, 12.0, 6.0);
             const auto b = std::chrono::high_resolution_clock::now();
             (void)cp; (void)m; (void)l; (void)r;
@@ -46,8 +46,16 @@ int main(int argc, char** argv) {
     check(std::fabs(m1 - 9.0 * hfmath::mFactor(250.0, 1000.0)) < 1e-9,
           "usa hfmath::mFactor sin reimplementar");
 
-    check(hfp533::dRapLuf(5.0, 0.0) == 5.0, "D-RAP neutro sin flare");
-    check(hfp533::dRapLuf(5.0, 1.0e-6) > 5.0, "D-RAP sube con flujo X-ray");
+    // DW.63-C3: tabla NOAA verificada (tolerancia +/-2 MHz).
+    check(std::fabs(hfp533::hafSubsolarMhz(1.0e-5) - 15.0) <= 2.0, "NOAA M1 -> 15 MHz");
+    check(std::fabs(hfp533::hafSubsolarMhz(5.0e-5) - 20.0) <= 2.0, "NOAA M5 -> 20 MHz");
+    check(std::fabs(hfp533::hafSubsolarMhz(1.0e-4) - 25.0) <= 2.0, "NOAA X1 -> 25 MHz");
+    check(std::fabs(hfp533::hafSubsolarMhz(5.0e-4) - 30.0) <= 2.0, "NOAA X5 -> 30 MHz");
+    check(std::fabs(hfp533::hafAtZenithMhz(1.0e-4, 0.5) -
+                    25.0 * std::pow(0.5, 0.75)) < 1e-9, "NOAA taper cos^0.75");
+    check(std::fabs(hfp533::attenuationDb(25.0, 10.0) - std::pow(2.5, 1.5)) < 1e-9,
+          "NOAA A(f)=(f0/f)^1.5");
+    check(hfp533::hafSubsolarMhz(0.0) == 0.0, "sin flujo -> HAF 0 (NO MEDIBLE)");
 
     std::vector<StationSample> st;
     for (float v : {3.0f, 4.0f, 5.0f, 6.0f, 7.0f}) {
@@ -67,6 +75,6 @@ int main(int argc, char** argv) {
     check(!above.open && !above.marginal && !above.lufGate, "cerrado por encima de MUF");
 
     std::printf("F6 hf p533: failures=%d m=%.3f luf=%.3f fbEs=%.3f\n",
-                failures, m2, hfp533::dRapLuf(5.0, 1.0e-6), es.fbEs);
+                failures, m2, hfp533::hafSubsolarMhz(1.0e-6), es.fbEs);
     return failures == 0 ? 0 : 1;
 }

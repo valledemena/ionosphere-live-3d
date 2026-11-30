@@ -119,6 +119,53 @@ int main(int argc, char** argv) {
           geo::gridDistanceDeg(0, 0, 0, 90) < 90.001,
           "gridDistanceDeg unica y correcta");
 
+    // DW.63-C4: leave-one-out sobre el MISMO dataset. Estratos fijados
+    // ANTES de medir: dia coschi>0,2 / noche <=0,2; MODIP <45 / >=45.
+    struct Lo { double oldE = 0, oldE2 = 0, newE = 0, newE2 = 0; int n = 0; };
+    Lo all, day, night, lowM, highM;
+    std::vector<StationSample> lo;
+    for (int i = 0; i < 12; ++i) {
+        StationSample q;
+        q.latDeg = (i < 6) ? -60.0f + (i % 3) * 60.0f : 20.0f + (i % 3) * 20.0f;
+        q.lonDeg = -170.0f + (i % 6) * 60.0f;
+        q.foF2 = 4.0f + (float)(i % 5);
+        q.valid = true;
+        lo.push_back(q);
+    }
+    auto acc = [&](Lo& b, double e, double e2) {
+        b.oldE += e; b.oldE2 += e * e; b.newE += e2; b.newE2 += e2 * e2; ++b.n;
+    };
+    for (size_t i = 0; i < lo.size(); ++i) {
+        std::vector<StationSample> train = lo;
+        train.erase(train.begin() + (long)i);   // leave-one-out
+        const double oldV = giroInterpGrid(train, 0, 72, 72).values[
+            (size_t)((lo[i].latDeg + 90.0) / 180.0 * 72) * 72 +
+            (size_t)((lo[i].lonDeg + 180.0) / 360.0 * 72)];
+        const double newV = idwres::residualAt(lo[i].latDeg, lo[i].lonDeg,
+                                               train, utc, f107);
+        const double e = oldV - lo[i].foF2, e2 = newV - lo[i].foF2;
+        acc(all, e, e2);
+        const bool isDay = idwres::solarZenithCos(utc, lo[i].latDeg, lo[i].lonDeg) > 0.2f;
+        acc(isDay ? day : night, e, e2);
+        const bool isLow = std::fabs(idwres::modipAt(lo[i].latDeg, lo[i].lonDeg, utc)) < 45.0f;
+        acc(isLow ? lowM : highM, e, e2);
+    }
+    auto show = [](const char* name, const Lo& b) {
+        const double ro = b.n >= 2 ? std::sqrt(b.oldE2 / b.n) : std::numeric_limits<double>::quiet_NaN();
+        const double rn = b.n >= 2 ? std::sqrt(b.newE2 / b.n) : std::numeric_limits<double>::quiet_NaN();
+        std::printf("C4 LOO %-12s n=%d RMSE_old=%s RMSE_new=%s\n", name, b.n,
+                    std::isfinite(ro) ? std::to_string(ro).c_str() : "NO MEDIBLE",
+                    std::isfinite(rn) ? std::to_string(rn).c_str() : "NO MEDIBLE");
+        return true;
+    };
+    check(show("global", all), "C4 estrato global reportado");
+    check(show("dia", day), "C4 estrato dia reportado");
+    check(show("noche", night), "C4 estrato noche reportado");
+    check(show("MODIP<45", lowM), "C4 estrato MODIP bajo reportado");
+    check(show("MODIP>=45", highM), "C4 estrato MODIP alto reportado");
+    check((day.n >= 2 || night.n >= 2) && (lowM.n >= 2 || highM.n >= 2),
+          "C4 ningun estrato inventa 0 con n<2");
+
     std::printf("F4 idw residual: failures=%d n=%d bias=%.4f rmse=%.4f\n",
                 failures, m2.n, m2.bias, m2.rmse);
     return failures == 0 ? 0 : 1;

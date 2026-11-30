@@ -10,7 +10,7 @@
 // Fisica (ver docs/volumetric-density-spec.md):
 //   - D/E/F1: Chapman-alfa (equilibrio fotoquimico).
 //   - F2 bottomside: Epstein modificado de Bilitza&Rawer (difusion ambipolar),
-//     valido SOLO cerca del pico -> clampear x a [0, 3].
+//     formula IRI exp(-x^B1)/cosh(x), monotonica: sin clamp de x.
 //   - F2 topside: caida exponencial con escala creciente (difusivo).
 //   - Combinacion por max() para no duplicar densidad en los valles.
 struct LayerProfile {
@@ -20,9 +20,8 @@ struct LayerProfile {
     bool hasE = false, hasF1 = false, hasF2 = false;
 };
 
-// Saneado al ingerir (SAO ruidoso puede dar B1<1.9, donde ni xmax=1.6 es
-// seguro: el minimo real cae a x~=1.2 para B1=1.0). Rangos amplios para no
-// tocar datos sanos.
+// Saneado al ingerir (SAO ruidoso): se mantiene el rango historico
+// [1.7,4.0]; la formula IRI corregida es monotonica sin el clamp viejo.
 inline float sanitizeB0(float v) {
     if (!(v > 0.0f)) return 100.0f;
     if (v < 20.0f) return 20.0f;

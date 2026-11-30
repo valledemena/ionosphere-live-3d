@@ -2853,10 +2853,17 @@ void App::update(float dt) {
     const double windEpoch = (impl->replayMode && impl->replayEpoch > 0.0)
                                  ? impl->replayEpoch : nowWall;
     swdelay::DelayedWind dw;
-    if (impl->lastWind && !impl->lastWind->fullHist.empty())
+    const bool hasWindHist = impl->lastWind && !impl->lastWind->fullHist.empty();
+    if (hasWindHist)
         dw = swdelay::sampleAt(impl->lastWind->fullHist, windEpoch);
-    impl->windStateInfo = wind::windStatus(
-        windEpoch, dw.available ? dw.sample.timeUtc : 0.0);
+    // DW.63-C1: frescura de la FUENTE (ultima muestra L1), NO de la
+    // muestra retardada por x/v. `now` es replayEpoch en replay (nunca
+    // el reloj de pared) y reloj de pared en vivo. Sin historial -> NoData.
+    const double sourceEpoch = hasWindHist
+        ? impl->lastWind->fullHist.back().timeUtc : 0.0;
+    const double nowForStatus = (impl->replayMode && impl->replayEpoch > 0.0)
+        ? impl->replayEpoch : nowWall;
+    impl->windStateInfo = wind::windStatus(nowForStatus, sourceEpoch);
     {
         const int staleMin = (int)(impl->windStateInfo.ageSec / 60.0);
         const bool isStale = impl->windStateInfo.status == wind::Status::Stale;
@@ -2885,8 +2892,11 @@ void App::update(float dt) {
         // DW.20: dato propagado L1 si hay muestra llegada; si no, DEFAULTS
         // declarados del modulo (muestra vacia), nunca el latest no propagado.
         const bool windFresh = impl->windStateInfo.status == wind::Status::Fresh;
-        const SolarWindSample sw = (dw.available && windFresh)
-            ? dw.sample : SolarWindSample{};
+        SolarWindSample swDefault;
+        swDefault.speed = wind::kDefaultSpeed;
+        swDefault.density = wind::kDefaultDensity;
+        swDefault.bz = wind::kDefaultBz;
+        const SolarWindSample sw = (dw.available && windFresh) ? dw.sample : swDefault;
         impl->solarWindLayer.updateArrowData(sw.speed, sw.bz, sw.density,
                                              impl->sunDirection, impl->swArrowMode);
         impl->solarWindLayer.setArrowScale(impl->swArrowScale);
@@ -2934,6 +2944,10 @@ void App::update(float dt) {
         if (swMag.valid && swMag.speed > 0.0f && freshswMag) {
             impl->magnetosphere.setSolarWind(swMag.speed, swMag.density, swMag.bz);
         }
+        else {
+            impl->magnetosphere.setSolarWind(wind::kDefaultSpeed, wind::kDefaultDensity,
+                                  wind::kDefaultBz);
+        }
         impl->magnetosphere.setSunDirection(impl->sunDirection);
         impl->magnetosphere.update();
     }
@@ -2949,6 +2963,10 @@ void App::update(float dt) {
             ? dw.sample : SolarWindSample{};
         if (swRiv.valid && swRiv.speed > 0.0f && freshswRiv) {
             impl->swRiver.setSolarWind(swRiv.speed, swRiv.density, swRiv.bz);
+        }
+        else {
+            impl->swRiver.setSolarWind(wind::kDefaultSpeed, wind::kDefaultDensity,
+                                  wind::kDefaultBz);
         }
         impl->swRiver.setSunDirection(impl->sunDirection);
         impl->swRiver.update(dt);
@@ -6258,9 +6276,10 @@ void App::render() {
     ImGui::Text("river: %.0f km/s  n %.1f cm^-3  Bz %+.1f nT  (%d particles)",
                 impl->swRiver.currentSpeed(), impl->swRiver.currentDensity(),
                 impl->swRiver.currentBz(), impl->swRiver.particleCount());
-    ImGui::TextDisabled("wind: %s (+%.0f min)",
+    ImGui::TextDisabled("wind: %s (+%.0f min) [%s]",
                         wind::statusLabel(impl->windStateInfo.status),
-                        impl->windStateInfo.ageSec / 60.0);
+                        impl->windStateInfo.ageSec / 60.0,
+                        wind::sourceLabel(impl->windStateInfo.status));
     if (impl->windStateMode)
         ImGui::TextDisabled("wind state: %s",
                             SolarWindRiver::windRegime(impl->swRiver.currentSpeed()));

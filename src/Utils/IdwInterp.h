@@ -10,6 +10,7 @@
 #include "Ionosphere/LayerProfile.h"
 #include "Utils/GridDistance.h"
 #include "Utils/GridCoords.h"
+#include "Utils/IdwResidual.h"
 #include "Ionosphere/DensityVolume.h"
 #include "Utils/GiroHelpers.h"
 
@@ -216,14 +217,16 @@ static std::vector<LayerProfile> interpLayerProfiles(const std::vector<StationSa
             // P2 (sello): el IDW de F2 queda intacto (Nm, fondo mediana
             // wBg); la mezcla con el modelo es en MHz: sqrt -> blend ->
             // cuadrar. wG=1 deja la celda como hoy salvo ~1e-7 (V1).
-            double nmF2Idw = vNmF2 / wNmF2;
-            double hmF2Idw = vHm / wHm;
-            double foF2Idw = (nmF2Idw > 0.0) ? std::sqrt(nmF2Idw / 1.24e10) : 0.0;
-            double foF2Cell = wG * foF2Idw + (1.0 - wG) * modelFoF2(cosChi, (double)latG, doy, f107);
+            // DW.63-C4: mismo fondo IDW de residuo que el mapa y el circuito
+            // HF. Ya no hay dos climatologias distintas (mediana+modelo aqui,
+            // residuo en s4OperativeGrid).
+            double foF2Cell = idwres::residualAt(latG, lonG, pts, epoch, (float)f107);
+            double hmF2Cell = idwres::hmResidualAt(latG, lonG, pts, epoch);
+            if (!(foF2Cell > 0.0) || !std::isfinite(foF2Cell))
+                foF2Cell = modelFoF2(cosChi, (double)latG, doy, f107);
+            if (!(hmF2Cell > 0.0) || !std::isfinite(hmF2Cell))
+                hmF2Cell = modelHmF2(cosChi, (double)latG);
             pr.NmF2 = (float)(1.24e10 * foF2Cell * foF2Cell);
-            double hmF2Cell = (hmF2Idw > 0.0)
-                ? (wG * hmF2Idw + (1.0 - wG) * modelHmF2(cosChi, (double)latG))
-                : modelHmF2(cosChi, (double)latG);
             pr.hmF2 = (float)hmF2Cell;
             pr.hasF2 = pr.NmF2 > 0.0f && pr.hmF2 > 0.0f;
             pr.hmF1 = pr.hmF2 > 0.0f ? std::max(150.0f, 0.8f * pr.hmF2) : 180.0f;
