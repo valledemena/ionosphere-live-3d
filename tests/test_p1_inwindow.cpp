@@ -1,0 +1,78 @@
+// DW.73-P1b: inWindow sobre pie REAL (observabilidad).
+// Registra coordenadas magneticas de la particula en el momento del test y si
+// cayo en la ventana declarada. NO cambia la captura (sigue pie declarado).
+// Pure logic, sin GL. Gate: determinismo + byte-id OFF.
+#include "Ionosphere/SolarWindRiverSim.h"
+#include "Utils/IgrfDipole.h"
+#include "Utils/SolarWindCusp.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+static int fail = 0;
+static void check(const char* w, bool ok) {
+    if (!ok) ++fail;
+    std::printf("  %-60s [%s]\n", w, ok ? "OK" : "FAIL");
+}
+
+int main() {
+    const float dt = 1.0f / 60.0f;
+    const float speed = 400.0f;
+    const float bz = -5.0f;
+    const float density = 2.0f / (1.6726e-6f * speed * speed);  // Dp=2 nPa
+    const int steps = 600;
+
+    // Fixture ON (cuspEntry=1).
+    swriver::RiverSim on;
+    on.setCuspEntry(true);
+    on.setSunDirection(glm::vec3(1, 0, 0));
+    on.setDipoleAxis(igrfdip::dipoleAxisEngine2025());
+    for (int s = 0; s < steps; ++s) on.step(dt, speed, density, bz);
+
+    const int tested = on.testedCount();
+    const int inWin = on.inWindowCount();
+    const int cap = on.capturedCount();
+    std::printf("P1b ON: tested=%d inWindow=%d captured=%d (N_cap=%d)\n",
+                tested, inWin, cap, cap);
+    check("testedCount >= capturedCount", tested >= cap);
+    check("inWindowCount <= testedCount", inWin <= tested);
+    check("capturedCount >= 1 (P1)", cap >= 1);
+    check("N_cap en banda P1 [3,13]", cap >= 3 && cap <= 13);
+
+    // Repetibilidad.
+    swriver::RiverSim on2;
+    on2.setCuspEntry(true);
+    on2.setSunDirection(glm::vec3(1, 0, 0));
+    on2.setDipoleAxis(igrfdip::dipoleAxisEngine2025());
+    for (int s = 0; s < steps; ++s) on2.step(dt, speed, density, bz);
+    check("testedCount repetible", on2.testedCount() == tested);
+    check("inWindowCount repetible", on2.inWindowCount() == inWin);
+    check("capturedCount repetible", on2.capturedCount() == cap);
+    // Coords bit a bit.
+    bool coordsEqual = true;
+    for (int i = 0; i < swriver::kCount; ++i) {
+        if (on.particleMlat(i) != on2.particleMlat(i) ||
+            on.particleMlt(i) != on2.particleMlt(i) ||
+            on.particleInWindow(i) != on2.particleInWindow(i)) { coordsEqual = false; break; }
+    }
+    check("coords por particula repetibles (bit a bit)", coordsEqual);
+
+    // Byte-id OFF: cuspEntry=0 -> sin registro.
+    swriver::RiverSim off;
+    off.setCuspEntry(false);
+    off.setSunDirection(glm::vec3(1, 0, 0));
+    off.setDipoleAxis(igrfdip::dipoleAxisEngine2025());
+    for (int s = 0; s < steps; ++s) off.step(dt, speed, density, bz);
+    check("OFF testedCount=0 (byte-id)", off.testedCount() == 0);
+    check("OFF inWindowCount=0", off.inWindowCount() == 0);
+    check("OFF capturedCount=0", off.capturedCount() == 0);
+    // OFF positions byte-id vs sim sin cuspEntry (ya verificado en P1; aqui solo count).
+
+    // Invariante: inWindow particles subset of tested (verificado por counts).
+    std::printf("  (inWindowCount=%d <= testedCount=%d)\n", inWin, tested);
+
+    std::printf("\n%d fallos\n", fail);
+    return fail == 0 ? 0 : 1;
+}
