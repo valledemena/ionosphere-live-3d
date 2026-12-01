@@ -73,6 +73,39 @@ int main() {
     // Invariante: inWindow particles subset of tested (verificado por counts).
     std::printf("  (inWindowCount=%d <= testedCount=%d)\n", inWin, tested);
 
+    // V-H1: toggle ON -> OFF debe limpiar estado cusp/P2 y restaurar contadores
+    // limpios (no byte-id del rio completo tras evolucion ON, pero si estado OFF).
+    {
+        swriver::RiverSim t;
+        t.setCuspEntry(true);
+        t.setSunDirection(glm::vec3(1, 0, 0));
+        t.setDipoleAxis(igrfdip::dipoleAxisEngine2025());
+        t.setFieldAligned(true);
+        t.setCuspAuroraMode(true);
+        for (int s = 0; s < 120; ++s) t.step(dt, speed, density, bz);
+        check("VH1 pre: captured>0", t.capturedCount() > 0);
+        t.setCuspEntry(false);
+        check("VH1 toggle OFF captured=0", t.capturedCount() == 0);
+        check("VH1 toggle OFF tested=0", t.testedCount() == 0);
+        check("VH1 toggle OFF inWindow=0", t.inWindowCount() == 0);
+        check("VH1 toggle OFF footprints=0", t.footprintCount() == 0);
+        check("VH1 toggle OFF markers=0", t.markerCount() == 0);
+        bool allClean = true;
+        for (int i = 0; i < swriver::kCount; ++i) {
+            if (t.capturedFlags()[i] || t.particleInWindow(i) || t.footprintMeasurable(i)) {
+                allClean = false;
+                break;
+            }
+        }
+        check("VH1 flags per-particle limpias", allClean);
+        // Tras un step con cusp OFF no debe reaparecer estado.
+        for (int s = 0; s < 10; ++s) t.step(dt, speed, density, bz);
+        check("VH1 post-step captured=0", t.capturedCount() == 0);
+        check("VH1 post-step tested=0", t.testedCount() == 0);
+        check("VH1 post-step footprints=0", t.footprintCount() == 0);
+        check("VH1 post-step markers=0", t.markerCount() == 0);
+    }
+
     std::printf("\n%d fallos\n", fail);
     return fail == 0 ? 0 : 1;
 }
