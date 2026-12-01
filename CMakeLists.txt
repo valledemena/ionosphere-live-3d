@@ -680,3 +680,23 @@ add_test(NAME p2_conversion COMMAND test_p2_conversion)
 add_executable(test_aurora_cusp_marker tests/test_aurora_cusp_marker.cpp)
 target_include_directories(test_aurora_cusp_marker PRIVATE src libs/glad/include libs/glm)
 add_test(NAME aurora_cusp_marker COMMAND test_aurora_cusp_marker)
+# DW.71-P4b: gate visual REAL (GLFW+glad, FBO 640x360, GL>=4.0 o skip 77).
+# Sustituye al test glClear-only (eliminado: no era evidencia).
+add_executable(test_p4b_visual
+  tests/test_p4b_visual.cpp
+  src/Ionosphere/SolarWindRiver.cpp
+  src/Ionosphere/AuroraCurtains.cpp
+  src/Data/IrtamGridEval.cpp
+  src/Data/IrtamCoeffParse.cpp)
+target_include_directories(test_p4b_visual PRIVATE src libs/glad/include libs/glm)
+target_link_libraries(test_p4b_visual PRIVATE glfw glad)
+if(WIN32)
+  target_link_libraries(test_p4b_visual PRIVATE opengl32)
+endif()
+add_test(NAME p4b_visual COMMAND test_p4b_visual)
+# 77 = NO MEDIBLE (sin GL>=4.0 / sin display): ctest lo reporta SKIP, nunca PASS.
+set_tests_properties(p4b_visual PROPERTIES SKIP_RETURN_CODE 77)
+# DW.71-P4
+add_executable(test_cusp_visual tests/test_cusp_visual.cpp)
+target_include_directories(test_cusp_visual PRIVATE src libs/glad/include libs/glm)
+add_test(NAME cusp_visual COMMAND test_cusp_visual)

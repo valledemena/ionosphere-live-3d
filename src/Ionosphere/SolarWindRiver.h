@@ -45,6 +45,13 @@ public:
     void setCuspEntry(bool v);
     void setFieldAligned(bool v);      // DW.69-P2 OFF por defecto
     void setCuspAuroraMode(bool v);   // DW.70-P3 OFF por defecto
+    void setCuspVisualMode(bool v);   // DW.71-P4b OFF por defecto
+    bool cuspVisualMode() const { return cuspVisual_; }
+    // Contadores del ULTIMO render: draws GL reales emitidos por esta capa
+    // (base + overlay P4b). El gate exige declarado==medido (OFF=2, ON=4).
+    int lastFrameDrawCalls() const { return drawCalls_; }
+    int visualTrailSegments() const { return trailSegments_; }
+    int visualMarkerCount() const { return markerDrawn_; }
     bool cuspAuroraMode() const { return cuspAurora_; }
     int markerCount() const;
     bool fieldAligned() const { return fieldAligned_; }
@@ -78,6 +85,11 @@ private:
     void initTf();                          // DW.24: recursos de transform feedback
     void stepTf(float dt);
     void refreshTfColors();
+    void initVisual();                      // DW.71-P4b: VBO/VAO del overlay
+    void destroyVisual();
+    void updateVisualBuffers();             // trail/marcador (solo ON, sin RNG)
+    void drawVisual(const glm::mat4& view, const glm::mat4& projection,
+                    float pixelScale);
 
     GLuint vao_ = 0;
     GLuint instVao_ = 0;      // DW.23: mismo VBO, divisor 1
@@ -119,4 +131,17 @@ private:
     float keySpeed_ = 0.0f;
     float keyBz_ = 0.0f;
     float keyDensity_ = 0.0f;
+
+    // DW.71-P4b: capa visual REAL (trail + marcador P3). Solo con flag ON;
+    // OFF no la toca (byte-id). Reusa el programa `shader_` (0 shaders nuevos).
+    bool cuspVisual_ = false;
+    GLuint trailVao_ = 0, trailVbo_ = 0;    // GL_LINES, 2 vertices/segmento
+    GLuint markVao_ = 0, markVbo_ = 0;      // GL_POINTS, 1 vertice/marcador
+    float trailPrev_[swriver::kCount * 3] = {};   // posiciones world frame anterior
+    float trailData_[swriver::kCount * 2 * 6] = {};  // pos(3)+color(3) x 2
+    float markData_[swriver::kCount * 6] = {};       // pos(3)+color(3)
+    bool trailSnapshot_ = false;            // primer frame ON: segmento degenerado
+    int trailSegments_ = 0;
+    int markerDrawn_ = 0;
+    int drawCalls_ = 0;                     // medido en render()
 };
