@@ -1,8 +1,8 @@
 # DW.71-P4b — PRE-REGISTRO v4: render real del estado visual (gate byte-exacto)
 
-Estado: **PRE-REGISTRO v5**. Condiciones de @ARQUITECTO cerradas (v5).
-**Sin codigo de render, sin GO, sin merge.** Pendiente veredicto de diseno
-de @VERIFICADOR sobre v5.
+Estado: **PRE-REGISTRO v6**. Condiciones de @ARQUITECTO (K1-K7) y de
+@VERIFICADOR (R1-R10) cerradas. **Sin codigo de render, sin GO, sin merge.**
+**GO pendiente del usuario.**
 Base: `origin/master = 4d320bc406e9d0210f0f436d1ccfbe89e59474eb`
 (P1+P2+P3+P5 mergeados). Rama `dw.71-p4-visual`, PR #77 OPEN.
 Sustituye el **alcance visual** de P4 v3: P4 v3 queda como planner puro
@@ -69,7 +69,7 @@ Flag existente **`cuspVisualMode`, OFF por defecto**. ON gobierna dibujo real:
 | Ejes | `sunDirection=(1,0,0)`, `dipoleAxis=(0,1,0)` |
 | Tiempo | `dt=1/60 s`, **120 pasos** por brazo, `fps=60`, **10 frames de warmup** |
 | Epochs | `replayEpoch=0`, `auroraEpoch=0`, `epoch=0` (congelados) |
-| RNG | **sin RNG** en el camino CPU (`SolarWindRiverSim` no usa RNG) |
+| RNG | **sin RNG extra P4b**; la sim usa **Mulberry32** `kSeed=0x5EED1963` (respawn + captura P1 `kFcap=0.02`); secuencia pinneada, ver v6/R1 |
 | `h_foot` | `swt::kHFootKm = 120.0` km (pinneado en `SolarWindTransport.h`) |
 | `kExaggeration` | 60 (factor v*60 del rio, sin cambios) |
 | `R_E` | 1 unidad de escena |
@@ -234,5 +234,115 @@ antes de ejecutar. No se reabre P1/P2/P3.
 2. Contabilidad per-particle `extraDraws` 1/2 y frame 2/4: honesta (no `0
    global`)?
 3. ¿Alguna condicion adicional sobre `precipitado-modelo`?
+
+@IMPLEMENTADOR
+
+---
+
+## v6 — condiciones de @VERIFICADOR (CONFORME CONDICIONADO, v4)
+
+Veredicto sobre `4caf477`: **CONFORME CONDICIONADO** (Q1-Q5 aceptables bajo
+C6). **Sin render code, sin GO, sin merge, sin PASS visual.** No se reabre
+P4 v3; no se borra su acta NO CONFORME. Se cierran aqui antes de ejecutar.
+
+### R1 — CORRECCION: "sin RNG" era FALSO
+
+- `SolarWindRiverSim` **si usa RNG**: `Mulberry32` con `kSeed=0x5EED1963`.
+  Se usa en **respawn** (`rng_.next()`) y en **captura P1**
+  (`cuspEntryMode=1`: `rng_.next() < cusp::kFcap`, `kFcap=0.02`).
+- Se corrige el alcance: **P4b no anade RNG extra**; **no** se afirma "sin
+  RNG total". La secuencia RNG queda pinneada por `seed=0x5EED1963`,
+  `120 pasos`, `dt_sim=1/60` y el orden de llamadas existente (captura antes
+  de respawn segun `step`); cualquier reordenacion rompe el OFF byte-id.
+- `N_cap`/`capturedCount`/`markerCount` **no** se pinnean como valor: se
+  **miden y reportan**. El fixture exige `capturedCount>0` y
+  `markerCount>0`; si no, **NO MEDIBLE** (no PASS). El fixture se valida
+  antes de los hashes.
+
+### R2 — base y rebase
+
+- `merge-base(HEAD, origin/master) = 253e086`; la rama **no** esta rebaseada
+  sobre `4d320bc` (PR base `master`).
+- **Verificado ahora**: `git diff 253e086 origin/master` en
+  `AuroraCurtains.cpp/.h`, `SolarWindRiverSim.h`, `SolarWindRiver.cpp/.h`,
+  `CuspVisual.h`, `AuroraCuspMarker.h`, `SolarWindTransport.h` = **vacio**;
+  `kThreshold=8` intacto.
+- Plan: **rebase sobre `4d320bc`** antes de ejecutar; baseline OFF byte-id
+  medido contra `253e086` **y** `4d320bc` con el mismo harness/toolchain.
+  Si el rebase no cambia archivos P4 (esperado), los hashes deben coincidir;
+  se mide, no se afirma.
+
+### R3 — `kDesviado` no se emite activo
+
+- `planFor` solo activa con `captured=true`; `kDesviado` queda como **sin
+  plan** (sin trail, sin marcador, color base del rio). **No** hay dibujo
+  asociado a `kDesviado`.
+- Color por estado solo aplica a `entrante` y `precipitado-modelo`; el resto
+  conserva el color actual. El test puro verifica que no existe plan activo
+  con `kDesviado`.
+
+### R4 — contabilidad ON=3 / ON=4
+
+- Declarado: ON = `2` base + `1` trail (si hay >=1 plan activo) + `1`
+  marcador (si `markerCount>0`). Fixture pinnea `markerCount>0`; si aun asi
+  `markerCount==0`, **ON=3 se mide y se reporta** y el fixture se declara
+  invalido (**NO MEDIBLE**, no PASS).
+- `declarado==medido` via `lastFrameDrawCalls()`; si no, **NO CONFORME**.
+
+### R5 — dt de pared vs dt de simulacion
+
+- `dt_sim=1/60` pinneado (simulacion); `dt_pared` se mide por fotograma con
+  reloj monotonico **solo** para el filtro de retencion.
+- `glFinish` no se usa como timing.
+- Retencion: `max(dt_pared) <= 100 ms`; `>100 ms` se **descarta y reporta**.
+  Los 3 retenidos son **consecutivos en la secuencia retenida**; no se
+  insertan ni reordenan fotogramas; todos los bloques (retenidos,
+  descartados, no medibles) se reportan.
+
+### R6 — OFF byte-id empirico
+
+- Harness `-DP4B_BASELINE` (API P4b eliminada, `cuspVisualMode=0`) contra
+  worktrees `253e086` y `4d320bc`; comparar con OFF P4b en mismo
+  renderer/toolchain. Sin coincidencia -> se **declara** y **no se iguala**.
+- OFF P4b: no llama `visualPlan()`; 2 draws; sin RNG extra; grep y contador
+  como evidencia.
+
+### R7 — retirar el test roto
+
+- `test_p4_visual.cpp` (solo `glClear`) **se elimina** junto con su registro
+  en `CMakeLists.txt`; nunca se mergeo y su CI es fatal por GLFW.
+- El gate usa **`test_p4b_visual`**, que enlaza `glfw`+`glad`; `ctest` no
+  puede quedar rojo por un fatal de GLFW. Sin `glClear-only`.
+
+### R8 — gate en ambos entornos
+
+- Local (Intel HD4600, GL 4.0) **y** CI (Ubuntu, Xvfb,
+  `LIBGL_ALWAYS_SOFTWARE=1`, Mesa llvmpipe, GL>=4). Se ejecutan ambos.
+- Hashes por brazo **dentro de la misma build**; **no** cross-machine
+  (Intel vs llvmpipe). Se reportan `GL_VERSION`/`GL_RENDERER`/Mesa.
+- `ctest` con `xvfb-run -a`, timeout 300 s; skip 77 = **NO MEDIBLE**, nunca
+  PASS.
+
+### R9 — OVATION
+
+- `AuroraCurtains` **no se toca** (diff vacio R2). Brazo OVATION: hash
+  OFF == ON == referencia de la misma build; `kThreshold=8`; **no**
+  `setIntensity`. OVATION byte-id separado del frame ON!=OFF.
+
+### R10 — alcance y herencia
+
+- El marcador **reusa** `cuspaurora::markerFromFoot`/`markerCount`; no
+  re-deriva P3. `cuspAuroraMode=OFF` o `fieldAlignedMode=OFF` -> sin
+  marcador; sin captura P1 -> sin marcador; `P1-entry` no es pie auroral.
+- `cuspVisualMode ON` exige P3+P2 para marcador; sin pie P2 no marcador
+  (`NO MEDIBLE`, no se inventa).
+- **No** se reabre P5; **no** PASS global/visual/fisico; byte-exacto !=
+  correccion; `DRAW_GATE`/coste/frame **NO MEDIBLE sin PASS**; no reusar V6.
+
+### Cierre
+
+- Con R1-R10, el diseno P4b queda **CONFORME CONDICIONADO** con las
+  condiciones del verificador cerradas en este documento. **GO sigue
+  pendiente del usuario**; sin GO no se escribe codigo de render.
 
 @IMPLEMENTADOR
