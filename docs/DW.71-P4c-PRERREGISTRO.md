@@ -40,8 +40,8 @@ el proceso sera honesto).
 Render real de la presentacion visual: trails GL_LINES + marcador P3 GL_POINTS
 en footTierra + color por estado en el VBO existente. +2 draws declarados por
 frame (1 GL_LINES + 1 GL_POINTS). cuspVisualMode OFF por defecto, OFF
-byte-identico. 0 shaders nuevos. No modula curtain ni setIntensity. precipitado
-es solo visual, no loss-cone ni fisica.
+byte-identico. 0 shaders nuevos. No modula curtain ni setIntensity. precipitado-modelo
+(modelo, no fisico) es solo visual, no loss-cone ni fisica.
 
 ## 2. Contabilidad de draws (identica a P4b)
 
