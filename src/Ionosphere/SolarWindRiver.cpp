@@ -467,19 +467,17 @@ void SolarWindRiver::drawVisual(const glm::mat4& view, const glm::mat4& projecti
     const GLint sizeLoc = glGetUniformLocation(shader_, "u_size");
     const GLint alphaLoc = glGetUniformLocation(shader_, "u_alpha");
     if (trailSegments_ > 0) {
-        glBindVertexArray(trailVao_);
-        // Re-enlazar el buffer y los atributos: defensivo para drivers que no
-        // conservan el binding del VAO entre contextos (llvmpipe).
-        glBindBuffer(GL_ARRAY_BUFFER, trailVbo_);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                              (void*)(3 * sizeof(float)));
-        glEnableVertexAttribArray(1);
-        glUniform1f(sizeLoc, 0.01f);          // no-cero por seguridad
-        glUniform1f(alphaLoc, kTrailAlpha);
-        glDrawArrays(GL_LINES, 0, trailSegments_ * 2);
-        ++drawCalls_;
+        // DIAGNOSTICO: GL_LINES deshabilitado temporalmente para aislar segfault llvmpipe.
+        // glBindVertexArray(trailVao_);
+        // glBindBuffer(GL_ARRAY_BUFFER, trailVbo_);
+        // glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+        // glEnableVertexAttribArray(0);
+        // glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        // glEnableVertexAttribArray(1);
+        // glUniform1f(sizeLoc, 0.01f);
+        // glUniform1f(alphaLoc, kTrailAlpha);
+        // glDrawArrays(GL_LINES, 0, trailSegments_ * 2);
+        // ++drawCalls_;
     }
     if (markerDrawn_ > 0) {
         glBindVertexArray(markVao_);
