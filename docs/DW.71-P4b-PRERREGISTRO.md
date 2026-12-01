@@ -1,6 +1,8 @@
 # DW.71-P4b — PRE-REGISTRO v4: render real del estado visual (gate byte-exacto)
 
-Estado: **PRE-REGISTRO**. **Sin codigo de render, sin GO, sin merge.**
+Estado: **PRE-REGISTRO v5**. Condiciones de @ARQUITECTO cerradas (v5).
+**Sin codigo de render, sin GO, sin merge.** Pendiente veredicto de diseno
+de @VERIFICADOR sobre v5.
 Base: `origin/master = 4d320bc406e9d0210f0f436d1ccfbe89e59474eb`
 (P1+P2+P3+P5 mergeados). Rama `dw.71-p4-visual`, PR #77 OPEN.
 Sustituye el **alcance visual** de P4 v3: P4 v3 queda como planner puro
@@ -152,5 +154,85 @@ fisica), `tests/test_p4b_visual.cpp`, `CMakeLists.txt`,
    aceptable.
 5. Marcador P3 en `footTierra` dibujado como puntos separados (no dentro del
    ovalo, no OVATION): aceptable.
+
+@IMPLEMENTADOR
+
+---
+
+## v5 — condiciones de @ARQUITECTO (CONFORME CONDICIONADO, sin GO)
+
+Veredicto de @ARQUITECTO sobre `4caf477`: **CONFORME CONDICIONADO**.
+Sin GO, sin merge, sin codigo de render. Se aceptan y se cierran aqui,
+antes de ejecutar. No se reabre P1/P2/P3.
+
+### K1 — consumo real del plan (no repetir P4 v3)
+
+- `SolarWindRiver::render()` consulta `sim_.visualPlan(i)` solo con
+  `cuspVisual_` ON; OFF no lo llama (**OFF byte-id**).
+- `refreshColors()` aplica color por estado solo con `cuspVisual_` ON; OFF
+  identico al actual.
+- Evidencia por grep: `visualPlan(` en `SolarWindRiver.cpp` (render/colors)
+  y 0 llamadas en el camino OFF. El test puro se actualiza (extraDraws).
+
+### K2 — enlace y GL
+
+- El target enlaza **`glfw` + `glad`** (hereda `GLFW/glfw3.h` del target
+  importado) y `opengl32` en Windows.
+- **`GL_VERSION >= 4.0`** comprobado en runtime; si no, `exit 77`
+  (**NO MEDIBLE**, nunca PASS).
+
+### K3 — renombrar `precipitado` (no insinuar loss-cone)
+
+- `CuspState::kPrecipitado` -> **`kPieModelo`**; `stateName()` ->
+  **`precipitado-modelo (modelo, no fisico)`**.
+- Se mantiene `tag = "modelo parametrico, no dato medido"`.
+- `test_cusp_visual.cpp` actualizado; no se afirma loss-cone ni fisica.
+
+### K4 — marco unico declarado
+
+- Frame de dibujo = **Tierra fijo (world)**.
+- Rio: buffer solar interno -> world = `rot_ * p` (camino existente;
+  `rot_` de `refreshRotation`, `sunDirection=(1,0,0)` pinneado).
+- Trail: mismos endpoints world que el rio.
+- Marcador P3: `footTierra` (Tierra, `r = 1 + hFoot/6371`, hFoot=120 km)
+  dibujado **tal cual en world**, sin `rot_`.
+- "marco solar" describe solo el buffer interno de simulacion, **no** el
+  frame dibujado. Conversion GSM<->Tierra **heredada P2**, no re-derivada.
+
+### K5 — doble veredicto separado
+
+- Salida (i) **byte-exacto / repetibilidad**: hashes, 2 lecturas, 3
+  fotogramas x 3 bloques, OVATION byte-id, OFF byte-id.
+- Salida (ii) **visual/fisico = NO VERIFICADO por el gate**; requiere
+  revision del arquitecto/humano sobre imagenes y semantica.
+- **No se funden**; no hay PASS global/visual/fisico.
+
+### K6 — filtro confirmado
+
+- `max(dt) > 100 ms` = **descartado**, consistente con DW.64/DW.67
+  (confirmado por @ARQUITECTO). Se reporta como descartado y **no** cuenta
+  para los 3 retenidos.
+
+### K7 — baseline OFF
+
+- OFF byte-id vs `253e086` solo si **mismo renderer/toolchain**; si no, se
+  declara y **no se iguala** (confirmado).
+
+### Cambios de alcance v5
+
+- `VisualPlan::extraDraws` = `1` (trail) + `1` si `p3Marker`; `0` en OFF;
+  `drawGateApplicable = active`. Frame medido con fixture: **OFF=2, ON=4**
+  (contador `lastFrameDrawCalls()`, `declarado==medido`).
+- Renombre de estado (K3) y marco unico (K4).
+- Sin cambios en `AuroraCurtains`/OVATION/`kThreshold=8`/`setIntensity`.
+- `kBudget=400`; 1 segmento de trail por particula.
+
+### Preguntas que quedan al @VERIFICADOR
+
+1. (v4) `+2` draws declarados y color sin draw extra bajo C6: aceptable
+   con K1-K7?
+2. Contabilidad per-particle `extraDraws` 1/2 y frame 2/4: honesta (no `0
+   global`)?
+3. ¿Alguna condicion adicional sobre `precipitado-modelo`?
 
 @IMPLEMENTADOR
