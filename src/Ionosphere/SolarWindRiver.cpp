@@ -401,9 +401,8 @@ void SolarWindRiver::destroyVisual() {
     trailSnapshot_ = false;
 }
 
-// Construye el CONECTOR parametrico declarado ( particula world -> pie P2
-// footTierra world ) y el marcador P3. NO es trayectoria ni precipitacion:
-// es una guia visual declarada (modelo, no dato medido). Sin RNG.
+// Construye trail (1 segmento prev->actual por particula con plan activo) y
+// marcador P3 (footTierra tal cual, marco world; sin rot_). Sin RNG.
 void SolarWindRiver::updateVisualBuffers() {
     trailSegments_ = 0;
     markerDrawn_ = 0;
@@ -414,22 +413,21 @@ void SolarWindRiver::updateVisualBuffers() {
         if (!vp.active) continue;      // kDesviado -> sin color/draw (R3)
         const bool pie = (vp.state == cuspvisual::CuspState::kPieModelo);
         const float* sc = pie ? kPieModeloColor : kEntranteColor;
-        // Conector declarado: extremo A = posicion REAL world de la particula,
-        // extremo B = pie P2 footTierra world (sin rot_). Solo con pie P2 valido.
-        // NO representa movimiento fisico hacia el polo.
-        const bool pieMark = sim_.marker(i).active;
-        if (pieMark && trailSegments_ < cuspvisual::kBudget) {
+        if (vp.trail && trailSegments_ < cuspvisual::kBudget) {
             float* d = &trailData_[(size_t)trailSegments_ * 12];
-            d[0] = verts_[i * 6 + 0]; d[1] = verts_[i * 6 + 1]; d[2] = verts_[i * 6 + 2];
+            const float px = trailSnapshot_ ? trailPrev_[i * 3 + 0] : verts_[i * 6 + 0];
+            const float py = trailSnapshot_ ? trailPrev_[i * 3 + 1] : verts_[i * 6 + 1];
+            const float pz = trailSnapshot_ ? trailPrev_[i * 3 + 2] : verts_[i * 6 + 2];
+            d[0] = px; d[1] = py; d[2] = pz;
             d[3] = sc[0]; d[4] = sc[1]; d[5] = sc[2];
-            d[6] = feet[i].x; d[7] = feet[i].y; d[8] = feet[i].z;
+            d[6] = verts_[i * 6 + 0]; d[7] = verts_[i * 6 + 1]; d[8] = verts_[i * 6 + 2];
             d[9] = sc[0]; d[10] = sc[1]; d[11] = sc[2];
             ++trailSegments_;
         }
         // Marcador P3 separado: reusa sim_.marker(i) (captura + pie P2); se
         // dibuja en footTierra tal cual (Tierra world), NUNCA dentro del ovalo
         // OVATION y sin modular AuroraCurtains.
-        if (pieMark && markerDrawn_ < swriver::kCount) {
+        if (sim_.marker(i).active && markerDrawn_ < swriver::kCount) {
             float* d = &markData_[(size_t)markerDrawn_ * 6];
             d[0] = feet[i].x; d[1] = feet[i].y; d[2] = feet[i].z;
             d[3] = kPieModeloColor[0];
