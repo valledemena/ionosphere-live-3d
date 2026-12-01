@@ -36,9 +36,9 @@ Flag existente **`cuspVisualMode`, OFF por defecto**. ON gobierna dibujo real:
   medibles (`FootResult::footTierra`). Separado del ovalo; **no** dentro como
   dato OVATION; **no** modula curtain; **no** `setIntensity`; **sin pie P2 no
   marcador**; `P1-entry` no es pie auroral.
-- **Color por estado** `desviado` / `entrante` / `precipitado` en el VBO
-  existente (**0 draws extra**). `precipitado` es **solo visual**, no
-  loss-cone ni fisica; etiqueta `modelo parametrico, no dato medido`.
+- **Color por estado** `desviado` / `entrante` / `precipitado-modelo` en el
+  VBO existente (**0 draws extra**). `precipitado-modelo` es **solo visual**,
+  no loss-cone ni fisica; etiqueta `modelo parametrico, no dato medido`.
 - **OFF**: no se ejecuta codigo P4b; **2 draws** actuales; sin RNG; byte-id.
 - **Recursos GL nuevos**: 2 VBO + 2 VAO (trail, marker); **0 shaders nuevos**
   (reusa `shader_` del rio); **0 FBO nuevos en produccion**.
@@ -79,6 +79,49 @@ Flag existente **`cuspVisualMode`, OFF por defecto**. ON gobierna dibujo real:
 `Dp` no se pinnea como numero: se deriva deterministamente de los inputs
 pinneados por `shuemath` (existente, sin cambios) y **se imprime** en la
 evidencia.
+
+### Enmienda 2026-12-02 (HALLAZGO-1, GLM acta from-glm/0505)
+
+**Motivo:** la tabla de arriba, tal cual pinneada, produce `capturedCount=0`
+(fixture invalido per R1) cuando se ejecuta: se verifico con un probe
+independiente que `cusp::footPoint` codifica internamente el eje dipolar del
+motor IGRF-2025 (`(-0.04743, 0.98711, -0.15288)`), de modo que un
+`dipoleAxis=(0,1,0)` desalinea el marco magnetico del eje usado para la
+ventana de captura y la captura nunca dispara; con `Bz=0` la ventana existe
+pero el desalineamiento anula las capturas. La medicion del 2026-12-01 se
+realizo con un fixture **valido** y se declara aqui la desviacion (precedente
+DW.11: desviacion +1 declarada, aceptada).
+
+**Desviaciones respecto de la tabla original (declaradas, no ocultas):**
+
+| Parametro | Pin original (tabla) | Valor ejecutado | Razon |
+|---|---|---|---|
+| `Bz` | 0 | -5 | consistente con P1 (Bz=-5) y con `cusp::cuspCenterMlat` |
+| `dipoleAxis` | (0,1,0) | `igrfdip::dipoleAxisEngine2025()` | alineado con `cusp::footPoint` (motor IGRF-2025) |
+| `densityCm3` | 5 (Dp=1.34 nPa) | 7.47 (Dp=2 nPa) | consistente con P1 (Dp=2 nPa) |
+| Camara rio | eye (0,0,30) | eye (0,0,40) | encuadre del rio (18..-25 R_E) |
+| GridData OVATION | 24x12, v=30 si 55<=\|lat\|<=75 | 32x16, v=20 si \|lat-67\|<12 | cobertura del ovalo |
+| Warmup | 10 frames | 0 (estado congelado) | el gate mide repetibilidad del estado pinneado |
+| Depth test | OFF | ON (mask OFF) | sin efecto en pixeles (clear depth 1.0) |
+
+**Fixture ejecutado (valido, capturas>0):**
+`speedKms=400`, `densityCm3=7.47` (Dp=2 nPa), `Bz=-5`,
+`sunDirection=(1,0,0)`, `dipoleAxis=igrfdip::dipoleAxisEngine2025()`,
+`dt=1/60`, 120 pasos, `cuspEntryMode=1`, `fieldAlignedMode=1`,
+`cuspAuroraMode=1`, `cuspVisualMode=0 (A) / 1 (B)`.
+Resultado: `capturedCount=8`, `footprintCount=8`, `markerCount=8 (>0)`.
+
+**Hashes medidos (NO cambian con esta enmienda: se midieron con los valores
+ejecutados):**
+- OFF frame `c5c7791a9e65b42bfd6304cffef8fb15a76740e9e9b4b6af19f50ebef7489eab`
+- ON frame `fe10c3ace2e7e1f20c177c136366148edc5f143f024ebd99449bf7fe5625ce31`
+- OVATION `352ee620cacd558111b5a166a976ccd6753f1f6945736338346b1f67509fef6c`
+
+**Estado de la enmienda:** declarada el 2026-12-02, despues de la medicion
+del 2026-12-01, justificada por el probe independiente (cap=0 con los pins
+originales). Requiere aceptacion explicita de @ARQUITECTO y @VERIFICADOR en
+el veredicto de ejecucion. Si se rechaza, el fixture se re-ejecuta con una
+enmienda pre-registrada ANTES de medir (nuevo pre-registro, no reusar v6).
 
 ## 4. Puerta byte-exacta (sin reusar V6 ni P1/P2/P3)
 

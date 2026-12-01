@@ -159,6 +159,15 @@ constexpr float kGlowAlpha = 0.16f;
 
 float roundKey(float v, float scale) { return std::round(v * scale) / scale; }
 
+// DW.71-P4b: colores SOLO visuales por estado declarado. No son fisica, no
+// son loss-cone, no son dato medido. kDesviado NO tiene plano activo: conserva
+// el color base del rio (R3).
+constexpr float kEntranteColor[3] = {0.30f, 0.90f, 1.00f};   // cian
+constexpr float kPieModeloColor[3] = {1.00f, 0.35f, 0.75f};  // magenta
+constexpr float kTrailAlpha = 0.85f;
+constexpr float kMarkerSize = 0.22f;   // R_E (punto separado del ovalo OVATION)
+constexpr float kMarkerAlpha = 1.00f;
+
 }  // namespace
 
 SolarWindRiver::SolarWindRiver() {}
@@ -225,6 +234,9 @@ void SolarWindRiver::init() {
 
     // DW.24 V3b: recursos TF (no afectan al path OFF).
     initTf();
+
+    // DW.71-P4b: overlay visual (VBOs propios; sin shaders nuevos).
+    initVisual();
 
     // Necesario para que el vertex shader controle el tamano de punto.
     glEnable(GL_PROGRAM_POINT_SIZE);
@@ -356,7 +368,121 @@ void SolarWindRiver::stepTf(float dt) {
 }
 
 
+// DW.71-P4b: overlay visual. Reusa el programa `shader_` (pos+color con
+// u_size/u_alpha): 0 shaders nuevos. OFF no ejecuta nada de aqui.
+void SolarWindRiver::initVisual() {
+    auto makeVao = [](GLuint* vao, GLuint* vbo, GLsizeiptr bytes) {
+        glGenVertexArrays(1, vao);
+        glGenBuffers(1, vbo);
+        glBindVertexArray(*vao);
+        glBindBuffer(GL_ARRAY_BUFFER, *vbo);
+        glBufferData(GL_ARRAY_BUFFER, bytes, nullptr, GL_DYNAMIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              (void*)(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+        glBindVertexArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    };
+    makeVao(&trailVao_, &trailVbo_, (GLsizeiptr)sizeof(trailData_));
+    makeVao(&markVao_, &markVbo_, (GLsizeiptr)sizeof(markData_));
+    trailSegments_ = markerDrawn_ = 0;
+    trailSnapshot_ = false;
+}
+
+void SolarWindRiver::destroyVisual() {
+    if (trailVbo_) glDeleteBuffers(1, &trailVbo_);
+    if (trailVao_) glDeleteVertexArrays(1, &trailVao_);
+    if (markVbo_) glDeleteBuffers(1, &markVbo_);
+    if (markVao_) glDeleteVertexArrays(1, &markVao_);
+    trailVbo_ = trailVao_ = markVbo_ = markVao_ = 0;
+    trailSegments_ = markerDrawn_ = 0;
+    trailSnapshot_ = false;
+}
+
+// Construye trail (1 segmento prev->actual por particula con plan activo) y
+// marcador P3 (footTierra tal cual, marco world; sin rot_). Sin RNG.
+void SolarWindRiver::updateVisualBuffers() {
+    trailSegments_ = 0;
+    markerDrawn_ = 0;
+    if (!cuspVisual_ || tf_) return;   // TF: el overlay no se dibuja (declarado)
+    const glm::vec3* feet = sim_.footprints();
+    for (int i = 0; i < swriver::kCount; ++i) {
+        const cuspvisual::VisualPlan vp = sim_.visualPlan(i);
+        if (!vp.active) continue;      // kDesviado -> sin color/draw (R3)
+        const bool pie = (vp.state == cuspvisual::CuspState::kPieModelo);
+        const float* sc = pie ? kPieModeloColor : kEntranteColor;
+        if (vp.trail && trailSegments_ < cuspvisual::kBudget) {
+            float* d = &trailData_[(size_t)trailSegments_ * 12];
+            const float px = trailSnapshot_ ? trailPrev_[i * 3 + 0] : verts_[i * 6 + 0];
+            const float py = trailSnapshot_ ? trailPrev_[i * 3 + 1] : verts_[i * 6 + 1];
+            const float pz = trailSnapshot_ ? trailPrev_[i * 3 + 2] : verts_[i * 6 + 2];
+            d[0] = px; d[1] = py; d[2] = pz;
+            d[3] = sc[0]; d[4] = sc[1]; d[5] = sc[2];
+            d[6] = verts_[i * 6 + 0]; d[7] = verts_[i * 6 + 1]; d[8] = verts_[i * 6 + 2];
+            d[9] = sc[0]; d[10] = sc[1]; d[11] = sc[2];
+            ++trailSegments_;
+        }
+        // Marcador P3 separado: reusa sim_.marker(i) (captura + pie P2); se
+        // dibuja en footTierra tal cual (Tierra world), NUNCA dentro del ovalo
+        // OVATION y sin modular AuroraCurtains.
+        if (sim_.marker(i).active && markerDrawn_ < swriver::kCount) {
+            float* d = &markData_[(size_t)markerDrawn_ * 6];
+            d[0] = feet[i].x; d[1] = feet[i].y; d[2] = feet[i].z;
+            d[3] = kPieModeloColor[0];
+            d[4] = kPieModeloColor[1];
+            d[5] = kPieModeloColor[2];
+            ++markerDrawn_;
+        }
+    }
+    if (trailSegments_ > 0) {
+        glBindBuffer(GL_ARRAY_BUFFER, trailVbo_);
+        glBufferSubData(GL_ARRAY_BUFFER, 0,
+                        (GLsizeiptr)(trailSegments_ * 12 * sizeof(float)), trailData_);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    }
+    if (markerDrawn_ > 0) {
+        glBindBuffer(GL_ARRAY_BUFFER, markVbo_);
+        glBufferSubData(GL_ARRAY_BUFFER, 0,
+                        (GLsizeiptr)(markerDrawn_ * 6 * sizeof(float)), markData_);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    }
+}
+
+// +1 draw GL_LINES (todos los trails) y +1 draw GL_POINTS (todos los
+// marcadores). Declarado: ON=4 (2 base + 2 overlay) con fixture valido.
+void SolarWindRiver::drawVisual(const glm::mat4& view, const glm::mat4& projection,
+                                float pixelScale) {
+    if (trailSegments_ <= 0 && markerDrawn_ <= 0) return;
+    glUseProgram(shader_);
+    glUniformMatrix4fv(glGetUniformLocation(shader_, "u_view"), 1, GL_FALSE,
+                       glm::value_ptr(view));
+    glUniformMatrix4fv(glGetUniformLocation(shader_, "u_projection"), 1, GL_FALSE,
+                       glm::value_ptr(projection));
+    glUniform1f(glGetUniformLocation(shader_, "u_pixelScale"),
+                pixelScale > 0.0f ? pixelScale : 1000.0f);
+    const GLint sizeLoc = glGetUniformLocation(shader_, "u_size");
+    const GLint alphaLoc = glGetUniformLocation(shader_, "u_alpha");
+    if (trailSegments_ > 0) {
+        glBindVertexArray(trailVao_);
+        glUniform1f(sizeLoc, 0.0f);          // irrelevante para GL_LINES
+        glUniform1f(alphaLoc, kTrailAlpha);
+        glDrawArrays(GL_LINES, 0, trailSegments_ * 2);
+        ++drawCalls_;
+    }
+    if (markerDrawn_ > 0) {
+        glBindVertexArray(markVao_);
+        glUniform1f(sizeLoc, kMarkerSize);
+        glUniform1f(alphaLoc, kMarkerAlpha);
+        glDrawArrays(GL_POINTS, 0, markerDrawn_);
+        ++drawCalls_;
+    }
+    glBindVertexArray(0);
+}
+
 void SolarWindRiver::destroy() {
+    destroyVisual();
     if (vbo_) glDeleteBuffers(1, &vbo_);
     if (vao_) glDeleteVertexArrays(1, &vao_);
     if (instVao_) glDeleteVertexArrays(1, &instVao_);
@@ -405,7 +531,16 @@ void SolarWindRiver::setSolarWind(float speedKms, float densityCm3, float bzNT) 
     }
 }
 
-void SolarWindRiver::setCuspVisualMode(bool v) { sim_.setCuspVisualMode(v); }
+void SolarWindRiver::setCuspVisualMode(bool v) {
+    cuspVisual_ = v;
+    sim_.setCuspVisualMode(v);
+    colorsDirty_ = true;          // K1: el color por estado se recalcula
+    if (!v) {                     // OFF: overlay apagado, nada retenido
+        trailSnapshot_ = false;
+        trailSegments_ = 0;
+        markerDrawn_ = 0;
+    }
+}
 
 void SolarWindRiver::setCuspAuroraMode(bool v) {
     cuspAurora_ = v;
@@ -489,13 +624,34 @@ void SolarWindRiver::refreshColors() {
         verts_[i * 6 + 4] = c.g;
         verts_[i * 6 + 5] = c.b;
     }
+    // K1/K3: con cuspVisualMode ON el color por estado declarado se aplica en
+    // el VBO existente (0 draws extra). OFF no entra aqui: byte-identico.
+    if (cuspVisual_) {
+        for (int i = 0; i < swriver::kCount; ++i) {
+            const cuspvisual::VisualPlan vp = sim_.visualPlan(i);
+            if (!vp.active) continue;             // kDesviado: color base
+            const float* sc = (vp.state == cuspvisual::CuspState::kPieModelo)
+                                  ? kPieModeloColor : kEntranteColor;
+            verts_[i * 6 + 3] = sc[0];
+            verts_[i * 6 + 4] = sc[1];
+            verts_[i * 6 + 5] = sc[2];
+        }
+    }
     colorsDirty_ = false;
 }
 
 void SolarWindRiver::update(float dt) {
     if (!visible_ || vao_ == 0) return;
     const float d = glm::clamp(dt, 0.0f, 0.1f);
-    if (colorsDirty_) {
+    // P4b: snapshot del frame anterior (world) ANTES de mover el rio. Solo ON.
+    if (cuspVisual_ && !tf_ && trailSnapshot_) {
+        for (int i = 0; i < swriver::kCount; ++i) {
+            trailPrev_[i * 3 + 0] = verts_[i * 6 + 0];
+            trailPrev_[i * 3 + 1] = verts_[i * 6 + 1];
+            trailPrev_[i * 3 + 2] = verts_[i * 6 + 2];
+        }
+    }
+    if (colorsDirty_ || cuspVisual_) {   // ON: color por estado vivo
         refreshColors();
         if (tfProg_) refreshTfColors();
     }
@@ -504,7 +660,9 @@ void SolarWindRiver::update(float dt) {
     } else {
         sim_.step(d, speedKms_, densityCm3_, bzNT_);
         upload();    // path OFF: byte-identico al original
+        if (cuspVisual_) updateVisualBuffers();
     }
+    if (cuspVisual_ && !tf_) trailSnapshot_ = true;
 }
 
 void SolarWindRiver::upload() {
@@ -521,7 +679,12 @@ void SolarWindRiver::upload() {
 }
 
 void SolarWindRiver::render(const glm::mat4& view, const glm::mat4& projection, float pixelScale) {
-    if (!visible_ || vao_ == 0 || shader_ == 0) return;
+    drawCalls_ = 0;
+    if (!visible_ || vao_ == 0 || shader_ == 0) {
+        trailSegments_ = 0;
+        markerDrawn_ = 0;
+        return;
+    }
 
     if (tf_ && tfRenderPoints_ && tfRenderInst_ && tfRenderVao_[tfCur_]) {
         // DW.24: misma primitiva/tamaños/alfa que el path CPU, pero leyendo
@@ -540,6 +703,7 @@ void SolarWindRiver::render(const glm::mat4& view, const glm::mat4& projection, 
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, swriver::kCount);
             glUniform1f(sizeLoc, kGlowSize); glUniform1f(alphaLoc, kGlowAlpha);
             glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, swriver::kCount);
+            drawCalls_ += 2;
         } else {
             glUniform1f(glGetUniformLocation(prog, "u_pixelScale"),
                         pixelScale > 0.0f ? pixelScale : 1000.0f);
@@ -547,8 +711,10 @@ void SolarWindRiver::render(const glm::mat4& view, const glm::mat4& projection, 
             glDrawArrays(GL_POINTS, 0, swriver::kCount);
             glUniform1f(sizeLoc, kGlowSize); glUniform1f(alphaLoc, kGlowAlpha);
             glDrawArrays(GL_POINTS, 0, swriver::kCount);
+            drawCalls_ += 2;
         }
         glBindVertexArray(0);
+        // TF: el overlay P4b no se dibuja (marcos mezclados); declarado.
         return;
     }
 
@@ -564,7 +730,9 @@ void SolarWindRiver::render(const glm::mat4& view, const glm::mat4& projection, 
         glUniform1f(glGetUniformLocation(instShader_, "u_size"), kGlowSize);
         glUniform1f(glGetUniformLocation(instShader_, "u_alpha"), kGlowAlpha);
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, swriver::kCount);
+        drawCalls_ += 2;
         glBindVertexArray(0);
+        drawVisual(view, projection, pixelScale);
         return;
     }
 
@@ -586,5 +754,7 @@ void SolarWindRiver::render(const glm::mat4& view, const glm::mat4& projection, 
     glUniform1f(sizeLoc, kGlowSize);    // 0.38 R_E
     glUniform1f(alphaLoc, kGlowAlpha);  // 0.16
     glDrawArrays(GL_POINTS, 0, swriver::kCount);
+    drawCalls_ += 2;
     glBindVertexArray(0);
+    drawVisual(view, projection, pixelScale);
 }

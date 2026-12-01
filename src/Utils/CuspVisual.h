@@ -13,14 +13,16 @@ namespace cuspvisual {
 constexpr int kBudget = 400;            // presupuesto P1 kCount (<=400 o declarado)
 constexpr const char* kTag = "modelo parametrico, no dato medido";
 
-// Estado declarado, no dato. `precipitado` es SOLO visual (no fisica/loss-cone).
-enum class CuspState { kDesviado = 0, kEntrante = 1, kPrecipitado = 2 };
+// Estado declarado, no dato. K3 (v5): `precipitado-modelo` es SOLO visual:
+// NO es loss-cone, NO es fisica de precipitacion, NO es dato medido.
+enum class CuspState { kDesviado = 0, kEntrante = 1, kPieModelo = 2 };
 
 inline const char* stateName(CuspState s) {
     switch (s) {
         case CuspState::kDesviado: return "desviado";
         case CuspState::kEntrante: return "entrante";
-        case CuspState::kPrecipitado: return "precipitado";   // visual, no fisica
+        case CuspState::kPieModelo:
+            return "precipitado-modelo (modelo, no fisico)";
         default: return "desviado";
     }
 }
@@ -32,14 +34,18 @@ struct VisualPlan {
     bool p1EntryOnly = false;       // P1-entry, no pie auroral
     bool p3Marker = false;          // marcador P3 separado; no dato
     int particleBudget = kBudget;   // <=400
-    int extraDraws = 0;             // 0 glDraw si cabe; si +N, exacto+DRAW_GATE
+    int extraDraws = 0;             // contribucion DECLARADA por particula
+                                    // (1 trail + 1 marcador); NO son draws por
+                                    // particula: el frame hace 1 draw GL_LINES
+                                    // con todos los trails + 1 GL_POINTS con
+                                    // todos los marcadores (+2 exactos).
     bool drawGateApplicable = false;// DRAW_GATE aplicable solo si +N
     bool framePass = false;         // NO PASS visual; NO MEDIBLE sin gate
     const char* tag = kTag;
 };
 
 // `visualMode` = cuspVisualMode. Sin pie P2 (p2Measurable) no marcador P3;
-// sin pie no 'precipitado'. No fisica re-derivada; no toca OVATION.
+// sin pie no 'precipitado-modelo'. No fisica re-derivada; no toca OVATION.
 inline VisualPlan planFor(bool visualMode, bool captured, bool p2Measurable,
                           bool p3Marker, int particleIndex) {
     VisualPlan v;
@@ -47,13 +53,16 @@ inline VisualPlan planFor(bool visualMode, bool captured, bool p2Measurable,
     if (!captured) return v;                    // sin captura -> sin nada
     if (particleIndex < 0 || particleIndex >= kBudget) return v;
     v.active = true;
-    v.state = p2Measurable ? CuspState::kPrecipitado : CuspState::kEntrante;
+    v.state = p2Measurable ? CuspState::kPieModelo : CuspState::kEntrante;
     v.trail = true;                             // trail corto entrante
     v.p1EntryOnly = !p2Measurable;              // P1-entry, no pie auroral
     v.p3Marker = p3Marker && p2Measurable;      // P3 separado; sin pie no marcador
     v.particleBudget = kBudget;
-    v.extraDraws = 0;                           // reutiliza VBO del rio
-    v.drawGateApplicable = false;               // +0 -> DRAW_GATE no aplicable
+    // R4: contribucion declarada por particula activa: 1 (trail) + 1 si
+    // marcador. El frame NO multiplica por particula: kBudget=400 comparte
+    // 1 draw GL_LINES + 1 draw GL_POINTS = +2 exactos declarados.
+    v.extraDraws = 1 + (v.p3Marker ? 1 : 0);
+    v.drawGateApplicable = true;                // +N -> DRAW_GATE aplicable
     v.framePass = false;                        // sin gate byte-exacto -> NO MEDIBLE
     return v;
 }
