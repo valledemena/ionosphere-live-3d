@@ -467,30 +467,30 @@ void SolarWindRiver::drawVisual(const glm::mat4& view, const glm::mat4& projecti
     const GLint sizeLoc = glGetUniformLocation(shader_, "u_size");
     const GLint alphaLoc = glGetUniformLocation(shader_, "u_alpha");
     if (trailSegments_ > 0) {
-        // DIAGNOSTICO: GL_LINES deshabilitado temporalmente para aislar segfault llvmpipe.
-        // glBindVertexArray(trailVao_);
-        // glBindBuffer(GL_ARRAY_BUFFER, trailVbo_);
-        // glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
-        // glEnableVertexAttribArray(0);
-        // glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
-        // glEnableVertexAttribArray(1);
-        // glUniform1f(sizeLoc, 0.01f);
-        // glUniform1f(alphaLoc, kTrailAlpha);
-        // glDrawArrays(GL_LINES, 0, trailSegments_ * 2);
-        // ++drawCalls_;
+        glBindVertexArray(trailVao_);
+        glBindBuffer(GL_ARRAY_BUFFER, trailVbo_);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              (void*)(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+        glUniform1f(sizeLoc, 0.01f);
+        glUniform1f(alphaLoc, kTrailAlpha);
+        glDrawArrays(GL_LINES, 0, trailSegments_ * 2);
+        ++drawCalls_;
     }
     if (markerDrawn_ > 0) {
-        // DIAGNOSTICO: GL_POINTS marker deshabilitado temporalmente.
-        // glBindVertexArray(markVao_);
-        // glBindBuffer(GL_ARRAY_BUFFER, markVbo_);
-        // glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
-        // glEnableVertexAttribArray(0);
-        // glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
-        // glEnableVertexAttribArray(1);
-        // glUniform1f(sizeLoc, kMarkerSize);
-        // glUniform1f(alphaLoc, kMarkerAlpha);
-        // glDrawArrays(GL_POINTS, 0, markerDrawn_);
-        // ++drawCalls_;
+        glBindVertexArray(markVao_);
+        glBindBuffer(GL_ARRAY_BUFFER, markVbo_);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              (void*)(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+        glUniform1f(sizeLoc, kMarkerSize);
+        glUniform1f(alphaLoc, kMarkerAlpha);
+        glDrawArrays(GL_POINTS, 0, markerDrawn_);
+        ++drawCalls_;
     }
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -506,10 +506,10 @@ void SolarWindRiver::destroy() {
     if (tfProg_) glDeleteProgram(tfProg_);
     if (tfRenderPoints_) glDeleteProgram(tfRenderPoints_);
     if (tfRenderInst_) glDeleteProgram(tfRenderInst_);
-    glDeleteBuffers(2, tfPosBuf_);
-    glDeleteBuffers(1, &tfColorBuf_);
-    glDeleteVertexArrays(2, tfSimVao_);
-    glDeleteVertexArrays(2, tfRenderVao_);
+    if (tfPosBuf_[0]) glDeleteBuffers(2, tfPosBuf_);
+    if (tfColorBuf_) glDeleteBuffers(1, &tfColorBuf_);
+    if (tfSimVao_[0]) glDeleteVertexArrays(2, tfSimVao_);
+    if (tfRenderVao_[0]) glDeleteVertexArrays(2, tfRenderVao_);
     tfProg_ = tfRenderPoints_ = tfRenderInst_ = 0;
     tfSimVao_[0] = tfSimVao_[1] = tfPosBuf_[0] = tfPosBuf_[1] = tfColorBuf_ = 0;
     tfRenderVao_[0] = tfRenderVao_[1] = 0;
