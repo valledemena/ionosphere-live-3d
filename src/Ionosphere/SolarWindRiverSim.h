@@ -85,7 +85,7 @@ public:
     void reset(uint32_t seed = kSeed) {
         rng_.a = seed;
         for (int i = 0; i < kCount; ++i) { respawn(i); captured_[i] = false; tested_[i] = false;
-            testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
+            testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false; declaredInWindow_[i] = false;
             footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
     }
 
@@ -106,6 +106,10 @@ public:
     // DW.73-P1b: inWindow sobre pie REAL (observabilidad; no cambia captura).
     // Coordenadas magneticas de la particula en el momento del test, y si
     // cayo en la ventana declarada. Determinista; OFF (sin cuspEntry) -> 0.
+    // DW.74-P1c: captura per-particula. true = inWindow real (nuevo);
+    // false = pie declarado (baseline P1, solo para medicion antes/despues).
+    void setCapturePerParticle(bool on) { capturePerParticle_ = on; }
+    bool capturePerParticle() const { return capturePerParticle_; }
     int testedCount() const {
         int n = 0; for (int i = 0; i < kCount; ++i) if (tested_[i]) ++n; return n;
     }
@@ -118,6 +122,12 @@ public:
     const float* testedMlats() const { return testedMlat_; }
     const float* testedMlts() const { return testedMlt_; }
     const bool* testedInWindows() const { return testedInWindow_; }
+    int declaredInWindowCount() const {
+        int n = 0; for (int i = 0; i < kCount; ++i) if (tested_[i] && declaredInWindow_[i]) ++n; return n;
+    }
+    bool particleDeclaredInWindow(int i) const {
+        return (i>=0 && i<kCount && tested_[i]) ? declaredInWindow_[i] : false;
+    }
 
     // DW.69-P2: transporte campo-alineado. Flag OFF por defecto; OFF no
     // cambia el rio ni la RNG (byte-id). Con ON solo se calculan pies
@@ -184,17 +194,17 @@ public:
             }
             if (doCusp && !tested_[i] && push > 1.0f) {
                 tested_[i] = true;
-                // Pie declarado (base de la captura, sin cambios).
+                // DW.74-P1c: captura per-particula (inWindow REAL). El pie
+                // declarado se conserva SOLO como comparacion/observabilidad.
                 float mlat = 0.0f, mlt = 0.0f;
                 const glm::vec3 foot = cusp::footPoint(cusp::cuspCenterMlat(bzNT));
                 cusp::magneticCoords(foot, frame, sunDir_, mlat, mlt);
                 const float half = cusp::cuspWindowMltHours(bzNT) * 0.5f;
-                const bool inWindow = (mlt >= 12.0f - half - cusp::kMltTolH) &&
-                                      (mlt <= 12.0f + half + cusp::kMltTolH) &&
-                                      (std::fabs(mlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
-                if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
-                // DW.73-P1b: registro por particula REAL (observabilidad).
-                // Coordenadas magneticas de la posicion de la particula (solar->mag).
+                const bool declaredInWindow = (mlt >= 12.0f - half - cusp::kMltTolH) &&
+                                       (mlt <= 12.0f + half + cusp::kMltTolH) &&
+                                       (std::fabs(mlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
+                declaredInWindow_[i] = declaredInWindow;
+                // Coordenadas magneticas REALES de la particula (solar->mag).
                 glm::vec3 pn(p[0], p[1], p[2]);
                 const float rpn = glm::length(pn);
                 float pMlat = 0.0f, pMlt = 0.0f;
@@ -212,9 +222,13 @@ public:
                 testedInWindow_[i] = (pMlt >= 12.0f - half - cusp::kMltTolH) &&
                                (pMlt <= 12.0f + half + cusp::kMltTolH) &&
                                (std::fabs(pMlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
+                // RNG sin cambios: mismo orden, mismo kFcap; SOLO el gate
+                // inWindow pasa de pie declarado a particula real.
+                const bool captureWindow = capturePerParticle_ ? testedInWindow_[i] : declaredInWindow;
+                if (captureWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
             }
             if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false;
-                       testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
+                       testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false; declaredInWindow_[i] = false;
                        footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
         }
         if (fieldAligned_) computeFootprints(speedKms);
@@ -276,6 +290,8 @@ private:
     float testedMlat_[kCount] = {};
     float testedMlt_[kCount] = {};
     bool testedInWindow_[kCount] = {};
+    bool declaredInWindow_[kCount] = {};   // DW.74: pie declarado (comparacion)
+    bool capturePerParticle_ = true;       // DW.74: true = inWindow real
     Mulberry32 rng_;
     bool cuspEnabled_ = false;
     glm::vec3 sunDir_ = glm::vec3(1.0f, 0.0f, 0.0f);
