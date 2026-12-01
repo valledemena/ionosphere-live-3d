@@ -71,3 +71,14 @@ anticipaba (`inWindowCount=0`). P1 NO se reabre ni se "arregla".
 - Opciones abiertas para el usuario: (a) cerrar la deuda como "modelo parametrico
   declarado"; (b) nuevo slice con otro enfoque (pie mapeado campo-alineado de P2)
   con pre-registro propio y medicion antes/despues de N_cap.
+
+## 7. CIERRE DE LA DEUDA (2026-12-02)
+
+- Decision del usuario: **(a) cerrar como modelo parametrico declarado**.
+- La captura P1 (N_cap=8) se declara formalmente una **eleccion parametrica
+  declarada** sobre el pie cuspideo `cusp::footPoint(Λ_c, MLT=12)`, NO una
+  consecuencia de la posicion real de las particulas (`realInWindow=0`).
+- P1 NO se reabre ni se modifica. No se mergea PR#80. No se abre un slice
+  sustituto con pie P2 en este momento.
+- Estado final: deuda documentada y CERRADA como hallazgo de honestidad,
+  no como fisica verificada. Sin PASS. Sin merge.
