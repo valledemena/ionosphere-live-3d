@@ -480,17 +480,17 @@ void SolarWindRiver::drawVisual(const glm::mat4& view, const glm::mat4& projecti
         // ++drawCalls_;
     }
     if (markerDrawn_ > 0) {
-        glBindVertexArray(markVao_);
-        glBindBuffer(GL_ARRAY_BUFFER, markVbo_);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                              (void*)(3 * sizeof(float)));
-        glEnableVertexAttribArray(1);
-        glUniform1f(sizeLoc, kMarkerSize);
-        glUniform1f(alphaLoc, kMarkerAlpha);
-        glDrawArrays(GL_POINTS, 0, markerDrawn_);
-        ++drawCalls_;
+        // DIAGNOSTICO: GL_POINTS marker deshabilitado temporalmente.
+        // glBindVertexArray(markVao_);
+        // glBindBuffer(GL_ARRAY_BUFFER, markVbo_);
+        // glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+        // glEnableVertexAttribArray(0);
+        // glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        // glEnableVertexAttribArray(1);
+        // glUniform1f(sizeLoc, kMarkerSize);
+        // glUniform1f(alphaLoc, kMarkerAlpha);
+        // glDrawArrays(GL_POINTS, 0, markerDrawn_);
+        // ++drawCalls_;
     }
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
