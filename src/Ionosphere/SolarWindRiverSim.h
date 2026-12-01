@@ -71,10 +71,14 @@ inline float stepLength(float dt, float speedKms) {
 // igual que en la web.
 inline float obstaclePush(float x, float y, float z, float bzNT, float dpNPa) {
     const float r = std::sqrt(x * x + y * y + z * z);
-    if (!(r > 1e-6f)) return 1.0f;
+    if (!(r > 1e-6f) || !std::isfinite(r)) return 1.0f;
     const float c = std::min(1.0f, std::max(-1.0f, x / r));
-    const float rmp = shuemath::radius(std::acos(c), bzNT, dpNPa) * kClearance;
-    return (r < rmp) ? (rmp / r) : 1.0f;
+    const float theta = std::acos(c);
+    const float rmp = shuemath::radius(theta, bzNT, dpNPa) * kClearance;
+    if (!std::isfinite(rmp) || !(rmp > 0.0f)) return 1.0f;
+    if (!(r < rmp)) return 1.0f;
+    const float push = rmp / r;
+    return std::isfinite(push) ? push : 1.0f;
 }
 
 class RiverSim {
