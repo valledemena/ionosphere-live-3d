@@ -92,7 +92,20 @@ public:
     // Avanza el rio. dt en segundos (el llamante lo acota), viento en sus
     // unidades habituales (km/s, cm^-3, nT). dt <= 0 no mueve nada.
     // DW.68-P1: setters solo afectan si cuspEnabled_ esta activo.
-    void setCuspEntry(bool on) { cuspEnabled_ = on; }
+    void setCuspEntry(bool on) {
+        cuspEnabled_ = on;
+        if (!on) {  // V-H1: OFF debe restaurar estado limpio (byte-id tras toggle)
+            for (int i = 0; i < kCount; ++i) {
+                captured_[i] = false;
+                tested_[i] = false;
+                testedMlat_[i] = 0.0f;
+                testedMlt_[i] = 0.0f;
+                testedInWindow_[i] = false;
+                footMeas_[i] = false;
+                footRes_[i] = swt::FootResult{};
+            }
+        }
+    }
     bool cuspEntry() const { return cuspEnabled_; }
     void setSunDirection(const glm::vec3& s) { sunDir_ = glm::normalize(s); }
     void setDipoleAxis(const glm::vec3& m) { axis_ = glm::normalize(m); }
@@ -217,7 +230,7 @@ public:
                        testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
                        footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
         }
-        if (fieldAligned_) computeFootprints(speedKms);
+        if (fieldAligned_ && cuspEnabled_) computeFootprints(speedKms);
     }
 
     // DW.69-P2: pie auroral por transporte campo-alineado (SM dipolo grado1).
