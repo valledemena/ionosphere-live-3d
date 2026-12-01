@@ -361,3 +361,20 @@ src/Utils/           # sun math, IGRF, colormaps, exporter, tour, god rays
 docs/                # design notes + bonus-extras.md (this repo's extras)
 shaders/  textures/  data/
 ```
+
+## PLAN-RIO-CAMPO-AURORA — **modelo paramétrico, no dato medido**
+
+Ronda P0..P5. **No PASS global**; coste/frame **NO MEDIBLE**; DRAW_GATE
+sin PASS; no reutilizar V6; visual P4 **NO MEDIBLE**. (La cabecera sobre
+master/tests arriba es histórica; HANDOFF_ACTIVE.md es lo vigente.)
+
+- **P0** fuentes cerradas. **P1** cuspEntryMode OFF byte-id, N_cap∈[3,13]
+  (modelo; Λ0/k/f_cap no medido; inWindow pie declarado) **mergeado**.
+- **P2** ieldAlignedMode OFF; transporte dipolo IGRF‑14 grado1 sin B(r);
+  α/ψ medidos; end‑to‑end GSE NO VERIFICADO; **mergeado**.
+- **P3** cuspAuroraMode OFF; marcador entrada modelo separado, no
+  falsifica OVATION; precipitado visual; **mergeado**.
+- **P4** cuspVisualMode OFF; construcción conforme; **puerta visual
+  byte‑exacta NO MEDIBLE; sin PASS visual; NO mergeado**.
+- **P5** ctest rc=0 sin regresión (N + omitidos, ebro_parse), TSAN,
+  greps OFF + grep 0, byte‑id + toolchain, **acta final**; sin PASS.

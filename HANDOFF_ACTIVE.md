@@ -1071,3 +1071,8 @@ python scripts/handoff.py check
 > `343c8104...`; mutantes sin tocar ficheros en caliente y exigiendo
 > `RESTAURADO todo=True`; documentos de GLM verbatim y sin renumerar; lo
 > publicado no se reescribe (errata = documento nuevo).
+
+## DW.72-P5 regresion + cierre (modelo parametrico, no dato medido)
+
+- **modelo parametrico, no dato medido**; no PASS global/coste/frame/visual;
+  NO MEDIBLE; no reusar V6; P4 no mergeado. README + HANDOFF. P5 oro5.
