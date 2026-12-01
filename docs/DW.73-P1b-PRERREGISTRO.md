@@ -27,7 +27,7 @@ el pie declarado para el gate RNG `kFcap`).
   >= capturedCount siempre.
 - `inWindowCount() <= testedCount()`.
 - Determinismo: mismo fixture -> mismos counts y mismas coords (bit a bit).
-- OFF: testedCount=0, inWindowCount=0, particle*=-1/NaN/​false.
+- OFF: testedCount=0, inWindowCount=0, particleMlat/Mlt=0.0f (sentinela determinista), particleInWindow=false. Coords validas solo para tested=true.
 
 ## 3. Fixture pinneado (P1, sin cambios)
 

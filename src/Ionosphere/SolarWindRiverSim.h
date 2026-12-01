@@ -85,7 +85,7 @@ public:
     void reset(uint32_t seed = kSeed) {
         rng_.a = seed;
         for (int i = 0; i < kCount; ++i) { respawn(i); captured_[i] = false; tested_[i] = false;
-            mlat_[i] = 0.0f; mlt_[i] = 0.0f; inWindow_[i] = false;
+            testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
             footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
     }
 
@@ -110,14 +110,14 @@ public:
         int n = 0; for (int i = 0; i < kCount; ++i) if (tested_[i]) ++n; return n;
     }
     int inWindowCount() const {
-        int n = 0; for (int i = 0; i < kCount; ++i) if (tested_[i] && inWindow_[i]) ++n; return n;
+        int n = 0; for (int i = 0; i < kCount; ++i) if (tested_[i] && testedInWindow_[i]) ++n; return n;
     }
-    float particleMlat(int i) const { return (i>=0 && i<kCount && tested_[i]) ? mlat_[i] : 0.0f; }
-    float particleMlt(int i) const { return (i>=0 && i<kCount && tested_[i]) ? mlt_[i] : 0.0f; }
-    bool particleInWindow(int i) const { return (i>=0 && i<kCount && tested_[i]) ? inWindow_[i] : false; }
-    const float* testedMlats() const { return mlat_; }
-    const float* testedMlts() const { return mlt_; }
-    const bool* testedInWindows() const { return inWindow_; }
+    float particleMlat(int i) const { return (i>=0 && i<kCount && tested_[i]) ? testedMlat_[i] : 0.0f; }
+    float particleMlt(int i) const { return (i>=0 && i<kCount && tested_[i]) ? testedMlt_[i] : 0.0f; }
+    bool particleInWindow(int i) const { return (i>=0 && i<kCount && tested_[i]) ? testedInWindow_[i] : false; }
+    const float* testedMlats() const { return testedMlat_; }
+    const float* testedMlts() const { return testedMlt_; }
+    const bool* testedInWindows() const { return testedInWindow_; }
 
     // DW.69-P2: transporte campo-alineado. Flag OFF por defecto; OFF no
     // cambia el rio ni la RNG (byte-id). Con ON solo se calculan pies
@@ -207,14 +207,14 @@ public:
                     t = std::fmod(t, 24.0f); if (t < 0.0f) t += 24.0f;
                     pMlt = t;
                 }
-                mlat_[i] = pMlat;
-                mlt_[i] = pMlt;
-                inWindow_[i] = (pMlt >= 12.0f - half - cusp::kMltTolH) &&
+                testedMlat_[i] = pMlat;
+                testedMlt_[i] = pMlt;
+                testedInWindow_[i] = (pMlt >= 12.0f - half - cusp::kMltTolH) &&
                                (pMlt <= 12.0f + half + cusp::kMltTolH) &&
                                (std::fabs(pMlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
             }
             if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false;
-                       mlat_[i] = 0.0f; mlt_[i] = 0.0f; inWindow_[i] = false;
+                       testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
                        footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
         }
         if (fieldAligned_) computeFootprints(speedKms);
@@ -273,9 +273,9 @@ private:
     bool captured_[kCount] = {};
     bool tested_[kCount] = {};
     // DW.73-P1b: registro por particula (observabilidad; no cambia captura).
-    float mlat_[kCount] = {};
-    float mlt_[kCount] = {};
-    bool inWindow_[kCount] = {};
+    float testedMlat_[kCount] = {};
+    float testedMlt_[kCount] = {};
+    bool testedInWindow_[kCount] = {};
     Mulberry32 rng_;
     bool cuspEnabled_ = false;
     glm::vec3 sunDir_ = glm::vec3(1.0f, 0.0f, 0.0f);
