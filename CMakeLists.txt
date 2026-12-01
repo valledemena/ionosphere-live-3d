@@ -664,10 +664,10 @@ add_test(NAME es_band COMMAND test_es_band)
 add_executable(test_es_nearest tests/test_es_nearest.cpp)
 target_include_directories(test_es_nearest PRIVATE src libs/glad/include libs/glm)
 add_test(NAME es_nearest COMMAND test_es_nearest)
-# DW.68-P1: captura cusp y OFF byte-id
-add_executable(test_cusp_capture tests/test_cusp_capture.cpp)
-target_include_directories(test_cusp_capture PRIVATE src libs/glad/include libs/glm)
-add_test(NAME cusp_capture COMMAND test_cusp_capture)
+# DW.73-P1b: inWindow sobre pie real (pure logic, sin GL).
+add_executable(test_p1_inwindow tests/test_p1_inwindow.cpp)
+target_include_directories(test_p1_inwindow PRIVATE src libs/glad/include libs/glm)
+add_test(NAME p1_inwindow COMMAND test_p1_inwindow)
 # DW.69-P2: transporte campo-alineado
 add_executable(test_solar_wind_transport tests/test_solar_wind_transport.cpp)
 target_include_directories(test_solar_wind_transport PRIVATE src libs/glad/include libs/glm)

@@ -84,7 +84,9 @@ public:
     // Reinicia las 400 particulas con la distribucion inicial de la web.
     void reset(uint32_t seed = kSeed) {
         rng_.a = seed;
-        for (int i = 0; i < kCount; ++i) respawn(i);
+        for (int i = 0; i < kCount; ++i) { respawn(i); captured_[i] = false; tested_[i] = false;
+            mlat_[i] = 0.0f; mlt_[i] = 0.0f; inWindow_[i] = false;
+            footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
     }
 
     // Avanza el rio. dt en segundos (el llamante lo acota), viento en sus
@@ -100,6 +102,22 @@ public:
         return n;
     }
     const bool* capturedFlags() const { return captured_; }
+
+    // DW.73-P1b: inWindow sobre pie REAL (observabilidad; no cambia captura).
+    // Coordenadas magneticas de la particula en el momento del test, y si
+    // cayo en la ventana declarada. Determinista; OFF (sin cuspEntry) -> 0.
+    int testedCount() const {
+        int n = 0; for (int i = 0; i < kCount; ++i) if (tested_[i]) ++n; return n;
+    }
+    int inWindowCount() const {
+        int n = 0; for (int i = 0; i < kCount; ++i) if (tested_[i] && inWindow_[i]) ++n; return n;
+    }
+    float particleMlat(int i) const { return (i>=0 && i<kCount && tested_[i]) ? mlat_[i] : 0.0f; }
+    float particleMlt(int i) const { return (i>=0 && i<kCount && tested_[i]) ? mlt_[i] : 0.0f; }
+    bool particleInWindow(int i) const { return (i>=0 && i<kCount && tested_[i]) ? inWindow_[i] : false; }
+    const float* testedMlats() const { return mlat_; }
+    const float* testedMlts() const { return mlt_; }
+    const bool* testedInWindows() const { return inWindow_; }
 
     // DW.69-P2: transporte campo-alineado. Flag OFF por defecto; OFF no
     // cambia el rio ni la RNG (byte-id). Con ON solo se calculan pies
@@ -166,7 +184,7 @@ public:
             }
             if (doCusp && !tested_[i] && push > 1.0f) {
                 tested_[i] = true;
-                // Pie declarado en el cusp (MLT 12 h, MLAT Lambda_c).
+                // Pie declarado (base de la captura, sin cambios).
                 float mlat = 0.0f, mlt = 0.0f;
                 const glm::vec3 foot = cusp::footPoint(cusp::cuspCenterMlat(bzNT));
                 cusp::magneticCoords(foot, frame, sunDir_, mlat, mlt);
@@ -175,8 +193,28 @@ public:
                                       (mlt <= 12.0f + half + cusp::kMltTolH) &&
                                       (std::fabs(mlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
                 if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
+                // DW.73-P1b: registro por particula REAL (observabilidad).
+                // Coordenadas magneticas de la posicion de la particula (solar->mag).
+                glm::vec3 pn(p[0], p[1], p[2]);
+                const float rpn = glm::length(pn);
+                float pMlat = 0.0f, pMlt = 0.0f;
+                if (rpn > 1e-6f) {
+                    const glm::vec3 ph = glm::normalize(pn);
+                    pMlat = glm::degrees(std::asin(glm::clamp(glm::dot(ph, frame.m), -1.0f, 1.0f)));
+                    const float sunA = std::atan2(glm::dot(sunDir_, frame.v), glm::dot(sunDir_, frame.u));
+                    const float pA = std::atan2(glm::dot(ph, frame.v), glm::dot(ph, frame.u));
+                    float t = (pA - sunA) * 12.0f / 3.14159265358979323846f + 12.0f;
+                    t = std::fmod(t, 24.0f); if (t < 0.0f) t += 24.0f;
+                    pMlt = t;
+                }
+                mlat_[i] = pMlat;
+                mlt_[i] = pMlt;
+                inWindow_[i] = (pMlt >= 12.0f - half - cusp::kMltTolH) &&
+                               (pMlt <= 12.0f + half + cusp::kMltTolH) &&
+                               (std::fabs(pMlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
             }
             if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false;
+                       mlat_[i] = 0.0f; mlt_[i] = 0.0f; inWindow_[i] = false;
                        footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
         }
         if (fieldAligned_) computeFootprints(speedKms);
@@ -234,6 +272,10 @@ private:
     float pos_[kCount * 3] = {};
     bool captured_[kCount] = {};
     bool tested_[kCount] = {};
+    // DW.73-P1b: registro por particula (observabilidad; no cambia captura).
+    float mlat_[kCount] = {};
+    float mlt_[kCount] = {};
+    bool inWindow_[kCount] = {};
     Mulberry32 rng_;
     bool cuspEnabled_ = false;
     glm::vec3 sunDir_ = glm::vec3(1.0f, 0.0f, 0.0f);
