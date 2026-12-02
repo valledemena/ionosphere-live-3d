@@ -9,9 +9,9 @@
 // Una cortina por celda del grid NOAA Ovation por encima del umbral (8),
 // con tres bandas emissivas parametrisadas: 557,7 nm (verde, 100-150 km),
 // 630,0 nm (rojo, 200-250 km) y N2+ (violeta, borde inferior). La
-// inclinacion sigue la direccion del campo dipolar derivada de
-// irtameval::igrfFull (IGRF-14 NMAX=13, 195 coeficientes + SV, epoch
-// 2025.0), en MARCO TIERRA. La magnetopausa Shue permanece en GSM: no se
+// inclinacion sigue la direccion del campo dipolar IGRF-14 g1 congelado
+// (igrfdip::dipoleAxisEngine2025, epoch 2025.0), en MARCO TIERRA.
+// La magnetopausa Shue permanece en GSM: no se
 // mezclan marcos. Es una parametrisacion visual declarada, no un modelo
 // de emision radiativa ni de transporte de particulas.
 //

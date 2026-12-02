@@ -1,6 +1,7 @@
 #include "AuroraCurtains.h"
 
 #include "Data/IrtamGridEval.h"
+#include "Utils/IgrfDipole.h"
 
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
@@ -15,7 +16,6 @@ static constexpr float kAltBaseKm = 100.0f;
 static constexpr float kAltTopKm = 250.0f;
 static constexpr float kKmPerEarthRadius = 6371.0f;
 static constexpr float kNormMax = 40.0f;
-static constexpr double kIgrfEpoch = 2025.0;
 
 static const char* curtainVertSrc = R"(
 #version 400 core
@@ -96,17 +96,10 @@ void AuroraCurtains::init() {
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-    // Eje dipolar real: IGRF-14 NMAX=13 en marco Tierra (mismo origen que
-    // DW.21). Sin mezclar con GSM, donde vive la magnetopausa Shue.
-    double bn = 0.0, be = 0.0, bd = 0.0, ba = 0.0;
-    if (irtameval::igrfFull(kIgrfEpoch, 0.0, 0.0, 0.0, bn, be, bd, ba) &&
-        std::isfinite(bn) && std::isfinite(be) && std::isfinite(bd) &&
-        std::fabs(bn) > 1.0) {
-        const float tilt = std::atan2((float)std::fabs(bd), (float)std::fabs(bn));
-        const float sgn = (be >= 0.0f) ? 1.0f : -1.0f;
-        fieldAxis_ = glm::normalize(glm::vec3(sgn * std::sin(tilt), std::cos(tilt), 0.0f));
-    }
-    fprintf(stderr, "[AuroraCurtains] init (IGRF-14 epoch 2025.0, frame Earth)\n");
+    // A-F4: usar eje dipolar IGRF-14 grado 1 congelado (misma fuente que
+    // App/Magnetosphere/VanAllen) para consistencia de marco Tierra.
+    fieldAxis_ = igrfdip::dipoleAxisEngine2025();
+    fprintf(stderr, "[AuroraCurtains] init (IGRF-14 g1 dipole axis, frame Earth)\n");
 }
 
 void AuroraCurtains::updateFromGrid(const GridData& grid) {
