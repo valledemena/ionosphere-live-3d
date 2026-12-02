@@ -155,7 +155,9 @@ inline FootResult transportToFoot(const glm::dvec3& pEntrySm,
     if (!(cos2F > 1e-12 && cos2F <= 1.0 + 1e-9)) return out;   // NO MEDIBLE
     if (!(rFootRE <= L + 1e-9)) return out;                    // r_foot<=L
     const double cosF = std::sqrt(clampd(cos2F, 0.0, 1.0));
-    const double lambdaF = std::acos(cosF);
+    // A-F1: preservar hemisferio de pEntrySm (lambdaE con signo).
+    const double lambdaFmag = std::acos(cosF);                // [0,pi/2]
+    const double lambdaF = std::copysign(lambdaFmag, lambdaE);
 
     const double phi = std::atan2(pEntrySm.y, pEntrySm.x);     // meridiano conservado
     glm::dvec3 footSm = rFootRE * glm::dvec3(cosF * std::cos(phi),

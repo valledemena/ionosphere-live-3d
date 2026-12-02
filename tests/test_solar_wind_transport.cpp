@@ -127,6 +127,22 @@ int main() {
                         h, (int)r.measurable, r.L, r.magneticLatDeg, r.geoAltKm);
         }
     }
+    // ---------- A-F1: hemisferio SUR preservado ---------------------------
+    {
+        const double lambdaE = swt::deg2rad(-30.0);
+        const double L = 6.6;
+        const double rE = L * std::cos(lambdaE) * std::cos(lambdaE);
+        dvec3 pEntry = rE * dvec3(std::cos(lambdaE), 0.0, std::sin(lambdaE));
+        dvec3 vEntry(swt::kVEntryKmS, 0.0, 0.0);
+        swt::FootResult fr = swt::transportToFoot(pEntry, vEntry, swt::kHFootKm);
+        check("A-F1 SUR measurable", fr.measurable);
+        near("A-F1 SUR L conservada", fr.L, 6.6, 1e-4);
+        check("A-F1 SUR footSm.z < 0", fr.footSm.z < 0.0);
+        check("A-F1 SUR magneticLatDeg < 0", fr.magneticLatDeg < 0.0);
+        const double rFoot = (swt::kREkm + swt::kHFootKm) / swt::kREkm;
+        const double lambdaFmag = swt::rad2deg(std::acos(std::sqrt(rFoot / L)));
+        near("A-F1 SUR |lambda| = norte magnitud", std::fabs(fr.magneticLatDeg), lambdaFmag, 1e-9);
+    }
     // ---------- NO MEDIBLE ------------------------------------------------
     {
         dvec3 v(1, 0, 0);
