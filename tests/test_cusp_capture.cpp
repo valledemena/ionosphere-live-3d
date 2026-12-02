@@ -89,6 +89,27 @@ int main() {
     cusp::magneticCoords(-foot,f,glm::vec3(1,0,0),mlat2,mlt2);
     check("control negativo antipoda fuera", std::fabs(mlt2-12.0)>cusp::cuspWindowMltHours(bz)*0.5);
 
+    // A-F6: magneticFrame sin discontinuidad en |m.z|==0.9, normal case estable.
+    {
+        auto orth = [](const cusp::MagFrame& f) {
+            return std::fabs(glm::dot(f.m,f.u)) < 1e-5f && std::fabs(glm::dot(f.m,f.v)) < 1e-5f &&
+                   std::fabs(glm::dot(f.u,f.v)) < 1e-5f && std::fabs(glm::length(f.m)-1.0f) < 1e-5f &&
+                   std::fabs(glm::length(f.u)-1.0f) < 1e-5f && std::fabs(glm::length(f.v)-1.0f) < 1e-5f;
+        };
+        cusp::MagFrame fn = cusp::magneticFrame(glm::vec3(-0.04743f,0.98711f,-0.15288f));
+        check("A-F6 IGRF frame ortonormal", orth(fn));
+        for (float z : {0.89f, 0.8999f, 0.9f, 0.9001f, 0.91f, 0.99f, 1.0f}) {
+            float x = std::sqrt(std::max(0.0f, 1.0f - z*z));
+            cusp::MagFrame fa = cusp::magneticFrame(glm::vec3(x,0,z));
+            cusp::MagFrame fb = cusp::magneticFrame(glm::vec3(-x,0,z));
+            check("A-F6 near-z ortonormal+", orth(fa));
+            check("A-F6 near-z ortonormal-", orth(fb));
+            check("A-F6 finito", std::isfinite(fa.u.x) && std::isfinite(fa.v.z));
+        }
+        cusp::MagFrame fz = cusp::magneticFrame(glm::vec3(0,0,1));
+        check("A-F6 polo z ortonormal", orth(fz));
+    }
+
     // Rango Shue estricto.
     check("NO MEDIBLE Bz=-20", !cusp::shueValid(-20.0f,2.0f));
     check("NO MEDIBLE Dp=0.1", !cusp::shueValid(-5.0f,0.1f));
