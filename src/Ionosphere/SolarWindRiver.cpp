@@ -412,36 +412,37 @@ void SolarWindRiver::updateVisualBuffers() {
     trailSegments_ = 0;
     markerDrawn_ = 0;
     fieldLineSegments_ = 0;
-    if (!cuspVisual_ || tf_) return;   // TF: el overlay no se dibuja (declarado)
+    if ((!cuspVisual_ && !cuspFieldLine_) || tf_) return;   // TF: overlay no se dibuja
     const glm::vec3* feet = sim_.footprints();
     for (int i = 0; i < swriver::kCount; ++i) {
-        const cuspvisual::VisualPlan vp = sim_.visualPlan(i);
-        if (!vp.active) continue;      // kDesviado -> sin color/draw (R3)
-        const bool pie = (vp.state == cuspvisual::CuspState::kPieModelo);
-        const float* sc = pie ? kPieModeloColor : kEntranteColor;
-        if (vp.trail && trailSegments_ < cuspvisual::kBudget) {
-            float* d = &trailData_[(size_t)trailSegments_ * 12];
-            const float px = trailSnapshot_ ? trailPrev_[i * 3 + 0] : verts_[i * 6 + 0];
-            const float py = trailSnapshot_ ? trailPrev_[i * 3 + 1] : verts_[i * 6 + 1];
-            const float pz = trailSnapshot_ ? trailPrev_[i * 3 + 2] : verts_[i * 6 + 2];
-            d[0] = px; d[1] = py; d[2] = pz;
-            d[3] = sc[0]; d[4] = sc[1]; d[5] = sc[2];
-            d[6] = verts_[i * 6 + 0]; d[7] = verts_[i * 6 + 1]; d[8] = verts_[i * 6 + 2];
-            d[9] = sc[0]; d[10] = sc[1]; d[11] = sc[2];
-            ++trailSegments_;
-        }
-        // Marcador P3 separado: reusa sim_.marker(i) (captura + pie P2); se
-        // dibuja en footTierra tal cual (Tierra world), NUNCA dentro del ovalo
-        // OVATION y sin modular AuroraCurtains.
-        if (sim_.marker(i).active && markerDrawn_ < swriver::kCount) {
-            float* d = &markData_[(size_t)markerDrawn_ * 6];
-            d[0] = feet[i].x; d[1] = feet[i].y; d[2] = feet[i].z;
-            d[3] = kPieModeloColor[0];
-            d[4] = kPieModeloColor[1];
-            d[5] = kPieModeloColor[2];
-            ++markerDrawn_;
+        if (cuspVisual_) {
+            const cuspvisual::VisualPlan vp = sim_.visualPlan(i);
+            if (vp.active) {      // kDesviado -> sin color/draw (R3)
+                const bool pie = (vp.state == cuspvisual::CuspState::kPieModelo);
+                const float* sc = pie ? kPieModeloColor : kEntranteColor;
+                if (vp.trail && trailSegments_ < cuspvisual::kBudget) {
+                    float* d = &trailData_[(size_t)trailSegments_ * 12];
+                    const float px = trailSnapshot_ ? trailPrev_[i * 3 + 0] : verts_[i * 6 + 0];
+                    const float py = trailSnapshot_ ? trailPrev_[i * 3 + 1] : verts_[i * 6 + 1];
+                    const float pz = trailSnapshot_ ? trailPrev_[i * 3 + 2] : verts_[i * 6 + 2];
+                    d[0] = px; d[1] = py; d[2] = pz;
+                    d[3] = sc[0]; d[4] = sc[1]; d[5] = sc[2];
+                    d[6] = verts_[i * 6 + 0]; d[7] = verts_[i * 6 + 1]; d[8] = verts_[i * 6 + 2];
+                    d[9] = sc[0]; d[10] = sc[1]; d[11] = sc[2];
+                    ++trailSegments_;
+                }
+                if (sim_.marker(i).active && markerDrawn_ < swriver::kCount) {
+                    float* d = &markData_[(size_t)markerDrawn_ * 6];
+                    d[0] = feet[i].x; d[1] = feet[i].y; d[2] = feet[i].z;
+                    d[3] = kPieModeloColor[0];
+                    d[4] = kPieModeloColor[1];
+                    d[5] = kPieModeloColor[2];
+                    ++markerDrawn_;
+                }
+            }
         }
         // DW.86: l?nea de campo dipolar param?trica (modelo), no cin?tica/medida.
+        // Independiente de cuspVisualMode (submodo propio, flag OFF por defecto).
         if (cuspFieldLine_ && fieldLineSegments_ + kFieldLineSegments <= swriver::kCount * kFieldLineSegments) {
             const auto pts = sim_.fieldLineTierra(i, kFieldLineSegments);
             if (pts.size() >= 2) {
@@ -456,19 +457,19 @@ void SolarWindRiver::updateVisualBuffers() {
             }
         }
     }
-    if (trailSegments_ > 0) {
+    if (trailSegments_ > 0 && trailVbo_ != 0) {
         glBindBuffer(GL_ARRAY_BUFFER, trailVbo_);
         glBufferSubData(GL_ARRAY_BUFFER, 0,
                         (GLsizeiptr)(trailSegments_ * 12 * sizeof(float)), trailData_);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
-    if (markerDrawn_ > 0) {
+    if (markerDrawn_ > 0 && markVbo_ != 0) {
         glBindBuffer(GL_ARRAY_BUFFER, markVbo_);
         glBufferSubData(GL_ARRAY_BUFFER, 0,
                         (GLsizeiptr)(markerDrawn_ * 6 * sizeof(float)), markData_);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
-    if (fieldLineSegments_ > 0) {
+    if (fieldLineSegments_ > 0 && fieldVbo_ != 0) {
         glBindBuffer(GL_ARRAY_BUFFER, fieldVbo_);
         glBufferSubData(GL_ARRAY_BUFFER, 0,
                         (GLsizeiptr)(fieldLineSegments_ * 12 * sizeof(float)), fieldData_);
@@ -481,7 +482,6 @@ void SolarWindRiver::updateVisualBuffers() {
 void SolarWindRiver::drawVisual(const glm::mat4& view, const glm::mat4& projection,
                                 float pixelScale) {
     if (trailSegments_ <= 0 && markerDrawn_ <= 0 && fieldLineSegments_ <= 0) return;
-    if (trailVao_ == 0 || trailVbo_ == 0 || markVao_ == 0 || markVbo_ == 0) return;
     if (shader_ == 0) return;
     glUseProgram(shader_);
     glUniformMatrix4fv(glGetUniformLocation(shader_, "u_view"), 1, GL_FALSE,
@@ -492,9 +492,9 @@ void SolarWindRiver::drawVisual(const glm::mat4& view, const glm::mat4& projecti
                 pixelScale > 0.0f ? pixelScale : 1000.0f);
     const GLint sizeLoc = glGetUniformLocation(shader_, "u_size");
     const GLint alphaLoc = glGetUniformLocation(shader_, "u_alpha");
-    const GLint rotLoc = glGetUniformLocation(shader_, "u_rot");
-    if (trailSegments_ > 0) {
-        glUniformMatrix3fv(rotLoc, 1, GL_FALSE, glm::value_ptr(rot_)); // sim-space
+    // Overlay data is already in world/Tierra space (trail from verts_, markers/field lines Tierra).
+    // shader_ has no u_rot; do not add fake uniforms.
+    if (trailSegments_ > 0 && trailVao_ != 0 && trailVbo_ != 0) {
         glBindVertexArray(trailVao_);
         glBindBuffer(GL_ARRAY_BUFFER, trailVbo_);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
@@ -507,9 +507,7 @@ void SolarWindRiver::drawVisual(const glm::mat4& view, const glm::mat4& projecti
         glDrawArrays(GL_LINES, 0, trailSegments_ * 2);
         ++drawCalls_;
     }
-    if (markerDrawn_ > 0) {
-        const glm::mat3 id(1.0f);
-        glUniformMatrix3fv(rotLoc, 1, GL_FALSE, glm::value_ptr(id)); // footTierra world
+    if (markerDrawn_ > 0 && markVao_ != 0 && markVbo_ != 0) {
         glBindVertexArray(markVao_);
         glBindBuffer(GL_ARRAY_BUFFER, markVbo_);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
@@ -522,9 +520,7 @@ void SolarWindRiver::drawVisual(const glm::mat4& view, const glm::mat4& projecti
         glDrawArrays(GL_POINTS, 0, markerDrawn_);
         ++drawCalls_;
     }
-    if (fieldLineSegments_ > 0) {
-        const glm::mat3 id(1.0f);
-        glUniformMatrix3fv(rotLoc, 1, GL_FALSE, glm::value_ptr(id)); // Tierra world
+    if (fieldLineSegments_ > 0 && fieldVao_ != 0 && fieldVbo_ != 0) {
         glBindVertexArray(fieldVao_);
         glBindBuffer(GL_ARRAY_BUFFER, fieldVbo_);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
@@ -732,7 +728,7 @@ void SolarWindRiver::update(float dt) {
     } else {
         sim_.step(d, speedKms_, densityCm3_, bzNT_);
         upload();    // path OFF: byte-identico al original
-        if (cuspVisual_) updateVisualBuffers();
+        if (cuspVisual_ || cuspFieldLine_) updateVisualBuffers();
     }
     if (cuspVisual_ && !tf_) trailSnapshot_ = true;
 }
