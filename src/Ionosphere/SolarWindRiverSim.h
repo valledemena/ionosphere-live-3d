@@ -112,6 +112,8 @@ public:
     }
     bool cuspEntry() const { return cuspEnabled_; }
     void setSunDirection(const glm::vec3& s) { sunDir_ = glm::normalize(s); }
+    // A-F5: rotación sim->world (Tierra). Partículas en sim-space; marcos mag en Tierra.
+    void setRotation(const glm::mat3& r) { rot_ = r; }
     void setDipoleAxis(const glm::vec3& m) { axis_ = glm::normalize(m); }
     int capturedCount() const {
         int n = 0;
@@ -211,8 +213,8 @@ public:
                                       (std::fabs(mlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
                 if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
                 // DW.73-P1b: registro por particula REAL (observabilidad).
-                // Coordenadas magneticas de la posicion de la particula (solar->mag).
-                glm::vec3 pn(p[0], p[1], p[2]);
+                // A-F5: partícula en sim-space -> Tierra/world antes de marco mag.
+                glm::vec3 pn = rot_ * glm::vec3(p[0], p[1], p[2]);
                 const float rpn = glm::length(pn);
                 float pMlat = 0.0f, pMlt = 0.0f;
                 if (rpn > 1e-6f) {
@@ -248,7 +250,9 @@ public:
             footMeas_[i] = false; footRes_[i] = swt::FootResult{};
             if (!captured_[i]) continue;
             const float* p = &pos_[i * 3];
-            glm::dvec3 pSm = swt::toFrame(f, glm::dvec3(p[0], p[1], p[2]));
+            // A-F5: sim-space -> world/Tierra antes de toFrame(SM).
+            const glm::dvec3 pWorld = glm::dvec3(rot_ * glm::vec3(p[0], p[1], p[2]));
+            glm::dvec3 pSm = swt::toFrame(f, pWorld);
             // velocidad real; la exageracion visual x60 del rio no se usa en P2.
             // C3 verificador: v_entry real = speedKms; fixture pure-test=400;
             // no se reclama end-to-end sin pre-registro; energia conservada declarada.
@@ -296,6 +300,7 @@ private:
     Mulberry32 rng_;
     bool cuspEnabled_ = false;
     glm::vec3 sunDir_ = glm::vec3(1.0f, 0.0f, 0.0f);
+    glm::mat3 rot_ = glm::mat3(1.0f);   // A-F5: sim->world
     glm::vec3 axis_ = glm::vec3(0.0f, 1.0f, 0.0f);
     // DW.69-P2
     bool fieldAligned_ = false;

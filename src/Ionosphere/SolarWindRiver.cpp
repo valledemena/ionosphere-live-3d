@@ -596,15 +596,18 @@ void SolarWindRiver::refreshRotation() {
     const float c = glm::clamp(glm::dot(from, sun_), -1.0f, 1.0f);
     if (c > 0.999999f) {
         rot_ = glm::mat3(1.0f);
+        sim_.setRotation(rot_);  // A-F5
         return;
     }
     if (c < -0.999999f) {
         // Antiparalelo: media vuelta sobre z (el eje es degenerado).
         rot_ = glm::mat3(glm::rotate(glm::mat4(1.0f), swriver::kPi, glm::vec3(0.0f, 0.0f, 1.0f)));
+        sim_.setRotation(rot_);  // A-F5
         return;
     }
     const glm::vec3 axis = glm::normalize(glm::cross(from, sun_));
     rot_ = glm::mat3(glm::rotate(glm::mat4(1.0f), std::acos(c), axis));
+    sim_.setRotation(rot_);  // A-F5
 }
 
 // DW.31 V12: umbrales declarados, solo visuales (no clasificacion fisica).
