@@ -188,6 +188,17 @@ int main() {
         expectTrue("tras el empuje r = 0.98 * r_Shue(theta)",
                    near(r0 * push, shuemath::radius(theta, 0.0f, dp) * swriver::kClearance, 1e-3));
         expectTrue("el empuje coincide con la formula (2.0 aprox)", push > 1.5f && push < 2.5f);
+
+        // A-F2: cola nocturna / theta=pi no debe producir NaN/inf.
+        const float tailPush = swriver::obstaclePush(-10.0f, 0.0f, 0.0f, 0.0f, dp);
+        expectTrue("theta=pi (cola) push finito", std::isfinite(tailPush));
+        expectTrue("theta=pi (cola) push == 1 (sin empuje)", tailPush == 1.0f);
+        const float tailNear = swriver::obstaclePush(-10.0f, 0.1f, 0.0f, 0.0f, dp);
+        expectTrue("cola cercana push finito", std::isfinite(tailNear));
+        expectTrue("cola cercana push >= 1", tailNear >= 1.0f);
+        const float nanPush = swriver::obstaclePush(NAN, 0.0f, 0.0f, 0.0f, dp);
+        expectTrue("NaN input push finito", std::isfinite(nanPush));
+        expectTrue("NaN input push == 1", nanPush == 1.0f);
     }
 
     // ---------------------------------------------------------------------
