@@ -16,7 +16,6 @@ static constexpr float kAltBaseKm = 100.0f;
 static constexpr float kAltTopKm = 250.0f;
 static constexpr float kKmPerEarthRadius = 6371.0f;
 static constexpr float kNormMax = 40.0f;
-static constexpr double kIgrfEpoch = 2025.0;
 
 static const char* curtainVertSrc = R"(
 #version 400 core
