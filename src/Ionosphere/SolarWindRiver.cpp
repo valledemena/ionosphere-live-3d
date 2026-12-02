@@ -581,6 +581,9 @@ void SolarWindRiver::setSunDirection(const glm::vec3& sunWorld) {
     const float len = glm::length(sunWorld);
     if (!std::isfinite(len) || len < 1e-6f) return;
     const glm::vec3 s = sunWorld / len;
+    // A-F3: sim physics (P1/P2 magnetic coords) needs world-frame sunDir.
+    // Always sync sim; render rotation keeps its own threshold.
+    sim_.setSunDirection(s);
     if (glm::dot(s, sun_) < 0.99995f) {   // ~0.57 grados, umbral de las otras capas
         sun_ = s;
         refreshRotation();
