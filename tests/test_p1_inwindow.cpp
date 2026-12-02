@@ -116,13 +116,13 @@ int main() {
         a.setCuspEntry(true); b.setCuspEntry(true);
         a.setDipoleAxis(igrfdip::dipoleAxisEngine2025());
         b.setDipoleAxis(igrfdip::dipoleAxisEngine2025());
-        // b: rotaci?n 90deg alrededor de Y (sim +X -> world +Z)
+        // b: rotaci?n 90deg alrededor de Y (sim +X -> world -Z)
         glm::mat3 rot(0.0f);
-        rot[0] = glm::vec3(0.0f, 0.0f, -1.0f);
-        rot[1] = glm::vec3(0.0f, 1.0f, 0.0f);
-        rot[2] = glm::vec3(1.0f, 0.0f, 0.0f);
+        rot[0] = glm::vec3(0.0f, 0.0f, -1.0f); // image of +X
+        rot[1] = glm::vec3(0.0f, 1.0f, 0.0f);  // image of +Y
+        rot[2] = glm::vec3(1.0f, 0.0f, 0.0f);  // image of +Z
         b.setRotation(rot);
-        b.setSunDirection(glm::vec3(0.0f, 0.0f, 1.0f));
+        b.setSunDirection(glm::vec3(0.0f, 0.0f, -1.0f)); // = rot * +X
         for (int s = 0; s < 600; ++s) { a.step(dt, speed, density, bz); b.step(dt, speed, density, bz); }
         bool anyDiff = false;
         bool allFinite = true;
