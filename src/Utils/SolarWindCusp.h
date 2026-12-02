@@ -32,9 +32,18 @@ struct MagFrame {
 inline MagFrame magneticFrame(const glm::vec3& dipoleAxis) {
     MagFrame f;
     f.m = glm::normalize(dipoleAxis);
-    const glm::vec3 zref = (std::fabs(f.m.z) < 0.9f)
-        ? glm::vec3(0.0f, 0.0f, 1.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
-    f.u = glm::normalize(glm::cross(f.m, zref));
+    // A-F6: evitar discontinuidad en |m.z|==0.9; elegir ref menos paralelo.
+    glm::vec3 zref(0.0f, 0.0f, 1.0f);
+    glm::vec3 u = glm::cross(f.m, zref);
+    if (glm::dot(u, u) < 1e-12f) {
+        zref = glm::vec3(1.0f, 0.0f, 0.0f);
+        u = glm::cross(f.m, zref);
+        if (glm::dot(u, u) < 1e-12f) {
+            zref = glm::vec3(0.0f, 1.0f, 0.0f);
+            u = glm::cross(f.m, zref);
+        }
+    }
+    f.u = glm::normalize(u);
     f.v = glm::cross(f.m, f.u);
     return f;
 }
