@@ -127,12 +127,11 @@ int main() {
         bool anyDiff = false;
         bool allFinite = true;
         for (int i = 0; i < swriver::kCount; ++i) {
-            if (!std::isfinite(a.testedMlatDeg(i)) || !std::isfinite(a.testedMltHours(i)) ||
-                !std::isfinite(b.testedMlatDeg(i)) || !std::isfinite(b.testedMltHours(i))) allFinite = false;
-            if (a.particleTested(i) && b.particleTested(i)) {
-                if (std::fabs(a.testedMlatDeg(i) - b.testedMlatDeg(i)) > 1e-4f ||
-                    std::fabs(a.testedMltHours(i) - b.testedMltHours(i)) > 1e-4f) { anyDiff = true; }
-            }
+            const float amlat = a.particleMlat(i), amlt = a.particleMlt(i);
+            const float bmlat = b.particleMlat(i), bmlt = b.particleMlt(i);
+            if (!std::isfinite(amlat) || !std::isfinite(amlt) ||
+                !std::isfinite(bmlat) || !std::isfinite(bmlt)) allFinite = false;
+            if (std::fabs(amlat - bmlat) > 1e-4f || std::fabs(amlt - bmlt) > 1e-4f) anyDiff = true;
         }
         check("A-F5 rot!=I: valores finitos", allFinite);
         check("A-F5 rot!=I: cambia mlat/mlt observada (rot aplicada)", anyDiff);
