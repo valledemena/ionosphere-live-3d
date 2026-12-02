@@ -106,6 +106,38 @@ int main() {
         check("VH1 post-step markers=0", t.markerCount() == 0);
     }
 
+    // A-F5 cobertura: rot_!=I debe aplicarse a posiciones antes de marcos Tierra.
+    {
+        const float dt = 1.0f / 60.0f;
+        const float speed = 400.0f, bz = -5.0f;
+        const float density = 2.0f / (1.6726e-6f * speed * speed);
+        swriver::RiverSim a, b;
+        a.reset(1234u); b.reset(1234u);
+        a.setCuspEntry(true); b.setCuspEntry(true);
+        a.setDipoleAxis(igrfdip::dipoleAxisEngine2025());
+        b.setDipoleAxis(igrfdip::dipoleAxisEngine2025());
+        // b: rotaci?n 90deg alrededor de Y (sim +X -> world +Z)
+        glm::mat3 rot(0.0f);
+        rot[0] = glm::vec3(0.0f, 0.0f, -1.0f);
+        rot[1] = glm::vec3(0.0f, 1.0f, 0.0f);
+        rot[2] = glm::vec3(1.0f, 0.0f, 0.0f);
+        b.setRotation(rot);
+        b.setSunDirection(glm::vec3(0.0f, 0.0f, 1.0f));
+        for (int s = 0; s < 600; ++s) { a.step(dt, speed, density, bz); b.step(dt, speed, density, bz); }
+        bool anyDiff = false;
+        bool allFinite = true;
+        for (int i = 0; i < swriver::kCount; ++i) {
+            if (!std::isfinite(a.testedMlatDeg(i)) || !std::isfinite(a.testedMltHours(i)) ||
+                !std::isfinite(b.testedMlatDeg(i)) || !std::isfinite(b.testedMltHours(i))) allFinite = false;
+            if (a.particleTested(i) && b.particleTested(i)) {
+                if (std::fabs(a.testedMlatDeg(i) - b.testedMlatDeg(i)) > 1e-4f ||
+                    std::fabs(a.testedMltHours(i) - b.testedMltHours(i)) > 1e-4f) { anyDiff = true; }
+            }
+        }
+        check("A-F5 rot!=I: valores finitos", allFinite);
+        check("A-F5 rot!=I: cambia mlat/mlt observada (rot aplicada)", anyDiff);
+    }
+
     std::printf("\n%d fallos\n", fail);
     return fail == 0 ? 0 : 1;
 }
