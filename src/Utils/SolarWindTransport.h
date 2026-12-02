@@ -203,10 +203,11 @@ struct FieldLineSample {
 
 inline FieldLineSample sampleDipoleFieldLine(const glm::dvec3& pEntrySm,
                                              const glm::dvec3& footSm,
-                                             double L, int segments = 24) {
+                                             double L, int segments = 24,
+                                             double tol = 1e-6) {
     FieldLineSample out;
     if (!(segments >= 1 && segments <= 256)) return out;
-    if (!(L > 0.0) || !std::isfinite(L)) return out;
+    if (!(L > 0.0) || !std::isfinite(L) || !(tol > 0.0) || !std::isfinite(tol)) return out;
     const double rE = glm::length(pEntrySm);
     const double rF = glm::length(footSm);
     if (!(rE > 1e-9) || !(rF > 1e-9) || !std::isfinite(rE) || !std::isfinite(rF)) return out;
@@ -215,7 +216,19 @@ inline FieldLineSample sampleDipoleFieldLine(const glm::dvec3& pEntrySm,
     const double cosE = std::cos(lambdaE);
     const double cosF = std::cos(lambdaF);
     if (!(cosE * cosE > 1e-12) || !(cosF * cosF > 1e-12)) return out;
-    const double phi = std::atan2(pEntrySm.y, pEntrySm.x);
+    const double phiE = std::atan2(pEntrySm.y, pEntrySm.x);
+    const double phiF = std::atan2(footSm.y, footSm.x);
+    auto angDiff = [](double a, double b) {
+        double d = std::fmod(a - b + kPi, 2.0 * kPi);
+        if (d < 0.0) d += 2.0 * kPi;
+        return std::fabs(d - kPi);
+    };
+    if (angDiff(phiE, phiF) > tol * 1000.0) return out; // C1: mismo meridiano (tol angular)
+    const double rEexpected = L * cosE * cosE;
+    const double rFexpected = L * cosF * cosF;
+    if (std::fabs(rE - rEexpected) > tol * (1.0 + L)) return out; // C1/C4
+    if (std::fabs(rF - rFexpected) > tol * (1.0 + L)) return out; // C1/C4
+    const double phi = phiE;
     out.pointsSm.reserve(static_cast<size_t>(segments) + 1);
     for (int i = 0; i <= segments; ++i) {
         const double t = static_cast<double>(i) / static_cast<double>(segments);

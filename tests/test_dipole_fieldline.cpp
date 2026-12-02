@@ -64,6 +64,12 @@ int main() {
     check("C4 pEntry nulo => NO MEDIBLE", !bad2.measurable);
     FieldLineSample bad3 = sampleDipoleFieldLine(pEntry, fr.footSm, fr.L, 0);
     check("C4 segments<1 => NO MEDIBLE", !bad3.measurable);
+    glm::dvec3 footBadPhi = fr.footSm; footBadPhi.y += 0.1; // rompe meridiano
+    FieldLineSample bad4 = sampleDipoleFieldLine(pEntry, footBadPhi, fr.L, 24);
+    check("C4 meridiano inconsistente => NO MEDIBLE", !bad4.measurable);
+    glm::dvec3 footBadR = fr.footSm * 1.1;
+    FieldLineSample bad5 = sampleDipoleFieldLine(pEntry, footBadR, fr.L, 24);
+    check("C4 r!=L*cos^2(lambda) => NO MEDIBLE", !bad5.measurable);
 
     if (g_fail == 0) { std::printf("ALL OK\n"); return 0; }
     std::printf("%d FAIL\n", g_fail); return 1;
