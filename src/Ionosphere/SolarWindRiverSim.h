@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 // Rio de viento solar: las 400 particulas del demo web (IonosphereScene.tsx,
 // bloque "W-4 #4"), sin OpenGL para poder testearlas.
@@ -160,6 +161,9 @@ public:
     // dibuja; no cambia el rio ni la RNG; no PASS visual; no toca OVATION.
     void setCuspVisualMode(bool on) { cuspVisual_ = on; }
     bool cuspVisualMode() const { return cuspVisual_; }
+    // DW.86: trayectoria curva dipolar param?trica (modelo), no cin?tica.
+    void setCuspFieldLineMode(bool on) { cuspFieldLine_ = on; }
+    bool cuspFieldLineMode() const { return cuspFieldLine_; }
     cuspvisual::VisualPlan visualPlan(int i) const {
         if (!cuspVisual_ || i < 0 || i >= kCount)
             return cuspvisual::VisualPlan{};
@@ -184,6 +188,29 @@ public:
         if (!cuspAurora_ || !fieldAligned_ || i < 0 || i >= kCount || !footMeas_[i])
             return cuspaurora::CuspMarker{};
         return cuspaurora::markerFromFoot(captured_[i], footRes_[i], i);
+    }
+
+    // DW.86: puntos Tierra para l?nea de campo dipolar (modelo param?trico).
+    // Vac?o si flag OFF, no medible, o entrada inv?lida.
+    std::vector<glm::vec3> fieldLineTierra(int i, int segments = 24) const {
+        std::vector<glm::vec3> out;
+        if (!cuspFieldLine_ || !cuspEnabled_ || i < 0 || i >= kCount) return out;
+        if (!captured_[i] || !footRes_[i].measurable) return out;
+        const cusp::MagFrame mf = cusp::magneticFrame(axis_);
+        const swt::Frame f = swt::smFrameTierra(
+            glm::dvec3(mf.m.x, mf.m.y, mf.m.z),
+            glm::dvec3(sunDir_.x, sunDir_.y, sunDir_.z));
+        const float* p = &pos_[i * 3];
+        const glm::dvec3 pWorld = glm::dvec3(rot_ * glm::vec3(p[0], p[1], p[2]));
+        const glm::dvec3 pSm = swt::toFrame(f, pWorld);
+        swt::FieldLineSample fl = swt::sampleDipoleFieldLine(pSm, footRes_[i].footSm, footRes_[i].L, segments);
+        if (!fl.measurable) return out;
+        out.reserve(fl.pointsSm.size());
+        for (const auto& sm : fl.pointsSm) {
+            const glm::dvec3 tw = swt::fromFrame(f, sm);
+            out.push_back(glm::vec3((float)tw.x, (float)tw.y, (float)tw.z));
+        }
+        return out;
     }
 
     void step(float dt, float speedKms, float densityCm3, float bzNT) {
@@ -309,6 +336,7 @@ private:
     swt::FootResult footRes_[kCount];
     bool cuspAurora_ = false;
     bool cuspVisual_ = false;
+    bool cuspFieldLine_ = false;  // DW.86 OFF by default
 };
 
 }  // namespace swriver

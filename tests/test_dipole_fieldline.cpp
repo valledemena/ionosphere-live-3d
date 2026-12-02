@@ -1,6 +1,8 @@
 // DW.86-PR1: sampleDipoleFieldLine (puro, sin GL).
 // G1: determinismo. G3: validez geom?trica. C4: NO MEDIBLE.
 #include "Utils/SolarWindTransport.h"
+#include "Ionosphere/SolarWindRiverSim.h"
+#include "Utils/IgrfDipole.h"
 
 #include <glm/glm.hpp>
 #include <cmath>
@@ -71,6 +73,24 @@ int main() {
     FieldLineSample bad5 = sampleDipoleFieldLine(pEntry, footBadR, fr.L, 24);
     check("C4 r!=L*cos^2(lambda) => NO MEDIBLE", !bad5.measurable);
 
-    if (g_fail == 0) { std::printf("ALL OK\n"); return 0; }
-    std::printf("%d FAIL\n", g_fail); return 1;
+    // DW.86 PR2 sim-level: flag OFF por defecto => no puntos.
+    {
+        swriver::RiverSim sim;
+        check("DW86 flag OFF por defecto", sim.cuspFieldLineMode() == false);
+        auto pts = sim.fieldLineTierra(0, 24);
+        check("DW86 OFF => sin puntos", pts.empty());
+        sim.setCuspEntry(true);
+        sim.setFieldAligned(true);
+        sim.setCuspFieldLineMode(true);
+        const float density = 2.0f / (1.6726e-6f * 400.0f * 400.0f);
+        for (int s = 0; s < 600; ++s) sim.step(1.0f/60.0f, 400.0f, density, -5.0f);
+        bool any = false;
+        for (int i = 0; i < swriver::kCount; ++i) if (!sim.fieldLineTierra(i, 24).empty()) { any = true; break; }
+        if (sim.capturedCount() > 0) check("DW86 ON+captured+medible => genera puntos", any);
+        else std::printf("  DW86: captured=0 (no assert)\n");
+        std::printf("  DW86 fieldline any=%d captured=%d\n", any?1:0, sim.capturedCount());
+    }
+
+    if (g_fail == 0) { std::printf("ALL OK\\n"); return 0; }
+    std::printf("%d FAIL\\n", g_fail); return 1;
 }

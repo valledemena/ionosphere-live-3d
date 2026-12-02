@@ -47,11 +47,14 @@ public:
     void setCuspAuroraMode(bool v);   // DW.70-P3 OFF por defecto
     void setCuspVisualMode(bool v);   // DW.71-P4b OFF por defecto
     bool cuspVisualMode() const { return cuspVisual_; }
+    void setCuspFieldLineMode(bool v); // DW.86 OFF por defecto
+    bool cuspFieldLineMode() const { return cuspFieldLine_; }
     // Contadores del ULTIMO render: draws GL reales emitidos por esta capa
-    // (base + overlay P4b). El gate exige declarado==medido (OFF=2, ON=4).
+    // (base + overlay P4b/DW.86). El gate exige declarado==medido.
     int lastFrameDrawCalls() const { return drawCalls_; }
     int visualTrailSegments() const { return trailSegments_; }
     int visualMarkerCount() const { return markerDrawn_; }
+    int visualFieldLineSegments() const { return fieldLineSegments_; }
     bool cuspAuroraMode() const { return cuspAurora_; }
     int markerCount() const;
     bool fieldAligned() const { return fieldAligned_; }
@@ -135,13 +138,18 @@ private:
     // DW.71-P4b: capa visual REAL (trail + marcador P3). Solo con flag ON;
     // OFF no la toca (byte-id). Reusa el programa `shader_` (0 shaders nuevos).
     bool cuspVisual_ = false;
+    bool cuspFieldLine_ = false;            // DW.86 OFF por defecto
     GLuint trailVao_ = 0, trailVbo_ = 0;    // GL_LINES, 2 vertices/segmento
     GLuint markVao_ = 0, markVbo_ = 0;      // GL_POINTS, 1 vertice/marcador
+    GLuint fieldVao_ = 0, fieldVbo_ = 0;    // DW.86 GL_LINES, dipolo param?trico
     float trailPrev_[swriver::kCount * 3] = {};   // posiciones world frame anterior
     float trailData_[swriver::kCount * 2 * 6] = {};  // pos(3)+color(3) x 2
     float markData_[swriver::kCount * 6] = {};       // pos(3)+color(3)
+    static constexpr int kFieldLineSegments = 24;
+    float fieldData_[swriver::kCount * kFieldLineSegments * 2 * 6] = {}; // pos+color x2
     bool trailSnapshot_ = false;            // primer frame ON: segmento degenerado
     int trailSegments_ = 0;
     int markerDrawn_ = 0;
+    int fieldLineSegments_ = 0;             // DW.86
     int drawCalls_ = 0;                     // medido en render()
 };
