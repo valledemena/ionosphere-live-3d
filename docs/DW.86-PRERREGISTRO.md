@@ -48,7 +48,22 @@
 - PR2: wiring/render con flag OFF por defecto + tests OFF byte-id/DRAW_GATE (G2,G4,G5,G6).
 - PR3 solo si hace falta: integraci?n visual verificada con captura manual.
 
-## 6) Solicitud a V/A
+## 6) Condiciones V/A (CONFORME CONDICIONADO)
 
-- Veredicto de pre-registro: ?alcance honesto suficiente? ?falta contrato de frames/gates/deudas? ?nombre/etiqueta aceptable?
-- Sin merge/c?digo hasta CONFORME (o CONDICIONADO resuelto) + GO usuario.
+**VERIFICADOR: CONFORME CONDICIONADO. ARQUITECTO: CONFORME CONDICIONADO (C1-C10). GO usuario: dado ("go por mi parte").**
+
+Condiciones a fijar antes/durante PR1-PR2:
+- **C1/G3 pin-down**: fijar `N` (ej. 24 segmentos, 25 puntos) y `tol` geom?trico; definir `lambdaE/lambdaF` con signo de hemisferio, `rE/rFootRE`, `phi` constante en SM; endpoints: primero = `pEntrySm`, ?ltimo = `footSm`; `|r_i - L*cos^2(lambda_i)| <= tol`.
+- **C2 Frame contract**: `pEntrySm/footSm` en SM dipolo; curva generada en SM; transformada con `smToTierra` (mismo `Frame`/convenci?n que P2) a Tierra; luego `rot_`/pipeline render existente solo seg?n contrato vigente. No confundir `pWorld` sim con `pSm`. Test `rot_!=I/sun!=+X`.
+- **C3 Deudas expl?citas**: DW.74 OPEN/NO CONFORME (`realInWindow=0`), `cusp::footPoint` hardcoded sun no se usa como fuente de curva; no afirmar GSE/m_sm/end-to-end; no reabrir P4d/P4b como PASS.
+- **C4 NO MEDIBLE**: `sampleDipoleFieldLine` pura devuelve vac?o/NO MEDIBLE si `L<=0`, `cos2E<=eps`, no finito, fuera de rango; no curva para footprints no medibles.
+- **C5 OFF/DRAW_GATE**: flag OFF por defecto; OFF => 0 draws nuevos y byte-id seg?n baseline pre-registrado. DRAW_GATE honesto; SKIP=NO MEDIBLE, no PASS.
+- **C6 Etiqueta**: "l?nea de campo dipolar param?trica (modelo), no trayectoria cin?tica medida". Prohibido cin?tica/Boris/guiding-center/MHD/reconexi?n/loss-cone/precipitaci?n/dato medido.
+- **C7 Plan**: PR1 pura sin GL (G1/G3) + tests; PR2 wiring/render flag OFF (G2,G4-G5,G6); PR3 solo verificaci?n visual manual si necesario. Sin c?digo antes de resolver condiciones y GO.
+- **C8 Determinismo/no RNG**: misma seed/input => mismos bytes; funci?n pura sin RNG ni estado global.
+- **C9 Tests/ctest**: conteo vigente ctest verde + skip 77; tests espec?ficos curva; no PASS por SKIP.
+- **C10 Alcance**: pre-registro CONFORME CONDICIONADO, no PASS f?sico. Sin merge/c?digo fuera de protocolo.
+
+## 7) Solicitud a V/A
+
+- Veredicto de pre-registro: condiciones C1-C10 incorporadas. Confirmar si quedan bloqueantes antes de PR1.
