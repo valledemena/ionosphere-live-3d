@@ -7612,6 +7612,12 @@ void App::shutdown() {
     impl->satLayer.destroy();
     impl->auroraLayer.destroy();
     impl->hfTrace.destroy();
+    impl->swRiver.destroy();           // W1/W2: GL resources before glfwTerminate
+    impl->auroraCurtains.destroy();
+    impl->lowerLayers.destroy();
+    impl->midLayers.destroy();
+    impl->helio.destroy();
+    impl->helioProbes.destroy();
     impl->solarPanel.shutdown();   // Lote 4B: texturas propias, contexto vivo
 
     if (impl->quadVAO) glDeleteVertexArrays(1, &impl->quadVAO);
