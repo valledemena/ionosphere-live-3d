@@ -34,11 +34,12 @@ struct VisualPlan {
     bool p1EntryOnly = false;       // P1-entry, no pie auroral
     bool p3Marker = false;          // marcador P3 separado; no dato
     int particleBudget = kBudget;   // <=400
-    int extraDraws = 0;             // contribucion DECLARADA por particula
-                                    // (1 trail + 1 marcador); NO son draws por
-                                    // particula: el frame hace 1 draw GL_LINES
-                                    // con todos los trails + 1 GL_POINTS con
-                                    // todos los marcadores (+2 exactos).
+    int extraDraws = 0;             // contribucion DECLARADA por particula:
+                                    // 1 (trail) + 1 si marcador P3. NO son
+                                    // draws GL por particula; el frame agrega
+                                    // hasta +2 draws (1 GL_LINES trails + 1
+                                    // GL_POINTS markers) solo si hay ambos;
+                                    // conteo real medido: lastFrameDrawCalls().
     bool drawGateApplicable = false;// DRAW_GATE aplicable solo si +N
     bool framePass = false;         // NO PASS visual; NO MEDIBLE sin gate
     const char* tag = kTag;
@@ -60,7 +61,8 @@ inline VisualPlan planFor(bool visualMode, bool captured, bool p2Measurable,
     v.particleBudget = kBudget;
     // R4: contribucion declarada por particula activa: 1 (trail) + 1 si
     // marcador. El frame NO multiplica por particula: kBudget=400 comparte
-    // 1 draw GL_LINES + 1 draw GL_POINTS = +2 exactos declarados.
+    // draws overlay; frame agrega hasta +2 (GL_LINES+GL_POINTS) segun haya
+    // trails/marcadores; conteo real medido por lastFrameDrawCalls().
     v.extraDraws = 1 + (v.p3Marker ? 1 : 0);
     v.drawGateApplicable = true;                // +N -> DRAW_GATE aplicable
     v.framePass = false;                        // sin gate byte-exacto -> NO MEDIBLE

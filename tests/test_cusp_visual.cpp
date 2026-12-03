@@ -1,6 +1,6 @@
 // DW.71-P4b: oros del planner visual; P4 puro no dibuja; NO PASS visual.
 // K3: "precipitado-modelo (modelo, no fisico)"; R3: kDesviado no activo;
-// R4: extraDraws declarado 1 (trail) + 1 (marcador), frame +2.
+// R4: extraDraws declarado 1 (trail) + 1 (marcador), frame hasta +2 (medido por lastFrameDrawCalls).
 #include "Utils/CuspVisual.h"
 #include <cstdio>
 #include <string>
