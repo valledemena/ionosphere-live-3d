@@ -9,6 +9,7 @@
 // =============================================================================
 #include <glm/glm.hpp>
 #include <cmath>
+#include <vector>
 
 namespace swt {
 
@@ -190,6 +191,56 @@ inline FootResult transportToFoot(const glm::dvec3& pEntrySm,
     out.speedInKmS = glm::length(vEntryKmS);
     out.speedOutKmS = out.speedInKmS;                  // |v_foot|=|v_entry|
     out.vFoot = vEntryKmS;                             // sin E-field; NO guiding-center
+    return out;
+}
+
+// DW.86: l?nea de campo dipolar param?trica (modelo), no trayectoria cin?tica medida.
+// Muestreo determinista en SM: r = L*cos^2(lambda), phi constante, lambda E->F.
+struct FieldLineSample {
+    std::vector<glm::dvec3> pointsSm;  // N+1 puntos, SM
+    bool measurable = false;
+};
+
+inline FieldLineSample sampleDipoleFieldLine(const glm::dvec3& pEntrySm,
+                                             const glm::dvec3& footSm,
+                                             double L, int segments = 24,
+                                             double tol = 1e-6) {
+    FieldLineSample out;
+    if (!(segments >= 1 && segments <= 256)) return out;
+    if (!(L > 0.0) || !std::isfinite(L) || !(tol > 0.0) || !std::isfinite(tol)) return out;
+    const double rE = glm::length(pEntrySm);
+    const double rF = glm::length(footSm);
+    if (!(rE > 1e-9) || !(rF > 1e-9) || !std::isfinite(rE) || !std::isfinite(rF)) return out;
+    const double lambdaE = std::asin(clampd(pEntrySm.z / rE, -1.0, 1.0));
+    const double lambdaF = std::asin(clampd(footSm.z / rF, -1.0, 1.0));
+    const double cosE = std::cos(lambdaE);
+    const double cosF = std::cos(lambdaF);
+    if (!(cosE * cosE > 1e-12) || !(cosF * cosF > 1e-12)) return out;
+    const double phiE = std::atan2(pEntrySm.y, pEntrySm.x);
+    const double phiF = std::atan2(footSm.y, footSm.x);
+    auto angDiff = [](double a, double b) {
+        double d = std::fmod(a - b + kPi, 2.0 * kPi);
+        if (d < 0.0) d += 2.0 * kPi;
+        return std::fabs(d - kPi);
+    };
+    if (angDiff(phiE, phiF) > tol * 1000.0) return out; // C1: mismo meridiano (tol angular)
+    const double rEexpected = L * cosE * cosE;
+    const double rFexpected = L * cosF * cosF;
+    if (std::fabs(rE - rEexpected) > tol * (1.0 + L)) return out; // C1/C4
+    if (std::fabs(rF - rFexpected) > tol * (1.0 + L)) return out; // C1/C4
+    const double phi = phiE;
+    out.pointsSm.reserve(static_cast<size_t>(segments) + 1);
+    for (int i = 0; i <= segments; ++i) {
+        const double t = static_cast<double>(i) / static_cast<double>(segments);
+        const double lambda = lambdaE + (lambdaF - lambdaE) * t;
+        const double c = std::cos(lambda);
+        const double r = L * c * c;
+        if (!(r > 0.0) || !std::isfinite(r)) return FieldLineSample{};
+        glm::dvec3 p(r * c * std::cos(phi), r * c * std::sin(phi), r * std::sin(lambda));
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) return FieldLineSample{};
+        out.pointsSm.push_back(p);
+    }
+    out.measurable = (out.pointsSm.size() == static_cast<size_t>(segments) + 1);
     return out;
 }
 
