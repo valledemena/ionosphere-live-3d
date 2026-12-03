@@ -49,11 +49,13 @@ inline MagFrame magneticFrame(const glm::vec3& dipoleAxis) {
 }
 
 // Pie declarado del cusp: MLAT=Lambda_c, MLT=12 h por construccion.
-inline glm::vec3 footPoint(float mlatDeg) {
-    const MagFrame f = magneticFrame(glm::vec3(-0.04743f, 0.98711f, -0.15288f));
-    const glm::vec3 sun = glm::vec3(1.0f, 0.0f, 0.0f);
+// DW.74-DB: usa marco magnetico y sunDir vivos (corrige D1: sun hardcodeado).
+// Con sun=(1,0,0) y eje IGRF2025, resultado identico al anterior.
+inline glm::vec3 footPoint(float mlatDeg, const MagFrame& f, const glm::vec3& sunDir) {
     const float a = glm::radians(mlatDeg);
-    const glm::vec3 east = glm::normalize(sun - glm::dot(sun, f.m) * f.m);
+    glm::vec3 proj = sunDir - glm::dot(sunDir, f.m) * f.m;
+    const float proj2 = glm::dot(proj, proj);
+    const glm::vec3 east = (proj2 > 1e-12f) ? (proj / std::sqrt(proj2)) : f.u;
     return glm::normalize(std::sin(a) * f.m + std::cos(a) * east);
 }
 

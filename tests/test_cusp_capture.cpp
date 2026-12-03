@@ -75,8 +75,9 @@ int main() {
     // Control positivo/negativo de la ventana declarada.
     const auto f=cusp::magneticFrame(igrfdip::dipoleAxisEngine2025());
     float mlat=0,mlt=0;
-    const glm::vec3 foot=cusp::footPoint(cusp::cuspCenterMlat(bz));
-    cusp::magneticCoords(foot,f,glm::vec3(1,0,0),mlat,mlt);
+    const glm::vec3 sun(1,0,0);
+    const glm::vec3 foot=cusp::footPoint(cusp::cuspCenterMlat(bz), f, sun);
+    cusp::magneticCoords(foot,f,sun,mlat,mlt);
     near("control positivo MLAT=Lambda_c",mlat,cusp::cuspCenterMlat(bz),0.5);
     near("control positivo MLT=12",mlt,12.0,0.25);
     // Control positivo pre-registrado: pie constructivo dentro + cota inferior.

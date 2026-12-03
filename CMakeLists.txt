@@ -678,6 +678,11 @@ add_test(NAME p1_inwindow COMMAND test_p1_inwindow)
 add_executable(test_p1d_foot_window_diag tests/test_p1d_foot_window_diag.cpp)
 target_include_directories(test_p1d_foot_window_diag PRIVATE src libs/glad/include libs/glm)
 add_test(NAME p1d_foot_window_diag COMMAND test_p1d_foot_window_diag)
+
+# DW.74-DA: diagnostico D1 (declared foot MLT vs live sun) - sin cambio captura
+add_executable(test_dw74_da_diag tests/test_dw74_da_diag.cpp)
+target_include_directories(test_dw74_da_diag PRIVATE src libs/glad/include libs/glm)
+add_test(NAME dw74_da_diag COMMAND test_dw74_da_diag)
 # DW.69-P2: transporte campo-alineado
 add_executable(test_solar_wind_transport tests/test_solar_wind_transport.cpp)
 target_include_directories(test_solar_wind_transport PRIVATE src libs/glad/include libs/glm)
