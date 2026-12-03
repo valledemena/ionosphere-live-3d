@@ -176,17 +176,37 @@ SolarWindRiver::SolarWindRiver() {}
 SolarWindRiver::~SolarWindRiver() { destroy(); }
 
 void SolarWindRiver::init() {
+    auto compileOk = [](GLuint sh, const char* name) -> bool {
+        GLint ok = GL_FALSE;
+        glGetShaderiv(sh, GL_COMPILE_STATUS, &ok);
+        if (ok != GL_TRUE) fprintf(stderr, "[SolarWindRiver] %s compile failed\n", name);
+        return ok == GL_TRUE;
+    };
     GLuint vs = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vs, 1, &riverVertSrc, nullptr);
     glCompileShader(vs);
     GLuint fs = glCreateShader(GL_FRAGMENT_SHADER);
     glShaderSource(fs, 1, &riverFragSrc, nullptr);
     glCompileShader(fs);
+    const bool vsOk = compileOk(vs, "river vert");
+    const bool fsOk = compileOk(fs, "river frag");
 
     shader_ = glCreateProgram();
-    glAttachShader(shader_, vs);
-    glAttachShader(shader_, fs);
-    glLinkProgram(shader_);
+    if (vsOk && fsOk) {
+        glAttachShader(shader_, vs);
+        glAttachShader(shader_, fs);
+        glLinkProgram(shader_);
+        GLint linked = GL_FALSE;
+        glGetProgramiv(shader_, GL_LINK_STATUS, &linked);
+        if (linked != GL_TRUE) {
+            fprintf(stderr, "[SolarWindRiver] river shader link failed\n");
+            glDeleteProgram(shader_);
+            shader_ = 0;
+        }
+    } else {
+        glDeleteProgram(shader_);
+        shader_ = 0;
+    }
     glDeleteShader(vs);
     glDeleteShader(fs);
 
@@ -257,20 +277,30 @@ void SolarWindRiver::initTf() {
     glShaderSource(vs, 1, &riverTfSimVertSrc, nullptr);
     glShaderSource(fs, 1, &riverTfSimFragSrc, nullptr);
     glCompileShader(vs); glCompileShader(fs);
+    GLint vsOk = GL_FALSE, fsOk = GL_FALSE;
+    glGetShaderiv(vs, GL_COMPILE_STATUS, &vsOk);
+    glGetShaderiv(fs, GL_COMPILE_STATUS, &fsOk);
     tfProg_ = glCreateProgram();
-    glAttachShader(tfProg_, vs);
-    glAttachShader(tfProg_, fs);
-    const char* varyings[] = {"vPos"};
-    glTransformFeedbackVaryings(tfProg_, 1, varyings, GL_INTERLEAVED_ATTRIBS);
-    glLinkProgram(tfProg_);
-    GLint ok = GL_FALSE;
-    glGetProgramiv(tfProg_, GL_LINK_STATUS, &ok);
-    if (ok != GL_TRUE) {
-        fprintf(stderr, "[SolarWindRiver] TF sim link failed; path CPU intacto\n");
+    if (vsOk == GL_TRUE && fsOk == GL_TRUE) {
+        glAttachShader(tfProg_, vs);
+        glAttachShader(tfProg_, fs);
+        const char* varyings[] = {"vPos"};
+        glTransformFeedbackVaryings(tfProg_, 1, varyings, GL_INTERLEAVED_ATTRIBS);
+        glLinkProgram(tfProg_);
+        GLint ok = GL_FALSE;
+        glGetProgramiv(tfProg_, GL_LINK_STATUS, &ok);
+        if (ok != GL_TRUE) {
+            fprintf(stderr, "[SolarWindRiver] TF sim link failed; path CPU intacto\n");
+            glDeleteProgram(tfProg_);
+            tfProg_ = 0;
+        }
+    } else {
+        fprintf(stderr, "[SolarWindRiver] TF sim shader compile failed; path CPU intacto\n");
         glDeleteProgram(tfProg_);
         tfProg_ = 0;
     }
     glDeleteShader(vs); glDeleteShader(fs);
+    if (tfProg_ == 0) return;
 
     auto makeProg = [](const char* vsrc, const char* fsrc) -> GLuint {
         GLuint v = glCreateShader(GL_VERTEX_SHADER);
@@ -547,10 +577,10 @@ void SolarWindRiver::destroy() {
     if (tfProg_) glDeleteProgram(tfProg_);
     if (tfRenderPoints_) glDeleteProgram(tfRenderPoints_);
     if (tfRenderInst_) glDeleteProgram(tfRenderInst_);
-    if (tfPosBuf_[0]) glDeleteBuffers(2, tfPosBuf_);
+    if (tfPosBuf_[0] || tfPosBuf_[1]) glDeleteBuffers(2, tfPosBuf_);
     if (tfColorBuf_) glDeleteBuffers(1, &tfColorBuf_);
-    if (tfSimVao_[0]) glDeleteVertexArrays(2, tfSimVao_);
-    if (tfRenderVao_[0]) glDeleteVertexArrays(2, tfRenderVao_);
+    if (tfSimVao_[0] || tfSimVao_[1]) glDeleteVertexArrays(2, tfSimVao_);
+    if (tfRenderVao_[0] || tfRenderVao_[1]) glDeleteVertexArrays(2, tfRenderVao_);
     tfProg_ = tfRenderPoints_ = tfRenderInst_ = 0;
     tfSimVao_[0] = tfSimVao_[1] = tfPosBuf_[0] = tfPosBuf_[1] = tfColorBuf_ = 0;
     tfRenderVao_[0] = tfRenderVao_[1] = 0;
