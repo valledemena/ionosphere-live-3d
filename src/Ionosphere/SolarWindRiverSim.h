@@ -230,9 +230,9 @@ public:
             }
             if (doCusp && !tested_[i] && push > 1.0f) {
                 tested_[i] = true;
-                // Pie declarado (base de la captura, sin cambios).
+                // Pie declarado (base de la captura). DW.74-DB: marco/sun vivos.
                 float mlat = 0.0f, mlt = 0.0f;
-                const glm::vec3 foot = cusp::footPoint(cusp::cuspCenterMlat(bzNT));
+                const glm::vec3 foot = cusp::footPoint(cusp::cuspCenterMlat(bzNT), frame, sunDir_);
                 cusp::magneticCoords(foot, frame, sunDir_, mlat, mlt);
                 const float half = cusp::cuspWindowMltHours(bzNT) * 0.5f;
                 const bool inWindow = (mlt >= 12.0f - half - cusp::kMltTolH) &&
