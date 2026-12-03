@@ -673,6 +673,11 @@ add_test(NAME cusp_capture COMMAND test_cusp_capture)
 add_executable(test_p1_inwindow tests/test_p1_inwindow.cpp)
 target_include_directories(test_p1_inwindow PRIVATE src libs/glad/include libs/glm)
 add_test(NAME p1_inwindow COMMAND test_p1_inwindow)
+
+# DW.74-P1d: diagnostico pies P2 vs ventana cusp (sin cambio captura, no PASS)
+add_executable(test_p1d_foot_window_diag tests/test_p1d_foot_window_diag.cpp)
+target_include_directories(test_p1d_foot_window_diag PRIVATE src libs/glad/include libs/glm)
+add_test(NAME p1d_foot_window_diag COMMAND test_p1d_foot_window_diag)
 # DW.69-P2: transporte campo-alineado
 add_executable(test_solar_wind_transport tests/test_solar_wind_transport.cpp)
 target_include_directories(test_solar_wind_transport PRIVATE src libs/glad/include libs/glm)
