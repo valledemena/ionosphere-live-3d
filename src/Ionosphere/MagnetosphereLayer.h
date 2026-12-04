@@ -64,9 +64,11 @@ public:
     bool visible() const;
     void setThickLines(bool v);       // DW.21: flag OFF por defecto
     bool thickLines() const;
-    void setFieldLineV2(bool v);      // DW.87 PR2: flag OFF por defecto
+    void setFieldLineV2(bool v);      // DW.87 PR2/PR3: flag OFF por defecto
     bool fieldLineV2() const;
     int fieldLineV2Count() const { return v2Count_; }
+    int fieldLineV2ClosedCount() const { return v2ClosedCount_; } // DW.87 PR3
+    int fieldLineV2SepCount() const { return v2SepCount_; }       // DW.87 PR3
 
     void setSolarWind(float speedKms, float densityCm3, float bzNT);  // ignora no finitos
     void setSunDirection(const glm::vec3& sunWorld);                  // ignora el vector nulo
@@ -92,6 +94,7 @@ private:
     int merFirst_ = 0, merCount_ = 0;
     int dipFirst_ = 0, dipCount_ = 0;
     int v2First_ = 0, v2Count_ = 0;
+    int v2ClosedCount_ = 0, v2SepCount_ = 0; // DW.87 PR3 clasificacion modelo
 
     bool visible_ = false;
     bool thickLines_ = false;

@@ -6272,7 +6272,7 @@ void App::render() {
         impl->magnetosphere.setFieldLineV2(magV2);
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetItemTooltip("DW.87 PR2: overlay de lineas de campo modelo (dipolo axial + B_eff*z_SM, 1er orden, no dato medido, B_eff no IMF). OFF por defecto. Norte(+z)=compresion declarada; no afirma apertura polar/cuspide real.");
+        ImGui::SetItemTooltip("DW.87 PR3: overlay de lineas de campo modelo (dipolo axial + B_eff*z_SM, 1er orden, no dato medido, B_eff no IMF). OFF por defecto. Sur(-z)=separatriz/cuspide declarada por modelo (clasificacion trazador, no topologia medida). No PASS fisico/visual/global.");
     ImGui::Text("r0 %.1f R_E  alpha %.2f  tail x%.2f",
                 impl->magnetosphere.subsolarR0(), impl->magnetosphere.alpha(),
                 impl->magnetosphere.tailStretch());

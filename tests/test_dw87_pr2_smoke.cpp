@@ -1,4 +1,4 @@
-// DW.87 PR2 smoke: FBO 640x360, OFF/ON fieldLineV2. Modelo declarado, no PASS.
+// DW.87 PR2/PR3 smoke: FBO 640x360, OFF/ON fieldLineV2. Modelo declarado, no PASS.
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -85,13 +85,17 @@ int main(){
     layer.update();
     std::string on1=renderHash(), on2=renderHash(), on3=renderHash();
     int v2On = layer.fieldLineV2Count();
-    std::printf("ON  hashes %s %s %s v2Count=%d\n", on1.c_str(),on2.c_str(),on3.c_str(),v2On);
+    int v2Closed = layer.fieldLineV2ClosedCount();
+    int v2Sep = layer.fieldLineV2SepCount();
+    std::printf("ON  hashes %s %s %s v2Count=%d closed=%d sep=%d\n", on1.c_str(),on2.c_str(),on3.c_str(),v2On,v2Closed,v2Sep);
 
     check("OFF deterministic", off1==off2 && off2==off3);
     check("ON deterministic", on1==on2 && on2==on3);
     check("OFF v2Count==0", v2Off==0);
     check("ON v2Count>0", v2On>0);
     check("ON differs from OFF (overlay real)", on1!=off1);
+    check("PR3: >=1 closed line (model)", v2Closed >= 1);
+    check("PR3: >=1 separatrix-like line (model)", v2Sep >= 1);
 
     layer.destroy();
     glDeleteFramebuffers(1,&gFbo); glDeleteTextures(1,&gTex); glDeleteRenderbuffers(1,&gRbo);
