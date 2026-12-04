@@ -745,6 +745,19 @@ if(WIN32)
 endif()
 add_test(NAME dw87_pr2_smoke COMMAND test_dw87_pr2_smoke)
 set_tests_properties(dw87_pr2_smoke PROPERTIES SKIP_RETURN_CODE 77)
+# DW.74-DE P1: funnel overlay declarado (flag OFF, no MHD/no f?sico)
+add_executable(test_dw74_de_p1_smoke
+  tests/test_dw74_de_p1_smoke.cpp
+  src/Ionosphere/MagnetosphereLayer.cpp
+  src/Data/IrtamGridEval.cpp
+  src/Data/IrtamCoeffParse.cpp)
+target_include_directories(test_dw74_de_p1_smoke PRIVATE src libs/glad/include libs/glm)
+target_link_libraries(test_dw74_de_p1_smoke PRIVATE glfw glad)
+if(WIN32)
+  target_link_libraries(test_dw74_de_p1_smoke PRIVATE opengl32)
+endif()
+add_test(NAME dw74_de_p1_smoke COMMAND test_dw74_de_p1_smoke)
+set_tests_properties(dw74_de_p1_smoke PROPERTIES SKIP_RETURN_CODE 77)
 # DW.71-P4
 add_executable(test_cusp_visual tests/test_cusp_visual.cpp)
 target_include_directories(test_cusp_visual PRIVATE src libs/glad/include libs/glm)
