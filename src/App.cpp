@@ -258,6 +258,7 @@ struct App::Impl {
     bool magnetosphereVisible = false;
     bool thickFieldLines = false;   // DW.21: flag OFF por defecto
     bool magnetosphereFieldLineV2 = false; // DW.87 PR2: flag OFF por defecto
+    bool magnetosphereMouthFunnel = false; // DW.74-DE P1: flag OFF por defecto
     bool swRiverVisible = false;
     bool instancedParticles = false;   // DW.23 V3a: flag OFF por defecto
     bool windStateMode = false;        // DW.31 V12: flag OFF por defecto
@@ -1837,6 +1838,7 @@ void main() {
     impl->magnetosphere.setVisible(false);
     impl->magnetosphere.setThickLines(impl->thickFieldLines);
     impl->magnetosphere.setFieldLineV2(impl->magnetosphereFieldLineV2);
+    impl->magnetosphere.setMouthFunnel(impl->magnetosphereMouthFunnel);
     impl->swRiver.init();
     impl->swRiver.setVisible(false);
     impl->swRiver.setInstanced(impl->instancedParticles);
@@ -3327,6 +3329,7 @@ void App::saveSettings() {
     emit("magnetosphereVisible %d\n", impl->magnetosphereVisible ? 1 : 0);
     emit("thickFieldLines %d\n", impl->thickFieldLines ? 1 : 0);
     emit("magnetosphereFieldLineV2 %d\n", impl->magnetosphereFieldLineV2 ? 1 : 0);
+    emit("magnetosphereMouthFunnel %d\n", impl->magnetosphereMouthFunnel ? 1 : 0);
     emit("temporalAccum %d\n", impl->temporalAccum ? 1 : 0);
     emit("swRiverVisible %d\n", impl->swRiverVisible ? 1 : 0);
     emit("instancedParticles %d\n", impl->instancedParticles ? 1 : 0);
@@ -3530,6 +3533,10 @@ void App::loadSettings() {
     else if (k == "magnetosphereFieldLineV2") {
         impl->magnetosphereFieldLineV2 = clB(v);
         impl->magnetosphere.setFieldLineV2(impl->magnetosphereFieldLineV2);
+    }
+    else if (k == "magnetosphereMouthFunnel") {
+        impl->magnetosphereMouthFunnel = clB(v);
+        impl->magnetosphere.setMouthFunnel(impl->magnetosphereMouthFunnel);
     }
     else if (k == "temporalAccum") {
         const bool was = impl->temporalAccum;
@@ -6273,6 +6280,13 @@ void App::render() {
     }
     if (ImGui::IsItemHovered())
         ImGui::SetItemTooltip("DW.87 PR3: overlay de lineas de campo modelo (dipolo axial + B_eff*z_SM, 1er orden, no dato medido, B_eff no IMF). OFF por defecto. Sur(-z)=separatriz/cuspide declarada por modelo (clasificacion trazador, no topologia medida). No PASS fisico/visual/global.");
+    bool magFunnel = impl->magnetosphereMouthFunnel;
+    if (ImGui::Checkbox("Cusp mouth funnel (declared)", &magFunnel)) {
+        impl->magnetosphereMouthFunnel = magFunnel;
+        impl->magnetosphere.setMouthFunnel(magFunnel);
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetItemTooltip("DW.74-DE P1: overlay visual declarado hacia boca cuspide proxy (r0_shue, no medida). No MHD, no campo integrado, no fisica. OFF por defecto. No PASS fisico/visual/global.");
     ImGui::Text("r0 %.1f R_E  alpha %.2f  tail x%.2f",
                 impl->magnetosphere.subsolarR0(), impl->magnetosphere.alpha(),
                 impl->magnetosphere.tailStretch());

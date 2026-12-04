@@ -4,6 +4,7 @@
 #include "Data/IrtamGridEval.h"   // DW.21: IGRF-14 completo (NMAX=13)
 #include "Utils/FieldLineModel.h" // DW.87 PR2: modelo campo v2 (puro)
 #include "Utils/SolarWindTransport.h" // DW.87 PR2: smFrameTierra/fromFrame
+#include "Utils/SolarWindCusp.h"      // DW.74-DE P1: boca proxy declarada
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <cmath>
@@ -175,6 +176,14 @@ void MagnetosphereLayer::setFieldLineV2(bool v) {
 }
 
 bool MagnetosphereLayer::fieldLineV2() const { return fieldLineV2_; }
+
+void MagnetosphereLayer::setMouthFunnel(bool v) {
+    if (mouthFunnel_ == v) return;
+    mouthFunnel_ = v;
+    dirty_ = true;
+}
+
+bool MagnetosphereLayer::mouthFunnel() const { return mouthFunnel_; }
 
 void MagnetosphereLayer::setVisible(bool v) {
     if (v == visible_) return;
@@ -460,6 +469,54 @@ void MagnetosphereLayer::rebuild() {
         v2Count_ = static_cast<int>(verts.size()) / 7 - v2First_;
     }
 
+    // ---- 4. DW.74-DE P1: funnel overlay declarado (no MHD/no f?sico), flag OFF ----
+    funnelFirst_ = static_cast<int>(verts.size()) / 7;
+    funnelCount_ = 0;
+    funnelSegCount_ = 0;
+    if (mouthFunnel_) {
+        const glm::vec3 mTierra = dipoleMoment();
+        const cusp::MagFrame mf = cusp::magneticFrame(mTierra);
+        const glm::vec3 sunDir = (glm::length(sun_) > 1e-6f) ? glm::normalize(sun_) : glm::vec3(1,0,0);
+        const float r0m = shuemath::r0(bzNT_, dp);
+        if (std::isfinite(r0m) && r0m > 0.0f) {
+            const float lam = cusp::cuspCenterMlat(bzNT_);
+            const glm::vec3 mouthN = cusp::footPoint(lam, mf, sunDir) * r0m;
+            const glm::vec3 mouthS = cusp::footPoint(-lam, mf, sunDir) * r0m;
+            auto toE = [](const glm::vec3& pT){ return glm::vec3(-pT.x, pT.y, -pT.z) * kEarthRadiusUnits; };
+            const glm::vec4 colN(0.30f, 0.95f, 1.0f, 0.22f); // cian declarado
+            const glm::vec4 colS(1.0f, 0.45f, 0.95f, 0.22f); // magenta declarado
+            const float thetas[] = {20.f, 35.f, 50.f};
+            const float phis[] = {-25.f, 0.f, 25.f}; // deg around noon (+x), y/z plane
+            for (float thD : thetas) {
+                const float th = glm::radians(thD);
+                const float rS = shuemath::radius(th, bzNT_, dp);
+                if (!std::isfinite(rS) || rS <= 0.0f) continue;
+                for (float phD : phis) {
+                    const float ph = glm::radians(phD);
+                    // Tierra: x sunward, y dusk, z north? Use general dayside direction around +x
+                    const glm::vec3 dir = glm::normalize(glm::vec3(std::cos(th), std::sin(th)*std::sin(ph), std::sin(th)*std::cos(ph)));
+                    const glm::vec3 src = dir * rS;
+                    for (int hemi = 0; hemi < 2; ++hemi) {
+                        const glm::vec3 dst = (hemi==0) ? mouthN : mouthS;
+                        const glm::vec4 col = (hemi==0) ? colN : colS;
+                        // two-segment polyline: src -> mid -> dst (declarado)
+                        const glm::vec3 mid = src + (dst - src) * 0.55f;
+                        const glm::vec3 pts[3] = {src, mid, dst};
+                        glm::vec3 prevE(0.0f); bool havePrev=false;
+                        for (int k=0;k<3;++k){
+                            const glm::vec3 p = pts[k];
+                            if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z)){ havePrev=false; continue; }
+                            const glm::vec3 pE = toE(p);
+                            if(havePrev){ push(prevE,col); push(pE,col); ++funnelSegCount_; }
+                            prevE=pE; havePrev=true;
+                        }
+                    }
+                }
+            }
+        }
+        funnelCount_ = static_cast<int>(verts.size()) / 7 - funnelFirst_;
+    }
+
     glBindVertexArray(vao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts.size() * sizeof(float)),
@@ -477,7 +534,7 @@ void MagnetosphereLayer::rebuild() {
 void MagnetosphereLayer::render(const glm::mat4& view, const glm::mat4& projection) {
     if (!visible_) return;
     if (dirty_) rebuild();
-    if (ringCount_ == 0 && merCount_ == 0 && dipCount_ == 0 && v2Count_ == 0) return;
+    if (ringCount_ == 0 && merCount_ == 0 && dipCount_ == 0 && v2Count_ == 0 && funnelCount_ == 0) return;
 
     const bool useThick = thickLines_ && thickShader_ != 0;
     const GLuint prog = useThick ? thickShader_ : shader_;
@@ -494,6 +551,7 @@ void MagnetosphereLayer::render(const glm::mat4& view, const glm::mat4& projecti
     if (merCount_ > 0) glDrawArrays(GL_LINES, merFirst_, merCount_);
     if (dipCount_ > 0) glDrawArrays(GL_LINES, dipFirst_, dipCount_);
     if (v2Count_ > 0) glDrawArrays(GL_LINES, v2First_, v2Count_);
+    if (funnelCount_ > 0) glDrawArrays(GL_LINES, funnelFirst_, funnelCount_);
     glBindVertexArray(0);
 }
 
@@ -508,6 +566,7 @@ void MagnetosphereLayer::destroy() {
     dipFirst_ = dipCount_ = 0;
     v2First_ = v2Count_ = 0;
     v2ClosedCount_ = v2SepCount_ = 0;
+    funnelFirst_ = funnelCount_ = funnelSegCount_ = 0;
     keyValid_ = false;
     dirty_ = true;
 }
