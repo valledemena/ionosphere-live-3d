@@ -91,6 +91,7 @@ public:
         rng_.a = seed;
         for (int i = 0; i < kCount; ++i) { respawn(i); captured_[i] = false; tested_[i] = false;
             testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
+            testedMouthDN_[i] = -1.0f; testedMouthDS_[i] = -1.0f;
             footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
     }
 
@@ -106,6 +107,7 @@ public:
                 testedMlat_[i] = 0.0f;
                 testedMlt_[i] = 0.0f;
                 testedInWindow_[i] = false;
+                testedMouthDN_[i] = -1.0f; testedMouthDS_[i] = -1.0f;
                 footMeas_[i] = false;
                 footRes_[i] = swt::FootResult{};
             }
@@ -138,6 +140,9 @@ public:
     const float* testedMlats() const { return testedMlat_; }
     const float* testedMlts() const { return testedMlt_; }
     const bool* testedInWindows() const { return testedInWindow_; }
+    // DW.74-DC-P1 obs: distancia 3D mundo a boca N/S declarada (R0*footDir), -1 si no testeada/no valida.
+    float testedMouthDistN(int i) const { return (i>=0 && i<kCount && tested_[i]) ? testedMouthDN_[i] : -1.0f; }
+    float testedMouthDistS(int i) const { return (i>=0 && i<kCount && tested_[i]) ? testedMouthDS_[i] : -1.0f; }
 
     // DW.69-P2: transporte campo-alineado. Flag OFF por defecto; OFF no
     // cambia el rio ni la RNG (byte-id). Con ON solo se calculan pies
@@ -258,9 +263,18 @@ public:
                 testedInWindow_[i] = (pMlt >= 12.0f - half - cusp::kMltTolH) &&
                                (pMlt <= 12.0f + half + cusp::kMltTolH) &&
                                (std::fabs(pMlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
+                // DW.74-DC-P1 obs: boca declarada = footDir(Lambda_c, MLT12)*r0 (aprox geom, no medida).
+                const float r0m = shuemath::r0(bzNT, dp);
+                if (std::isfinite(r0m) && r0m > 0.0f) {
+                    const glm::vec3 mN = cusp::footPoint(cusp::cuspCenterMlat(bzNT), frame, sunDir_) * r0m;
+                    const glm::vec3 mS = cusp::footPoint(-cusp::cuspCenterMlat(bzNT), frame, sunDir_) * r0m;
+                    testedMouthDN_[i] = glm::length(pn - mN);
+                    testedMouthDS_[i] = glm::length(pn - mS);
+                } else { testedMouthDN_[i] = -1.0f; testedMouthDS_[i] = -1.0f; }
             }
             if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false;
                        testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
+                       testedMouthDN_[i] = -1.0f; testedMouthDS_[i] = -1.0f;
                        footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
         }
         if (fieldAligned_ && cuspEnabled_) computeFootprints(speedKms);
@@ -324,6 +338,8 @@ private:
     float testedMlat_[kCount] = {};
     float testedMlt_[kCount] = {};
     bool testedInWindow_[kCount] = {};
+    float testedMouthDN_[kCount];  // DW.74-DC-P1 obs, -1 no testeada
+    float testedMouthDS_[kCount];
     Mulberry32 rng_;
     bool cuspEnabled_ = false;
     glm::vec3 sunDir_ = glm::vec3(1.0f, 0.0f, 0.0f);
