@@ -400,18 +400,22 @@ void MagnetosphereLayer::rebuild() {
     // ---- 3. DW.87 PR2: l?neas campo v2 (dipolo + B_eff uniforme, modelo) ----
     v2First_ = static_cast<int>(verts.size()) / 7;
     v2Count_ = 0;
+    v2ClosedCount_ = 0;
+    v2SepCount_ = 0;
     if (fieldLineV2_) {
         const glm::vec3 mTierra = dipoleMoment();
         const glm::dvec3 mD(mTierra.x, mTierra.y, mTierra.z);
         const glm::dvec3 sunD(sun_.x, sun_.y, sun_.z);
         const swt::Frame smF = swt::smFrameTierra(mD, sunD);
-        const double bEff = flmodel::bEff_nT(bzNT_, dp, 1.0); // C=1 declarado, norte (+z)
+        // DW.87 PR3: B_eff sur (-z_SM, C=-1), separatriz/cuspide declarada por modelo.
+        const double bEff = flmodel::bEff_nT(bzNT_, dp, -1.0); // C=-1 declarado, sur (-z)
         flmodel::TraceOpts to; to.ds = 0.08; to.maxSteps = 2500; to.rMin = 1.02; to.rMax = 20.0; to.xTail = -35.0;
         const int NS = 32;
-        const glm::vec4 v2Col(1.0f, 0.62f, 0.20f, 0.55f); // naranja, declarado
+        const glm::vec4 colClosed(1.0f, 0.62f, 0.20f, 0.55f);   // naranja: cerrada (modelo)
+        const glm::vec4 colSep(0.35f, 0.85f, 1.0f, 0.60f);      // cian: separatriz/modelo no-cerrada
         // Semillas fijas declaradas: anillos de latitud en varios radios, noon/midnight meridianos
         const float latsDeg[] = {60.f,70.f,75.f,80.f,-60.f,-70.f,-75.f,-80.f};
-        const float rs[] = {3.0f, 5.0f, 7.0f};
+        const float rs[] = {3.0f, 5.0f, 7.0f, 9.0f, 11.0f, 13.0f, 15.0f};
         for (float latD : latsDeg) {
             for (float rSeed : rs) {
                 const float la = glm::radians(latD);
@@ -423,6 +427,10 @@ void MagnetosphereLayer::rebuild() {
                     glm::dvec3 seedSm(sx, 0.0, sz);
                     auto tr = flmodel::traceFieldLine(seedSm, bEff, to);
                     if (!tr.ok || tr.pointsSm.size() < 2) continue;
+                    const bool separatrixLike = !tr.closed &&
+                        (tr.hitNeutral || tr.openTail || tr.hitTail || tr.hitOuter);
+                    const glm::vec4 v2Col = separatrixLike ? colSep : colClosed;
+                    if (separatrixLike) ++v2SepCount_; else ++v2ClosedCount_;
                     // decimate to ~NS segments max for draw budget
                     const size_t n = tr.pointsSm.size();
                     const size_t step = std::max<size_t>(1, (n-1) / NS);
@@ -494,6 +502,7 @@ void MagnetosphereLayer::destroy() {
     merFirst_ = merCount_ = 0;
     dipFirst_ = dipCount_ = 0;
     v2First_ = v2Count_ = 0;
+    v2ClosedCount_ = v2SepCount_ = 0;
     keyValid_ = false;
     dirty_ = true;
 }
