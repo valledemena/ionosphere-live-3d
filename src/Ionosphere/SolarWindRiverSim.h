@@ -174,6 +174,8 @@ public:
     bool cuspFieldLineMode() const { return cuspFieldLine_; }
     void setCuspMouthCaptureMode(bool on) { cuspMouthCapture_ = on; }
     bool cuspMouthCaptureMode() const { return cuspMouthCapture_; }
+    void setCuspMouthGuidanceMode(bool on) { cuspMouthGuidance_ = on; }
+    bool cuspMouthGuidanceMode() const { return cuspMouthGuidance_; }
     bool hasEntrySm(int i) const { return i>=0 && i<kCount && hasEntrySm_[i]; }
     glm::dvec3 entrySm(int i) const { return (i>=0 && i<kCount) ? entrySm_[i] : glm::dvec3(0.0); }
     cuspvisual::VisualPlan visualPlan(int i) const {
@@ -244,6 +246,38 @@ public:
             if (push > 1.0f) {
                 p[1] *= push;
                 p[2] *= push;
+            }
+            // DW.74-DD-P2: guiado declarado hacia boca (no MHD), solo ON, c?scara diurna.
+            if (cuspMouthGuidance_ && doCusp) {
+                const float rr = std::sqrt(p[0]*p[0]+p[1]*p[1]+p[2]*p[2]);
+                if (rr > 1e-6f && p[0] > 0.0f) {
+                    const float theta = std::acos(std::max(-1.0f, std::min(1.0f, p[0] / rr)));
+                    const float rS = shuemath::radius(theta, bzNT, dp);
+                    if (std::isfinite(rS) && rS > 0.0f && rr >= rS * 0.98f && rr <= rS * 1.30f) {
+                        const float r0m = shuemath::r0(bzNT, dp);
+                        if (std::isfinite(r0m) && r0m > 0.0f) {
+                            const glm::vec3 mNw = cusp::footPoint(cusp::cuspCenterMlat(bzNT), frame, sunDir_) * r0m;
+                            const glm::vec3 mSw = cusp::footPoint(-cusp::cuspCenterMlat(bzNT), frame, sunDir_) * r0m;
+                            const glm::mat3 invRot = glm::transpose(rot_);
+                            const glm::vec3 mN = invRot * mNw;
+                            const glm::vec3 mS = invRot * mSw;
+                            const glm::vec3 pp(p[0], p[1], p[2]);
+                            const glm::vec3 dN = mN - pp;
+                            const glm::vec3 dS = mS - pp;
+                            const glm::vec3 dT = (glm::dot(dN,dN) <= glm::dot(dS,dS)) ? dN : dS;
+                            const float dL = glm::length(dT);
+                            if (dL > 1e-6f) {
+                                const float kGuide = 0.35f; // RE/s declarado, no MHD
+                                const float stepG = std::min(kGuide * dt, 0.05f);
+                                const glm::vec3 g = (dT / dL) * stepG;
+                                p[1] += g.y;
+                                p[2] += g.z;
+                                // leve ajuste x hacia magnetopausa, clampado
+                                p[0] += std::max(-0.02f, std::min(0.02f, g.x));
+                            }
+                        }
+                    }
+                }
             }
             if (doCusp && !tested_[i] && push > 1.0f) {
                 tested_[i] = true;
@@ -395,6 +429,7 @@ private:
     bool cuspVisual_ = false;
     bool cuspFieldLine_ = false;  // DW.86 OFF by default
     bool cuspMouthCapture_ = false; // DW.74-DC-P1 PR2 OFF by default
+    bool cuspMouthGuidance_ = false; // DW.74-DD-P2 PR1 OFF by default
     bool hasEntrySm_[kCount] = {};  // DW.74-DC-P1 PR3
     glm::dvec3 entrySm_[kCount] = {};
 };
