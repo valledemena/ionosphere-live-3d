@@ -715,6 +715,20 @@ endif()
 add_test(NAME p4b_visual COMMAND test_p4b_visual)
 # 77 = NO MEDIBLE (sin GL>=4.0 / sin display): ctest lo reporta SKIP, nunca PASS.
 set_tests_properties(p4b_visual PROPERTIES SKIP_RETURN_CODE 77)
+
+# DW.87 PR2: smoke visual FBO MagnetosphereLayer fieldLineV2 (GL>=4.0 o skip 77)
+add_executable(test_dw87_pr2_smoke
+  tests/test_dw87_pr2_smoke.cpp
+  src/Ionosphere/MagnetosphereLayer.cpp
+  src/Data/IrtamGridEval.cpp
+  src/Data/IrtamCoeffParse.cpp)
+target_include_directories(test_dw87_pr2_smoke PRIVATE src libs/glad/include libs/glm)
+target_link_libraries(test_dw87_pr2_smoke PRIVATE glfw glad)
+if(WIN32)
+  target_link_libraries(test_dw87_pr2_smoke PRIVATE opengl32)
+endif()
+add_test(NAME dw87_pr2_smoke COMMAND test_dw87_pr2_smoke)
+set_tests_properties(dw87_pr2_smoke PROPERTIES SKIP_RETURN_CODE 77)
 # DW.71-P4
 add_executable(test_cusp_visual tests/test_cusp_visual.cpp)
 target_include_directories(test_cusp_visual PRIVATE src libs/glad/include libs/glm)
