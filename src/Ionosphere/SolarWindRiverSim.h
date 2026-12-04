@@ -169,6 +169,8 @@ public:
     // DW.86: trayectoria curva dipolar param?trica (modelo), no cin?tica.
     void setCuspFieldLineMode(bool on) { cuspFieldLine_ = on; }
     bool cuspFieldLineMode() const { return cuspFieldLine_; }
+    void setCuspMouthCaptureMode(bool on) { cuspMouthCapture_ = on; }
+    bool cuspMouthCaptureMode() const { return cuspMouthCapture_; }
     cuspvisual::VisualPlan visualPlan(int i) const {
         if (!cuspVisual_ || i < 0 || i >= kCount)
             return cuspvisual::VisualPlan{};
@@ -243,9 +245,8 @@ public:
                 const bool inWindow = (mlt >= 12.0f - half - cusp::kMltTolH) &&
                                       (mlt <= 12.0f + half + cusp::kMltTolH) &&
                                       (std::fabs(mlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
-                if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
                 // DW.73-P1b: registro por particula REAL (observabilidad).
-                // A-F5: partícula en sim-space -> Tierra/world antes de marco mag.
+                // A-F5: part?cula en sim-space -> Tierra/world antes de marco mag.
                 glm::vec3 pn = rot_ * glm::vec3(p[0], p[1], p[2]);
                 const float rpn = glm::length(pn);
                 float pMlat = 0.0f, pMlt = 0.0f;
@@ -265,12 +266,27 @@ public:
                                (std::fabs(pMlat - cusp::cuspCenterMlat(bzNT)) <= cusp::kMlatHalf);
                 // DW.74-DC-P1 obs: boca declarada = footDir(Lambda_c, MLT12)*r0 (aprox geom, no medida).
                 const float r0m = shuemath::r0(bzNT, dp);
+                float dN = -1.0f, dS = -1.0f;
                 if (std::isfinite(r0m) && r0m > 0.0f) {
                     const glm::vec3 mN = cusp::footPoint(cusp::cuspCenterMlat(bzNT), frame, sunDir_) * r0m;
                     const glm::vec3 mS = cusp::footPoint(-cusp::cuspCenterMlat(bzNT), frame, sunDir_) * r0m;
-                    testedMouthDN_[i] = glm::length(pn - mN);
-                    testedMouthDS_[i] = glm::length(pn - mS);
-                } else { testedMouthDN_[i] = -1.0f; testedMouthDS_[i] = -1.0f; }
+                    dN = glm::length(pn - mN);
+                    dS = glm::length(pn - mS);
+                }
+                testedMouthDN_[i] = dN;
+                testedMouthDS_[i] = dS;
+                // Captura: OFF = ventana MLT/MLAT + kFcap (legacy, byte-id). ON = kernel geom w(d).
+                if (cuspMouthCapture_) {
+                    constexpr float kMouthR = 5.0f;      // RE, declarado (obs DC-P1 PR1: near<5RE=38)
+                    constexpr float kMouthFcap = 1.0f;   // declarado, no fisico
+                    const float d = std::min(dN >= 0.0f ? dN : 1e9f, dS >= 0.0f ? dS : 1e9f);
+                    if (d <= kMouthR) {
+                        const float w = std::max(0.0f, 1.0f - d / kMouthR);
+                        if (rng_.next() < w * kMouthFcap) captured_[i] = true;
+                    }
+                } else {
+                    if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
+                }
             }
             if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false;
                        testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
@@ -353,6 +369,7 @@ private:
     bool cuspAurora_ = false;
     bool cuspVisual_ = false;
     bool cuspFieldLine_ = false;  // DW.86 OFF by default
+    bool cuspMouthCapture_ = false; // DW.74-DC-P1 PR2 OFF by default
 };
 
 }  // namespace swriver
