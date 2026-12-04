@@ -691,6 +691,10 @@ add_test(NAME dw74_dc_p1_obs COMMAND test_dw74_dc_p1_obs)
 add_executable(test_dw74_dc_p1_pr2_kernel tests/test_dw74_dc_p1_pr2_kernel.cpp)
 target_include_directories(test_dw74_dc_p1_pr2_kernel PRIVATE src libs/glad/include libs/glm)
 add_test(NAME dw74_dc_p1_pr2_kernel COMMAND test_dw74_dc_p1_pr2_kernel)
+# DW.74-DC-P1 PR3: pEntrySm en captura mouth + transporte desde entry
+add_executable(test_dw74_dc_p1_pr3_entry tests/test_dw74_dc_p1_pr3_entry.cpp)
+target_include_directories(test_dw74_dc_p1_pr3_entry PRIVATE src libs/glad/include libs/glm)
+add_test(NAME dw74_dc_p1_pr3_entry COMMAND test_dw74_dc_p1_pr3_entry)
 # DW.69-P2: transporte campo-alineado
 add_executable(test_solar_wind_transport tests/test_solar_wind_transport.cpp)
 target_include_directories(test_solar_wind_transport PRIVATE src libs/glad/include libs/glm)

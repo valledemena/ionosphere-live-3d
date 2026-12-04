@@ -92,6 +92,7 @@ public:
         for (int i = 0; i < kCount; ++i) { respawn(i); captured_[i] = false; tested_[i] = false;
             testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
             testedMouthDN_[i] = -1.0f; testedMouthDS_[i] = -1.0f;
+            hasEntrySm_[i] = false; entrySm_[i] = glm::dvec3(0.0);
             footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
     }
 
@@ -108,6 +109,7 @@ public:
                 testedMlt_[i] = 0.0f;
                 testedInWindow_[i] = false;
                 testedMouthDN_[i] = -1.0f; testedMouthDS_[i] = -1.0f;
+                hasEntrySm_[i] = false; entrySm_[i] = glm::dvec3(0.0);
                 footMeas_[i] = false;
                 footRes_[i] = swt::FootResult{};
             }
@@ -161,6 +163,7 @@ public:
     }
     bool footprintMeasurable(int i) const { return i >= 0 && i < kCount && footMeas_[i]; }
     const glm::vec3* footprints() const { return foot_; }
+    const swt::FootResult& footResult(int i) const { static const swt::FootResult kEmpty{}; return (i>=0&&i<kCount)?footRes_[i]:kEmpty; }
 
     // DW.71-P4: presentacion visual opcional. Flag OFF por defecto; no
     // dibuja; no cambia el rio ni la RNG; no PASS visual; no toca OVATION.
@@ -171,6 +174,8 @@ public:
     bool cuspFieldLineMode() const { return cuspFieldLine_; }
     void setCuspMouthCaptureMode(bool on) { cuspMouthCapture_ = on; }
     bool cuspMouthCaptureMode() const { return cuspMouthCapture_; }
+    bool hasEntrySm(int i) const { return i>=0 && i<kCount && hasEntrySm_[i]; }
+    glm::dvec3 entrySm(int i) const { return (i>=0 && i<kCount) ? entrySm_[i] : glm::dvec3(0.0); }
     cuspvisual::VisualPlan visualPlan(int i) const {
         if (!cuspVisual_ || i < 0 || i >= kCount)
             return cuspvisual::VisualPlan{};
@@ -207,9 +212,14 @@ public:
         const swt::Frame f = swt::smFrameTierra(
             glm::dvec3(mf.m.x, mf.m.y, mf.m.z),
             glm::dvec3(sunDir_.x, sunDir_.y, sunDir_.z));
-        const float* p = &pos_[i * 3];
-        const glm::dvec3 pWorld = glm::dvec3(rot_ * glm::vec3(p[0], p[1], p[2]));
-        const glm::dvec3 pSm = swt::toFrame(f, pWorld);
+        glm::dvec3 pSm;
+        if (cuspMouthCapture_ && hasEntrySm_[i]) {
+            pSm = entrySm_[i];
+        } else {
+            const float* p = &pos_[i * 3];
+            const glm::dvec3 pWorld = glm::dvec3(rot_ * glm::vec3(p[0], p[1], p[2]));
+            pSm = swt::toFrame(f, pWorld);
+        }
         swt::FieldLineSample fl = swt::sampleDipoleFieldLine(pSm, footRes_[i].footSm, footRes_[i].L, segments);
         if (!fl.measurable) return out;
         out.reserve(fl.pointsSm.size());
@@ -282,7 +292,15 @@ public:
                     const float d = std::min(dN >= 0.0f ? dN : 1e9f, dS >= 0.0f ? dS : 1e9f);
                     if (d <= kMouthR) {
                         const float w = std::max(0.0f, 1.0f - d / kMouthR);
-                        if (rng_.next() < w * kMouthFcap) captured_[i] = true;
+                        if (rng_.next() < w * kMouthFcap) {
+                            captured_[i] = true;
+                            // DW.74-DC-P1 PR3: guardar pEntrySm en captura mouth (declarado).
+                            const swt::Frame fsm = swt::smFrameTierra(
+                                glm::dvec3(frame.m.x, frame.m.y, frame.m.z),
+                                glm::dvec3(sunDir_.x, sunDir_.y, sunDir_.z));
+                            entrySm_[i] = swt::toFrame(fsm, glm::dvec3(pn.x, pn.y, pn.z));
+                            hasEntrySm_[i] = true;
+                        }
                     }
                 } else {
                     if (inWindow && rng_.next() < cusp::kFcap) captured_[i] = true;
@@ -291,6 +309,7 @@ public:
             if (p[0] < kRecycleX) { respawn(i); captured_[i] = false; tested_[i] = false;
                        testedMlat_[i] = 0.0f; testedMlt_[i] = 0.0f; testedInWindow_[i] = false;
                        testedMouthDN_[i] = -1.0f; testedMouthDS_[i] = -1.0f;
+                       hasEntrySm_[i] = false; entrySm_[i] = glm::dvec3(0.0);
                        footMeas_[i] = false; footRes_[i] = swt::FootResult{}; }
         }
         if (fieldAligned_ && cuspEnabled_) computeFootprints(speedKms);
@@ -306,10 +325,16 @@ public:
         for (int i = 0; i < kCount; ++i) {
             footMeas_[i] = false; footRes_[i] = swt::FootResult{};
             if (!captured_[i]) continue;
-            const float* p = &pos_[i * 3];
-            // A-F5: sim-space -> world/Tierra antes de toFrame(SM).
-            const glm::dvec3 pWorld = glm::dvec3(rot_ * glm::vec3(p[0], p[1], p[2]));
-            glm::dvec3 pSm = swt::toFrame(f, pWorld);
+            glm::dvec3 pSm;
+            if (cuspMouthCapture_ && hasEntrySm_[i]) {
+                // DW.74-DC-P1 PR3: transporte desde pEntrySm (declarado, D6: dipolo puro ~85? posible).
+                pSm = entrySm_[i];
+            } else {
+                const float* p = &pos_[i * 3];
+                // A-F5: sim-space -> world/Tierra antes de toFrame(SM).
+                const glm::dvec3 pWorld = glm::dvec3(rot_ * glm::vec3(p[0], p[1], p[2]));
+                pSm = swt::toFrame(f, pWorld);
+            }
             // velocidad real; la exageracion visual x60 del rio no se usa en P2.
             // C3 verificador: v_entry real = speedKms; fixture pure-test=400;
             // no se reclama end-to-end sin pre-registro; energia conservada declarada.
@@ -370,6 +395,8 @@ private:
     bool cuspVisual_ = false;
     bool cuspFieldLine_ = false;  // DW.86 OFF by default
     bool cuspMouthCapture_ = false; // DW.74-DC-P1 PR2 OFF by default
+    bool hasEntrySm_[kCount] = {};  // DW.74-DC-P1 PR3
+    glm::dvec3 entrySm_[kCount] = {};
 };
 
 }  // namespace swriver
