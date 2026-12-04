@@ -413,18 +413,23 @@ void MagnetosphereLayer::rebuild() {
         const int NS = 32;
         const glm::vec4 colClosed(1.0f, 0.62f, 0.20f, 0.55f);   // naranja: cerrada (modelo)
         const glm::vec4 colSep(0.35f, 0.85f, 1.0f, 0.60f);      // cian: separatriz/modelo no-cerrada
-        // Semillas fijas declaradas: anillos de latitud en varios radios, noon/midnight meridianos
+        // Semillas fijas declaradas: anillos de latitud en varios radios, 4 meridianos SM
         const float latsDeg[] = {60.f,70.f,75.f,80.f,-60.f,-70.f,-75.f,-80.f};
         const float rs[] = {3.0f, 5.0f, 7.0f, 9.0f, 11.0f, 13.0f, 15.0f};
         for (float latD : latsDeg) {
             for (float rSeed : rs) {
                 const float la = glm::radians(latD);
                 const double c = std::cos((double)la), s = std::sin((double)la);
-                // dos meridianos SM: noon (+x) y midnight (-x)
-                for (int mer = 0; mer < 2; ++mer) {
-                    const double sx = (mer==0?1.0:-1.0) * c * (double)rSeed;
+                // DW.87 PR4: 4 meridianos SM: noon(+x), midnight(-x), dawn(+y), dusk(-y)
+                for (int mer = 0; mer < 4; ++mer) {
+                    const double rc = c * (double)rSeed;
+                    double sx = 0.0, sy = 0.0;
+                    if (mer == 0) sx = rc;
+                    else if (mer == 1) sx = -rc;
+                    else if (mer == 2) sy = rc;
+                    else sy = -rc;
                     const double sz = s * (double)rSeed;
-                    glm::dvec3 seedSm(sx, 0.0, sz);
+                    glm::dvec3 seedSm(sx, sy, sz);
                     auto tr = flmodel::traceFieldLine(seedSm, bEff, to);
                     if (!tr.ok || tr.pointsSm.size() < 2) continue;
                     const bool separatrixLike = !tr.closed &&
