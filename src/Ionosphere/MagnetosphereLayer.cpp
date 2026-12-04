@@ -2,6 +2,8 @@
 #include "Utils/IgrfDipole.h"
 #include "Data/ShueMath.h"
 #include "Data/IrtamGridEval.h"   // DW.21: IGRF-14 completo (NMAX=13)
+#include "Utils/FieldLineModel.h" // DW.87 PR2: modelo campo v2 (puro)
+#include "Utils/SolarWindTransport.h" // DW.87 PR2: smFrameTierra/fromFrame
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <cmath>
@@ -165,6 +167,14 @@ void MagnetosphereLayer::setThickLines(bool v) {
 }
 
 bool MagnetosphereLayer::thickLines() const { return thickLines_; }
+
+void MagnetosphereLayer::setFieldLineV2(bool v) {
+    if (fieldLineV2_ == v) return;
+    fieldLineV2_ = v;
+    dirty_ = true;
+}
+
+bool MagnetosphereLayer::fieldLineV2() const { return fieldLineV2_; }
 
 void MagnetosphereLayer::setVisible(bool v) {
     if (v == visible_) return;
@@ -387,6 +397,56 @@ void MagnetosphereLayer::rebuild() {
     }
     dipCount_ = static_cast<int>(verts.size()) / 7 - dipFirst_;
 
+    // ---- 3. DW.87 PR2: l?neas campo v2 (dipolo + B_eff uniforme, modelo) ----
+    v2First_ = static_cast<int>(verts.size()) / 7;
+    v2Count_ = 0;
+    if (fieldLineV2_) {
+        const glm::vec3 mTierra = dipoleMoment();
+        const glm::dvec3 mD(mTierra.x, mTierra.y, mTierra.z);
+        const glm::dvec3 sunD(sun_.x, sun_.y, sun_.z);
+        const swt::Frame smF = swt::smFrameTierra(mD, sunD);
+        const double bEff = flmodel::bEff_nT(bzNT_, dp, 1.0); // C=1 declarado, norte (+z)
+        flmodel::TraceOpts to; to.ds = 0.08; to.maxSteps = 2500; to.rMin = 1.02; to.rMax = 20.0; to.xTail = -35.0;
+        const int NS = 32;
+        const glm::vec4 v2Col(1.0f, 0.62f, 0.20f, 0.55f); // naranja, declarado
+        // Semillas fijas declaradas: anillos de latitud en varios radios, noon/midnight meridianos
+        const float latsDeg[] = {60.f,70.f,75.f,80.f,-60.f,-70.f,-75.f,-80.f};
+        const float rs[] = {3.0f, 5.0f, 7.0f};
+        for (float latD : latsDeg) {
+            for (float rSeed : rs) {
+                const float la = glm::radians(latD);
+                const double c = std::cos((double)la), s = std::sin((double)la);
+                // dos meridianos SM: noon (+x) y midnight (-x)
+                for (int mer = 0; mer < 2; ++mer) {
+                    const double sx = (mer==0?1.0:-1.0) * c * (double)rSeed;
+                    const double sz = s * (double)rSeed;
+                    glm::dvec3 seedSm(sx, 0.0, sz);
+                    auto tr = flmodel::traceFieldLine(seedSm, bEff, to);
+                    if (!tr.ok || tr.pointsSm.size() < 2) continue;
+                    // decimate to ~NS segments max for draw budget
+                    const size_t n = tr.pointsSm.size();
+                    const size_t step = std::max<size_t>(1, (n-1) / NS);
+                    glm::vec3 prevE(0.0f);
+                    bool havePrev = false;
+                    for (size_t i = 0; i < n; i += step) {
+                        const glm::dvec3 pT = swt::fromFrame(smF, tr.pointsSm[i]);
+                        if (!std::isfinite(pT.x) || !std::isfinite(pT.y) || !std::isfinite(pT.z)) { havePrev=false; continue; }
+                        const glm::vec3 pE = glm::vec3((float)-pT.x, (float)pT.y, (float)-pT.z) * kEarthRadiusUnits;
+                        if (havePrev) { push(prevE, v2Col); push(pE, v2Col); }
+                        prevE = pE; havePrev = true;
+                    }
+                    // ensure last point
+                    const glm::dvec3 pT = swt::fromFrame(smF, tr.pointsSm.back());
+                    if (std::isfinite(pT.x) && std::isfinite(pT.y) && std::isfinite(pT.z)) {
+                        const glm::vec3 pE = glm::vec3((float)-pT.x, (float)pT.y, (float)-pT.z) * kEarthRadiusUnits;
+                        if (havePrev) { push(prevE, v2Col); push(pE, v2Col); }
+                    }
+                }
+            }
+        }
+        v2Count_ = static_cast<int>(verts.size()) / 7 - v2First_;
+    }
+
     glBindVertexArray(vao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts.size() * sizeof(float)),
@@ -404,7 +464,7 @@ void MagnetosphereLayer::rebuild() {
 void MagnetosphereLayer::render(const glm::mat4& view, const glm::mat4& projection) {
     if (!visible_) return;
     if (dirty_) rebuild();
-    if (ringCount_ == 0 && merCount_ == 0 && dipCount_ == 0) return;
+    if (ringCount_ == 0 && merCount_ == 0 && dipCount_ == 0 && v2Count_ == 0) return;
 
     const bool useThick = thickLines_ && thickShader_ != 0;
     const GLuint prog = useThick ? thickShader_ : shader_;
@@ -420,6 +480,7 @@ void MagnetosphereLayer::render(const glm::mat4& view, const glm::mat4& projecti
     if (ringCount_ > 0) glDrawArrays(GL_LINES, ringFirst_, ringCount_);
     if (merCount_ > 0) glDrawArrays(GL_LINES, merFirst_, merCount_);
     if (dipCount_ > 0) glDrawArrays(GL_LINES, dipFirst_, dipCount_);
+    if (v2Count_ > 0) glDrawArrays(GL_LINES, v2First_, v2Count_);
     glBindVertexArray(0);
 }
 
@@ -432,6 +493,7 @@ void MagnetosphereLayer::destroy() {
     ringFirst_ = ringCount_ = 0;
     merFirst_ = merCount_ = 0;
     dipFirst_ = dipCount_ = 0;
+    v2First_ = v2Count_ = 0;
     keyValid_ = false;
     dirty_ = true;
 }

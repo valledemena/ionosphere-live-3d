@@ -64,6 +64,9 @@ public:
     bool visible() const;
     void setThickLines(bool v);       // DW.21: flag OFF por defecto
     bool thickLines() const;
+    void setFieldLineV2(bool v);      // DW.87 PR2: flag OFF por defecto
+    bool fieldLineV2() const;
+    int fieldLineV2Count() const { return v2Count_; }
 
     void setSolarWind(float speedKms, float densityCm3, float bzNT);  // ignora no finitos
     void setSunDirection(const glm::vec3& sunWorld);                  // ignora el vector nulo
@@ -88,9 +91,11 @@ private:
     int ringFirst_ = 0, ringCount_ = 0;
     int merFirst_ = 0, merCount_ = 0;
     int dipFirst_ = 0, dipCount_ = 0;
+    int v2First_ = 0, v2Count_ = 0;
 
     bool visible_ = false;
     bool thickLines_ = false;
+    bool fieldLineV2_ = false;   // DW.87 PR2 OFF por defecto
     bool dirty_ = true;
 
     float speedKms_ = 400.0f;               // km/s
