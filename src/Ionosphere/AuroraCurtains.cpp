@@ -107,7 +107,16 @@ void AuroraCurtains::updateFromGrid(const GridData& grid) {
     gridMax_ = 0.0f;
     activeCells_ = 0;
     if (!grid.valid || grid.width <= 0 || grid.height <= 0 ||
-        (int)grid.values.size() < grid.width * grid.height) return;
+        (int)grid.values.size() < grid.width * grid.height) {
+        // A2: dato inv?lido/vac?o => limpiar estado y no dejar curtains stale.
+        curtainCount_ = 0;
+        if (vbo_ != 0) {
+            glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+            glBufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+        }
+        return;
+    }
 
     gridMax_ = *std::max_element(grid.values.begin(), grid.values.end());
     std::vector<float> verts;
