@@ -99,6 +99,57 @@ int main() {
         check_bool("truncado -> false", !loadFrame(d + "/tec_2.bin", g));
     }
 
+    std::printf("--- A6: epoch robustez (NaN/inf/futuro/replace) ---\n");
+    {
+        const double now = 1790000000.0;
+        check_bool("isFresh epoch NaN => false", !isFresh(NAN, now, 72.0));
+        check_bool("isFresh epoch inf => false", !isFresh(INFINITY, now, 72.0));
+        check_bool("isFresh now NaN => false", !isFresh(now - 10.0, NAN, 72.0));
+        check_bool("isFresh maxAge NaN => false", !isFresh(now - 10.0, now, NAN));
+        check_bool("isFresh futuro lejano => false", !isFresh(now + 3600.0, now, 72.0));
+        check_bool("isFresh futuro pequeno skew => true", isFresh(now + 60.0, now, 72.0));
+        check_bool("isFresh viejo => false", !isFresh(now - 73.0 * 3600.0, now, 72.0));
+        check_bool("isFresh valido => true", isFresh(now - 3600.0, now, 72.0));
+
+        std::string d = freshDir("a6");
+        Frame badNan = makeFrame(1789000000.0, 2, 2);
+        badNan.epoch = NAN;
+        check_bool("saveFrame rechaza epoch NaN", !saveFrame(d, badNan));
+        Frame badInf = makeFrame(1789000000.0, 2, 2);
+        badInf.epoch = INFINITY;
+        check_bool("saveFrame rechaza epoch inf", !saveFrame(d, badInf));
+
+        // Frame existente: saveFrame debe reemplazar (caso Windows rename-no-replace).
+        Frame f1 = makeFrame(1789000100.0, 2, 2);
+        f1.v[0] = 1.0f;
+        check_bool("saveFrame inicial ok", saveFrame(d, f1));
+        Frame f2 = makeFrame(1789000100.0, 2, 2);
+        f2.v[0] = 42.0f;
+        check_bool("saveFrame overwrite ok", saveFrame(d, f2));
+        Frame got;
+        check_bool("load overwrite ok", loadFrame(d + "/tec_1789000100.bin", got));
+        check_bool("overwrite conserva nuevo valor", got.v.size() > 0 && got.v[0] == 42.0f);
+
+        // readAll/loadFrame rechaza epoch NaN en disco.
+        ensureDir(d);
+        {
+            FILE* fp = std::fopen((d + "/tec_nan.bin").c_str(), "wb");
+            uint32_t m = kMagic, ver = kVersion;
+            double epoch = NAN;
+            int32_t w = 2, h = 2;
+            std::fwrite(&m, 4, 1, fp);
+            std::fwrite(&ver, 4, 1, fp);
+            std::fwrite(&epoch, 8, 1, fp);
+            std::fwrite(&w, 4, 1, fp);
+            std::fwrite(&h, 4, 1, fp);
+            float vals[4] = {1,2,3,4};
+            std::fwrite(vals, 4, 4, fp);
+            std::fclose(fp);
+        }
+        Frame nanOut;
+        check_bool("loadFrame rechaza epoch NaN en disco", !loadFrame(d + "/tec_nan.bin", nanOut));
+    }
+
     std::printf("--- M10a: cap 432 + heal + orden ---\n");
     {
         std::string d = freshDir("cap");
