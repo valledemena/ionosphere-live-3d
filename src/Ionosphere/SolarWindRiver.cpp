@@ -81,16 +81,34 @@ float h1(uint x) {
     x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
     return float(x) / 4294967296.0;
 }
+bool finite3(vec3 v) {
+    return !(isnan(v.x) || isnan(v.y) || isnan(v.z) ||
+             isinf(v.x) || isinf(v.y) || isinf(v.z));
+}
 void main() {
     vec3 p = aPos;
+    if (!finite3(p) || isnan(u_dist) || isinf(u_dist) ||
+        isnan(u_r0) || isnan(u_alpha) || isnan(u_clearance) ||
+        isinf(u_r0) || isinf(u_alpha) || isinf(u_clearance) ||
+        !(u_r0 > 0.0) || !(u_clearance > 0.0)) {
+        vPos = aPos;
+        return;
+    }
     p.x -= u_dist;
     float r = length(p);
-    if (r > 1e-6) {
+    if (r > 1e-6 && !isnan(r) && !isinf(r)) {
         float c = clamp(p.x / r, -1.0, 1.0);
-        // u_r0/u_alpha vienen de shuemath::r0() y shuemath::alpha() en CPU:
-        // NO hay copia de coeficientes Shue en este shader (nota 1 del veredicto).
-        float rmp = u_r0 * pow(2.0 / (1.0 + c), u_alpha) * u_clearance;
-        if (r < rmp) p.yz *= rmp / r;
+        float denom = 1.0 + c;
+        // Singularidad cola (c -> -1): no empujar.
+        if (denom > 1e-4 && !isnan(c) && !isinf(c)) {
+            float rmp = u_r0 * pow(2.0 / denom, u_alpha) * u_clearance;
+            if (!isnan(rmp) && !isinf(rmp) && rmp > 0.0 && r < rmp) {
+                float scale = rmp / r;
+                if (!isnan(scale) && !isinf(scale)) {
+                    p.yz *= scale;
+                }
+            }
+        }
     }
     if (p.x < -28.0) {
         uint s = uint(gl_VertexID) * 3u + uint(u_frame) * 7919u;
@@ -375,11 +393,13 @@ void SolarWindRiver::setTransformFeedback(bool v) {
 void SolarWindRiver::stepTf(float dt) {
     if (!tfProg_ || dt <= 0.0f || speedKms_ <= 0.0f) return;
     const float dist = swriver::stepLength(dt, speedKms_);   // MISMO x60 declarado
-    if (dist <= 0.0f) return;
+    if (!(dist > 0.0f) || !std::isfinite(dist)) return;
     const float dp = shuemath::dynamicPressure(densityCm3_, speedKms_);
     // Unica fuente de los coeficientes: ShueMath.h (sin copia en GLSL).
     const float sr0 = shuemath::r0(bzNT_, dp);
     const float sal = shuemath::alpha(bzNT_, dp);
+    // A3: no despachar TF con coeficientes inv?lidos (evita contaminar buffer).
+    if (!std::isfinite(dp) || !std::isfinite(sr0) || !std::isfinite(sal) || !(sr0 > 0.0f)) return;
     const int cur = tfCur_, next = 1 - cur;
     glUseProgram(tfProg_);
     glUniform1f(glGetUniformLocation(tfProg_, "u_dist"), dist);
