@@ -1,10 +1,11 @@
 #include "AuroraAdapter.h"
 #include <curl/curl.h>
-#include <cstdio>
-#include <cmath>
-#include <cctype>
-#include <cstdlib>
 #include <algorithm>
+#include <cctype>
+#include <cerrno>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 #define OVATION_URL "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json"
 
@@ -14,23 +15,36 @@ static void skipWsCl(const std::string& s, size_t& i) {
                             s[i] == '[' || s[i] == ']')) i++;
 }
 
-static double readNumber(const std::string& s, size_t& i) {
+static bool readNumber(const std::string& s, size_t& i, double& out) {
     skipWsCl(s, i);
-    size_t start = i;
-    while (i < s.size() && (isdigit((unsigned char)s[i]) || s[i] == '.' ||
-                            s[i] == '-' || s[i] == '+' || s[i] == 'e' || s[i] == 'E')) i++;
-    if (i == start) return 0.0;
-    return atof(s.substr(start, i - start).c_str());
+    const char* begin = s.c_str() + i;
+    errno = 0;
+    char* end = nullptr;
+    const double v = std::strtod(begin, &end);
+    if (end == begin || errno == ERANGE || !std::isfinite(v)) return false;
+    i += static_cast<size_t>(end - begin);
+    out = v;
+    return true;
 }
 
 static double isoToEpoch(const std::string& t) {
     if (t.size() < 19) return 0.0;
-    int Y  = atoi(t.substr(0, 4).c_str());
-    int Mo = atoi(t.substr(5, 2).c_str());
-    int D  = atoi(t.substr(8, 2).c_str());
-    int H  = atoi(t.substr(11, 2).c_str());
-    int Mi = atoi(t.substr(14, 2).c_str());
-    int S  = atoi(t.substr(17, 2).c_str());
+    auto isNum = [&](size_t pos, size_t n) {
+        if (pos + n > t.size()) return false;
+        for (size_t k = 0; k < n; ++k) if (!std::isdigit((unsigned char)t[pos + k])) return false;
+        return true;
+    };
+    if (!isNum(0,4) || t[4] != '-' || !isNum(5,2) || t[7] != '-' || !isNum(8,2) ||
+        t[10] != 'T' || !isNum(11,2) || t[13] != ':' || !isNum(14,2) || t[16] != ':' || !isNum(17,2))
+        return 0.0;
+    const int Y  = std::atoi(t.substr(0, 4).c_str());
+    const int Mo = std::atoi(t.substr(5, 2).c_str());
+    const int D  = std::atoi(t.substr(8, 2).c_str());
+    const int H  = std::atoi(t.substr(11, 2).c_str());
+    const int Mi = std::atoi(t.substr(14, 2).c_str());
+    const int S  = std::atoi(t.substr(17, 2).c_str());
+    if (Mo < 1 || Mo > 12 || D < 1 || D > 31 || H < 0 || H > 23 || Mi < 0 || Mi > 59 || S < 0 || S > 60)
+        return 0.0;
     auto daysFromCivil = [](int y, int m, int d) -> long long {
         y -= m <= 2;
         long long era = (y >= 0 ? y : y - 399) / 400;
@@ -112,29 +126,35 @@ bool AuroraAdapter::parseOvation(const std::string& json, double utc) {
         while (j < json.size() && (json[j] == ' ' || json[j] == '\n' || json[j] == '\r' || json[j] == '\t')) j++;
         if (j >= json.size()) break;
         if (json[j] == '[') { pos = i; continue; }
-        double lon = readNumber(json, i);
+        double lon = 0.0;
+        if (!readNumber(json, i, lon)) { pos = i; continue; }
         // Tras el primer numero debe venir ',' (triplete) y no ']' (cierre).
         size_t k = i;
         while (k < json.size() && (json[k] == ' ' || json[k] == '\n' || json[k] == '\r' || json[k] == '\t')) k++;
         if (k >= json.size() || json[k] != ',') { pos = i; continue; }
-        double lat = readNumber(json, i);
-        double val = readNumber(json, i);
+        double lat = 0.0;
+        double val = 0.0;
+        if (!readNumber(json, i, lat)) { pos = i; continue; }
+        if (!readNumber(json, i, val)) { pos = i; continue; }
         pos = i;
 
+        if (!std::isfinite(lon) || !std::isfinite(lat) || !std::isfinite(val)) continue;
         if (lon < 0.0 || lon > 360.0 || lat < -90.0 || lat > 90.0) continue;
-        double lonE = (lon > 180.0) ? lon - 360.0 : lon;  // 0..360 -> -180..180
+        if (val < 0.0) val = 0.0;
+        const double lonE = (lon > 180.0) ? lon - 360.0 : lon;  // 0..360 -> -180..180
         int lonIdx = (int)floor((lonE + 180.0) / 5.0);
         int latIdx = (int)floor((lat + 90.0) / 2.5);
         lonIdx = std::max(0, std::min(gridW_ - 1, lonIdx));
         latIdx = std::max(0, std::min(gridH_ - 1, latIdx));
-        int idx = latIdx * gridW_ + lonIdx;
-        if (val > grid_.values[idx]) grid_.values[idx] = (float)val;  // max: borde nitido
+        const int idx = latIdx * gridW_ + lonIdx;
+        if ((float)val > grid_.values[idx]) grid_.values[idx] = (float)val;  // max: borde nitido
         hits[idx]++;
         n++;
     }
     if (n == 0) { error_ = "sin tripletes"; return false; }
 
-    grid_.timestamp = (ts > 0.0) ? ts : utc;
+    const double tsSafe = (std::isfinite(ts) && ts > 0.0) ? ts : ((std::isfinite(utc) && utc > 0.0) ? utc : 0.0);
+    grid_.timestamp = tsSafe;
     grid_.valid = true;
     return true;
 }
