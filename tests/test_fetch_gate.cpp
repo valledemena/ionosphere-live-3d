@@ -204,6 +204,11 @@ int main() {
         const auto r429 = fetchgate::classify(429, 0, 120.0);
         check_bool("429 bloquea", r429.block);
         check_near("429 conserva Retry-After", r429.retryAfterSec, 120.0);
+        const auto r429no = fetchgate::classify(429, 0, 0.0);
+        check_bool("429 sin Retry-After bloquea", r429no.block);
+        check_near("429 sin Retry-After conserva 0", r429no.retryAfterSec, 0.0);
+        const auto r429neg = fetchgate::classify(429, 0, -30.0);
+        check_bool("429 Retry-After negativo bloquea", r429neg.block);
 
         check_bool("500 bloquea", fetchgate::classify(500, 0, 0.0).block);
         check_bool("503 bloquea", fetchgate::classify(503, 0, 0.0).block);
@@ -231,6 +236,12 @@ int main() {
                    fetchgate::kBlockSec);
         check_near("Retry-After absurdo se acota a 24 h",
                    fetchgate::blockDurationSec(fetchgate::classify(429, 0, 1e7)), 86400.0);
+        check_near("429 sin Retry-After usa 2 h",
+                   fetchgate::blockDurationSec(fetchgate::classify(429, 0, 0.0)),
+                   fetchgate::kBlockSec);
+        check_near("Retry-After negativo usa 2 h",
+                   fetchgate::blockDurationSec(fetchgate::classify(429, 0, -30.0)),
+                   fetchgate::kBlockSec);
         check_near("503 = 2 h",
                    fetchgate::blockDurationSec(fetchgate::classify(503, 0, 0.0)),
                    fetchgate::kBlockSec);
