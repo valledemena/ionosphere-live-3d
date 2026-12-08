@@ -11,6 +11,8 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
+#include <vector>
 
 static int g_ok = 0, g_fail = 0;
 static void check_bool(const char* w, bool c) { (c ? g_ok : g_fail)++; printf("[%s] %s\n", c ? "OK":"FAIL", w); }
@@ -182,6 +184,33 @@ int main() {
         check_bool("valid last_curl", out.lastCurl == 28);
         check_bool("valid retry_fails", out.retryFails == 3);
         check_str("valid blocked_by", out.blockedBy, "host");
+    }
+
+    // B1 residual: saves concurrentes de claves distintas no se pisan
+    // (mutex in-process sobre el ciclo lectura-modificacion-escritura).
+    {
+        std::string tp = fresh();
+        std::filesystem::path pp(tp);
+        std::filesystem::create_directories(pp.parent_path());
+        const int kN = 8;
+        std::vector<std::thread> threads;
+        threads.reserve(kN);
+        for (int i = 0; i < kN; i++) {
+            threads.emplace_back([pp, i]() {
+                fetchgate::State st;
+                st.lastHttp = 300 + i;
+                fetchstate::save(pp, "k" + std::to_string(i), st);
+            });
+        }
+        for (auto& t : threads) t.join();
+        int found = 0;
+        for (int i = 0; i < kN; i++) {
+            fetchgate::State out;
+            if (fetchstate::load(pp, "k" + std::to_string(i), out) &&
+                out.lastHttp == 300 + i)
+                found++;
+        }
+        check_bool("8 saves concurrentes conservan las 8 claves", found == kN);
     }
 
     std::printf("\n%d OK, %d FAIL\n", g_ok, g_fail);
