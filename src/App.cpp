@@ -839,7 +839,12 @@ static void mouseCallback(GLFWwindow* w, double xpos, double ypos) {
 }
 
 App::App() : impl(new Impl) {}
-App::~App() { delete impl; }
+App::~App() {
+    if (impl) {
+        delete impl;
+        impl = nullptr;
+    }
+}
 
 bool App::init(int width, int height, const char* title) {
     // PRIMERA instrucction del arranque (cache configurable, Paths.h): los
@@ -7569,6 +7574,7 @@ void App::render() {
 }
 
 void App::shutdown() {
+    if (!impl) return;
     saveSettings();
     impl->shutdownRequested.store(true);
     { std::lock_guard<std::mutex> lk(impl->volMutex);
@@ -7581,6 +7587,7 @@ void App::shutdown() {
     if (impl->catalogPreloadThread.joinable()) impl->catalogPreloadThread.join();
     if (impl->irtamBackfillThread.joinable()) impl->irtamBackfillThread.join();  // M-IRTAM-F2 (P4)
     if (impl->irtamSampleThread.joinable()) impl->irtamSampleThread.join();  // M-irtam-replay-024 (M0.2)
+    // A1: destruir recursos GL con contexto vivo (antes de glfwTerminate).
     impl->tecLayer.destroy();
     impl->volumeLayer.destroy();
     impl->peakShell.destroy();
@@ -7600,17 +7607,27 @@ void App::shutdown() {
     impl->whistlers.destroy();
     impl->satLayer.destroy();
     impl->auroraLayer.destroy();
+    impl->auroraCurtains.destroy();
+    impl->swRiver.destroy();
+    impl->helio.destroy();
+    impl->helioProbes.destroy();
     impl->hfTrace.destroy();
     impl->solarPanel.shutdown();   // Lote 4B: texturas propias, contexto vivo
 
-    if (impl->quadVAO) glDeleteVertexArrays(1, &impl->quadVAO);
-    if (impl->quadVBO) glDeleteBuffers(1, &impl->quadVBO);
+    if (impl->quadVAO) { glDeleteVertexArrays(1, &impl->quadVAO); impl->quadVAO = 0; }
+    if (impl->quadVBO) { glDeleteBuffers(1, &impl->quadVBO); impl->quadVBO = 0; }
+    impl->sceneFBO.destroy();
+    impl->limbFBO.destroy();
+    for (auto& fb : impl->bloomFBO) fb.destroy();
+    for (auto& fb : impl->bloomMipFBO) fb.destroy();
+    impl->compFBO.destroy();
+    for (auto& fb : impl->histFBO) fb.destroy();
 
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
 
-    if (window) glfwDestroyWindow(window);
+    if (window) { glfwDestroyWindow(window); window = nullptr; }
     glfwTerminate();
 
     delete impl;
