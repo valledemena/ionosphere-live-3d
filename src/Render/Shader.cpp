@@ -23,7 +23,11 @@ bool Shader::load(const char* vertPath, const char* fragPath) {
 bool Shader::loadFromSource(const char* vertSrc, const char* fragSrc) {
     GLuint v = compile(GL_VERTEX_SHADER, vertSrc);
     GLuint f = compile(GL_FRAGMENT_SHADER, fragSrc);
-    if (!v || !f) return false;
+    if (!v || !f) {
+        if (v) glDeleteShader(v);
+        if (f) glDeleteShader(f);
+        return false;
+    }
 
     program = glCreateProgram();
     glAttachShader(program, v);
