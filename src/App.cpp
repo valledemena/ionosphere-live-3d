@@ -126,6 +126,8 @@ struct VolumeBuild {
 };
 
 struct App::Impl {
+    // E3: ultimo texto de settings escrito (autosave solo si cambia).
+    std::string lastSavedSettings;
     // --- Bundles publicados por el hilo worker (inmutables, refcount) ---
     struct TecBundle { GridData grid; bool simulated = false; bool fromCache = false; };  // M10: badge cache
     struct IndicesBundle {
@@ -1949,6 +1951,8 @@ void main() {
     // Persistencia GUI: aplicar settings.cfg si existe (visibilidades,
     // variables, sliders, camara) y refrescar las capas en consecuencia.
     loadSettings();
+    // E3: base del autosave (no reescribir al arrancar si nada cambia).
+    impl->lastSavedSettings = serializeSettings();
     restoreTecCache();  // M10: anillo + bundle desde disco antes del worker
     restoreKc2gCache();  // FASE B (P2): historia kc2g desde disco antes del worker
     // M1: settings.cfg puede pedir otro MSAA (la carga corre tras el primer
@@ -3269,7 +3273,7 @@ std::string joinGroups(const std::vector<std::string>& keys) {
 
 }  // namespace
 
-void App::saveSettings() {
+std::string App::serializeSettings() {
         std::string out;
     out.reserve(4096);
     auto emit = [&out](const char* fmt, ...) {
@@ -3421,8 +3425,13 @@ void App::saveSettings() {
     emit("tecCacheEnabled %d\n", impl->tecCacheEnabled ? 1 : 0);   // M10
     emit("tecCacheMaxAgeH %g\n", (double)impl->tecCacheMaxAgeH);   // M10
     emit("tecDepthSlots %d\n", glotbf::kDepth72h);   // DW.17: siempre maximo
-        if (!settings::atomicWriteText(settings::settingsPath(), out)) return;
+    return out;
+}
 
+void App::saveSettings() {
+    const std::string out = serializeSettings();
+    if (!settings::atomicWriteText(settings::settingsPath(), out)) return;
+    impl->lastSavedSettings = out;
 }
 
 void App::applyCacheDirectory() {
@@ -3788,6 +3797,15 @@ void App::fetchWorker() {
     };
     while (!impl->shutdownRequested.load()) {
         double epoch = (double)std::time(nullptr);
+        // E3: autosave si la GUI cambio (antes solo se guardaba al salir y un
+        // crash perdia los cambios). Como mucho una comprobacion cada 10 s.
+        {
+            static double lastSettingsCheck = 0.0;
+            if (epoch - lastSettingsCheck >= 10.0) {
+                lastSettingsCheck = epoch;
+                if (serializeSettings() != impl->lastSavedSettings) saveSettings();
+            }
+        }
         const bool kicked = impl->sdoKick.exchange(false);  // M12/N1
         // N1: kick con datos frescos (<60 s) salta 1-6; primer pase siempre full.
         const bool sdoLane = kicked && !firstPass && (epoch - lastDataPassUtc < 60.0);
