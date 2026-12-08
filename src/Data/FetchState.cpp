@@ -1,6 +1,10 @@
 // C2a: estado de la puerta de red (implementacion; ver FetchState.h).
 #include "Data/FetchState.h"
 
+#include <cerrno>
+#include <cctype>
+#include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -15,35 +19,43 @@ namespace {
 
 constexpr const char* kHeader = "# fetch-state v2";
 
+static inline bool isSpaceChar(char c) {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
 bool parseKeyValue(const std::string& line, std::string& key, std::string& val) {
     const size_t eq = line.find('=');
     if (eq == std::string::npos) return false;
-    key.clear();
-    val.clear();
-    for (size_t i = 0; i < eq; i++) {
-        char c = line[i];
-        if (c == ' ' || c == '\t' || c == '\r') continue;
-        key.push_back(c);
-    }
-    for (size_t i = eq + 1; i < line.size(); i++) {
-        char c = line[i];
-        if (c == '\r' || c == '\n' || c == ' ' || c == '\t') continue;
-        val.push_back(c);
-    }
+    size_t ks = 0;
+    while (ks < eq && isSpaceChar(line[ks])) ks++;
+    size_t ke = eq;
+    while (ke > ks && isSpaceChar(line[ke - 1])) ke--;
+    size_t vs = eq + 1;
+    while (vs < line.size() && isSpaceChar(line[vs])) vs++;
+    size_t ve = line.size();
+    while (ve > vs && isSpaceChar(line[ve - 1])) ve--;
+    key.assign(line, ks, ke - ks);
+    val.assign(line, vs, ve - vs);
     return !key.empty() && !val.empty();
 }
 
 double toNum(const std::string& v, double fallback) {
+    if (v.empty()) return fallback;
+    errno = 0;
     char* end = nullptr;
     const double d = std::strtod(v.c_str(), &end);
-    if (end == v.c_str() || !(d == d)) return fallback;   // NaN != NaN
+    if (end == v.c_str() || *end != '\0') return fallback;
+    if (errno == ERANGE || !std::isfinite(d)) return fallback;
     return d;
 }
 
 int toInt(const std::string& v, int fallback) {
+    if (v.empty()) return fallback;
+    errno = 0;
     char* end = nullptr;
     const long n = std::strtol(v.c_str(), &end, 10);
-    if (end == v.c_str()) return fallback;
+    if (end == v.c_str() || *end != '\0') return fallback;
+    if (errno == ERANGE || n < static_cast<long>(INT_MIN) || n > static_cast<long>(INT_MAX)) return fallback;
     return static_cast<int>(n);
 }
 
