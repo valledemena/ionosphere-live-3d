@@ -47,24 +47,37 @@ inline float dynamicPressure(float densityCm3, float speedKms) {
 
 // Radio subsolar de la magnetopausa en R_E.
 inline float r0(float bzNT, float dpNPa) {
+    if (!std::isfinite(bzNT) || !std::isfinite(dpNPa)) return NAN;
     const float dp = std::max(dpNPa, kDpMin);
-    return (kR0C0 + kR0C1 * std::tanh(kR0K * (bzNT + kR0Offset))) /
-           std::pow(dp, 1.0f / kR0ExpInv);
+    const float v = (kR0C0 + kR0C1 * std::tanh(kR0K * (bzNT + kR0Offset))) /
+                    std::pow(dp, 1.0f / kR0ExpInv);
+    return std::isfinite(v) ? v : NAN;
 }
 
 // Apertura (flaring) adimensional.
 inline float alpha(float bzNT, float dpNPa) {
+    if (!std::isfinite(bzNT) || !std::isfinite(dpNPa)) return NAN;
     const float dp = std::max(dpNPa, kDpMin);
-    return (kAlpha0 + kAlpha1 * bzNT) * (1.0f + kAlpha2 * std::log(dp));
+    const float v = (kAlpha0 + kAlpha1 * bzNT) * (1.0f + kAlpha2 * std::log(dp));
+    return std::isfinite(v) ? v : NAN;
 }
 
 // Radio de la superficie a un angulo cenital solar theta (rad, 0 = subsolar).
 // theta -> pi diverge (la cola no cierra), que es justo lo que se quiere para
 // el clamp del rio: alli r < r(theta) siempre y no se empuja nada.
 inline float radius(float thetaRad, float bzNT, float dpNPa) {
+    if (!std::isfinite(thetaRad) || !std::isfinite(bzNT) || !std::isfinite(dpNPa)) return NAN;
     const float c = std::cos(thetaRad);
-    const float flare = 2.0f / (1.0f + c);
-    return r0(bzNT, dpNPa) * std::pow(flare, alpha(bzNT, dpNPa));
+    const float denom = 1.0f + c;
+    // Singularidad de cola (theta -> pi): sin obst?culo.
+    if (!(denom > 1e-6f) || !std::isfinite(denom)) return INFINITY;
+    const float r0v = r0(bzNT, dpNPa);
+    const float av = alpha(bzNT, dpNPa);
+    if (!std::isfinite(r0v) || !std::isfinite(av)) return NAN;
+    const float flare = 2.0f / denom;
+    const float rv = r0v * std::pow(flare, av);
+    if (!std::isfinite(rv)) return INFINITY; // cola/extremo: no empujar
+    return rv;
 }
 
 }  // namespace shuemath
