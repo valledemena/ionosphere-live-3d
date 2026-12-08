@@ -323,20 +323,40 @@ void SolarWindRiver::initTf() {
     auto makeProg = [](const char* vsrc, const char* fsrc) -> GLuint {
         GLuint v = glCreateShader(GL_VERTEX_SHADER);
         GLuint f = glCreateShader(GL_FRAGMENT_SHADER);
+        if (!v || !f) {
+            if (v) glDeleteShader(v);
+            if (f) glDeleteShader(f);
+            return 0;
+        }
         glShaderSource(v, 1, &vsrc, nullptr);
         glShaderSource(f, 1, &fsrc, nullptr);
         glCompileShader(v); glCompileShader(f);
-        GLuint p = glCreateProgram();
-        glAttachShader(p, v); glAttachShader(p, f);
-        glLinkProgram(p);
-        GLint k = GL_FALSE;
-        glGetProgramiv(p, GL_LINK_STATUS, &k);
-        if (k != GL_TRUE) { glDeleteProgram(p); p = 0; }
+        GLint vOk = GL_FALSE, fOk = GL_FALSE;
+        glGetShaderiv(v, GL_COMPILE_STATUS, &vOk);
+        glGetShaderiv(f, GL_COMPILE_STATUS, &fOk);
+        GLuint p = 0;
+        if (vOk == GL_TRUE && fOk == GL_TRUE) {
+            p = glCreateProgram();
+            glAttachShader(p, v); glAttachShader(p, f);
+            glLinkProgram(p);
+            GLint k = GL_FALSE;
+            glGetProgramiv(p, GL_LINK_STATUS, &k);
+            if (k != GL_TRUE) { glDeleteProgram(p); p = 0; }
+        }
         glDeleteShader(v); glDeleteShader(f);
         return p;
     };
     tfRenderPoints_ = makeProg(riverTfRenderVertSrc, riverFragSrc);
     tfRenderInst_ = makeProg(riverTfInstVertSrc, riverInstFragSrc);
+    if (!tfRenderPoints_ || !tfRenderInst_) {
+        // C3: abortar limpio; el path CPU queda intacto.
+        fprintf(stderr, "[SolarWindRiver] TF render shader failed; path CPU intacto\n");
+        if (tfRenderPoints_) glDeleteProgram(tfRenderPoints_);
+        if (tfRenderInst_) glDeleteProgram(tfRenderInst_);
+        glDeleteProgram(tfProg_);
+        tfRenderPoints_ = tfRenderInst_ = tfProg_ = 0;
+        return;
+    }
 
     glGenBuffers(2, tfPosBuf_);
     glGenBuffers(1, &tfColorBuf_);
@@ -378,7 +398,12 @@ void SolarWindRiver::refreshTfColors() {
 
 void SolarWindRiver::setTransformFeedback(bool v) {
     if (v == tf_) return;
-    tf_ = v && tfProg_ != 0 && tfRenderPoints_ != 0 && tfRenderInst_ != 0;
+    // C3: todos los recursos TF deben existir (programas, buffers y VAOs).
+    const bool tfReady = tfProg_ != 0 && tfRenderPoints_ != 0 && tfRenderInst_ != 0 &&
+                         tfPosBuf_[0] != 0 && tfPosBuf_[1] != 0 && tfColorBuf_ != 0 &&
+                         tfSimVao_[0] != 0 && tfSimVao_[1] != 0 &&
+                         tfRenderVao_[0] != 0 && tfRenderVao_[1] != 0;
+    tf_ = v && tfReady;
     if (tf_) {
         // Sincroniza el buffer 0 con el estado CPU actual (marco solar).
         glBindBuffer(GL_ARRAY_BUFFER, tfPosBuf_[0]);
