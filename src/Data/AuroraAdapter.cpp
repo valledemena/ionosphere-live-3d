@@ -83,6 +83,8 @@ bool AuroraAdapter::parseOvation(const std::string& json, double utc) {
     grid_.width = gridW_;
     grid_.height = gridH_;
     grid_.values.assign(gridW_ * gridH_, 0.0f);
+    grid_.valid = false;
+    grid_.timestamp = 0.0;
     std::vector<int> hits(gridW_ * gridH_, 0);
 
     size_t coordPos = json.find("\"coordinates\"");
@@ -141,10 +143,16 @@ bool AuroraAdapter::fetchAurora(double utc) {
     std::string js;
     if (!fetchURL(OVATION_URL, js)) {
         fprintf(stderr, "[AuroraAdapter] Download failed: %s\n", error_.c_str());
+        grid_.valid = false;
+        grid_.timestamp = 0.0;
+        grid_.values.assign(gridW_ * gridH_, 0.0f);
         return false;
     }
     if (!parseOvation(js, utc)) {
         fprintf(stderr, "[AuroraAdapter] Parse failed: %s\n", error_.c_str());
+        // parseOvation ya deja grid_.valid=false; reforzamos por claridad.
+        grid_.valid = false;
+        grid_.timestamp = 0.0;
         return false;
     }
     float minv = 1e9f, maxv = -1e9f;

@@ -4158,8 +4158,11 @@ void App::consumeBundles() {
         // 30-90 min, asi que 60s de acotacion no pierde dato operativo.
         static double d44LastCurtain = -1.0;
         const double d44NowC = glfwGetTime();
-        if (au->grid.valid &&
-            (d44LastCurtain < 0.0 || d44NowC - d44LastCurtain > 60.0)) {
+        if (!au->grid.valid) {
+            // A2: dato inv?lido => limpiar curtains stale (sin throttle).
+            impl->auroraCurtains.updateFromGrid(au->grid);
+            d44LastCurtain = d44NowC;
+        } else if (d44LastCurtain < 0.0 || d44NowC - d44LastCurtain > 60.0) {
             impl->auroraCurtains.updateFromGrid(au->grid);
             d44LastCurtain = d44NowC;
         }
