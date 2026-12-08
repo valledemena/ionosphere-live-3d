@@ -420,6 +420,9 @@ void MagnetosphereLayer::rebuild() {
         const double bEff = flmodel::bEff_nT(bzNT_, dp, -1.0); // C=-1 declarado, sur (-z)
         flmodel::TraceOpts to; to.ds = 0.08; to.maxSteps = 2500; to.rMin = 1.02; to.rMax = 20.0; to.xTail = -35.0;
         const int NS = 32;
+        // C4: reserva para el peor caso v2 (8 lats x 7 radios x 4 meridianos
+        // x (NS+2) segmentos x 2 vertices) y evitar reallocaciones del rebuild.
+        verts.reserve(verts.size() + static_cast<size_t>(8 * 7 * 4 * (NS + 2) * 2) * 7u);
         const glm::vec4 colClosed(1.0f, 0.62f, 0.20f, 0.55f);   // naranja: cerrada (modelo)
         const glm::vec4 colSep(0.35f, 0.85f, 1.0f, 0.60f);      // cian: separatriz/modelo no-cerrada
         // Semillas fijas declaradas: anillos de latitud en varios radios, 4 meridianos SM
@@ -457,11 +460,15 @@ void MagnetosphereLayer::rebuild() {
                         if (havePrev) { push(prevE, v2Col); push(pE, v2Col); }
                         prevE = pE; havePrev = true;
                     }
-                    // ensure last point
-                    const glm::dvec3 pT = swt::fromFrame(smF, tr.pointsSm.back());
-                    if (std::isfinite(pT.x) && std::isfinite(pT.y) && std::isfinite(pT.z)) {
-                        const glm::vec3 pE = glm::vec3((float)-pT.x, (float)pT.y, (float)-pT.z) * kEarthRadiusUnits;
-                        if (havePrev) { push(prevE, v2Col); push(pE, v2Col); }
+                    // C4: ultimo punto, solo si la decimacion no lo incluyo ya
+                    // (si (n-1) % step == 0 el bucle termino exactamente ahi y
+                    // este segmento seria de longitud cero/duplicado).
+                    if ((n - 1) % step != 0) {
+                        const glm::dvec3 pT = swt::fromFrame(smF, tr.pointsSm.back());
+                        if (std::isfinite(pT.x) && std::isfinite(pT.y) && std::isfinite(pT.z)) {
+                            const glm::vec3 pE = glm::vec3((float)-pT.x, (float)pT.y, (float)-pT.z) * kEarthRadiusUnits;
+                            if (havePrev) { push(prevE, v2Col); push(pE, v2Col); }
+                        }
                     }
                 }
             }
