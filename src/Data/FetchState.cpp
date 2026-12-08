@@ -2,6 +2,7 @@
 #include "Data/FetchState.h"
 
 #include <atomic>
+#include <mutex>
 #include <cerrno>
 #include <cctype>
 #include <climits>
@@ -14,6 +15,16 @@
 #include <iomanip>
 #include <string>
 #include <vector>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace fetchstate {
 namespace {
@@ -65,6 +76,12 @@ int toInt(const std::string& v, int fallback) {
 bool save(const std::filesystem::path& path, const std::string& key,
           const fetchgate::State& st) {
     namespace fs = std::filesystem;
+    // B1 residual: serializa el ciclo lectura-modificacion-escritura dentro del
+    // proceso (varios hilos pueden guardar puertas distintas a la vez). El
+    // reemplazo atomico del fichero evita la ventana remove+rename de Windows.
+    // Entre procesos distintos no se sincroniza (fuera de alcance declarado).
+    static std::mutex saveMutex;
+    const std::lock_guard<std::mutex> saveLock(saveMutex);
     std::error_code ec;
     if (path.has_parent_path()) fs::create_directories(path.parent_path(), ec);
     if (ec) return false;
@@ -118,8 +135,18 @@ bool save(const std::filesystem::path& path, const std::string& key,
         }
     }
     fs::rename(tmp, path, ec);
+#ifdef _WIN32
     if (ec) {
-        // Windows no sobrescribe en rename: borrar y reintentar.
+        // Windows: rename no reemplaza. MoveFileExW reemplaza de forma atomica
+        // (sin ventana en la que un crash pierda el sidecar).
+        ec.clear();
+        if (::MoveFileExW(tmp.wstring().c_str(), path.wstring().c_str(),
+                          MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            return true;
+    }
+#endif
+    if (ec) {
+        // Ultimo recurso: borrar destino y reintentar (ventana no atomica).
         fs::remove(path, ec);
         ec.clear();
         fs::rename(tmp, path, ec);
