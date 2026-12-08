@@ -3,12 +3,19 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
-#include <chrono>
 
 namespace teccache {
 namespace {
+
+constexpr double kEpochFutureSkewSec = 600.0;
+
+bool epochValid(double epoch) {
+    return std::isfinite(epoch) && epoch > 0.0;
+}
 
 bool writeAll(const std::string& path, const Frame& f) {
     FILE* fp = std::fopen(path.c_str(), "wb");
@@ -39,6 +46,7 @@ bool readAll(const std::string& path, Frame& out) {
     ok = ok && std::fread(&w, 4, 1, fp) == 1;
     ok = ok && std::fread(&h, 4, 1, fp) == 1;
     ok = ok && magic == kMagic && ver == kVersion;
+    ok = ok && epochValid(epoch);
     ok = ok && w > 0 && h > 0 && w <= 4096 && h <= 4096;
     Frame f;
     if (ok) {
@@ -63,7 +71,12 @@ bool shouldCacheFrame(bool valid, bool simulated, bool enabled) {
 }
 
 bool isFresh(double epoch, double nowUtc, double maxAgeH) {
-    return (nowUtc - epoch) <= maxAgeH * 3600.0;
+    if (!std::isfinite(epoch) || !std::isfinite(nowUtc) || !std::isfinite(maxAgeH)) return false;
+    if (maxAgeH < 0.0) return false;
+    const double age = nowUtc - epoch;
+    // Futuro lejano o epoch corrupto => no fresco (evita cache "eterna").
+    if (age < -kEpochFutureSkewSec) return false;
+    return age <= maxAgeH * 3600.0;
 }
 
 std::string frameName(double epoch) {
@@ -79,7 +92,7 @@ bool ensureDir(const std::string& dir) {
 }
 
 bool saveFrame(const std::string& dir, const Frame& f) {
-    if (f.w <= 0 || f.h <= 0 || f.epoch <= 0.0) return false;
+    if (f.w <= 0 || f.h <= 0 || !epochValid(f.epoch)) return false;
     if (f.v.size() != (size_t)f.w * (size_t)f.h) return false;
     if (!ensureDir(dir)) return false;
     const std::string dst = dir + "/" + frameName(f.epoch);
@@ -95,7 +108,19 @@ bool saveFrame(const std::string& dir, const Frame& f) {
     }
     std::error_code ec;
     std::filesystem::rename(tmp, dst, ec);
-    return !ec;
+    if (ec) {
+        // Windows: rename no reemplaza destino existente. Intento replace seguro.
+        std::error_code ec2;
+        std::filesystem::remove(dst, ec2);
+        ec.clear();
+        std::filesystem::rename(tmp, dst, ec);
+    }
+    if (ec) {
+        std::error_code ec3;
+        std::filesystem::remove(tmp, ec3);
+        return false;
+    }
+    return true;
 }
 
 bool removeFrame(const std::string& dir, double epoch) {
