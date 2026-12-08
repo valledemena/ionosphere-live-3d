@@ -7,6 +7,35 @@ on:
     branches: [master]
 
 jobs:
+  # IMP-2: Windows cubre las rutas especificas de Windows (rename/replace de
+  # caches, paths) que el CI Ubuntu no ejecuta. v1: build completo + tests de
+  # datos (sin GL): fetchstate, fetch_gate, tec_cache, ebro_parse.
+  windows:
+    name: CI Windows (MSYS2 UCRT64, build + data tests)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-glfw
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-glm
+      - name: Build (Release)
+        run: |
+          cmake -B build-win -S . -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-win --parallel "$(nproc)"
+      - name: Test (data paths, sin GL)
+        run: ctest --test-dir build-win --output-on-failure -R "fetchstate|fetch_gate|tec_cache|ebro_parse"
+
   ctest:
     runs-on: ubuntu-latest
     steps:
