@@ -1,7 +1,7 @@
 # Ionosphere Live 3D
 
-Estado vigente (2026-11-30): `master = e331654`, `ctest` 76/76, CI 2/2.
-El estado anterior (`a587697`, 68/68) es historico, no vigente.
+El estado vigente (SHA de master, tests y CI) no se duplica aqui: vive en
+`HANDOFF_ACTIVE.md`, que es la fuente canonica y se mantiene al dia.
 El plan conjunto de mejoras visuales/cientificas esta completo: **V1-V13 y
 F1-F6** mergeados (PRs #33-#55). Extensiones posteriores: mitigacion de
 stalls (DW.38/DW.44), cielo fisico aproximado (V4), DOF en tour (V6) y
