@@ -199,6 +199,21 @@ int main() {
         const float nanPush = swriver::obstaclePush(NAN, 0.0f, 0.0f, 0.0f, dp);
         expectTrue("NaN input push finito", std::isfinite(nanPush));
         expectTrue("NaN input push == 1", nanPush == 1.0f);
+
+        // A3: guardas num?ricas Shue/radius (cola singular y entradas inv?lidas).
+        const float rPi = shuemath::radius(3.14159265358979323846f, 0.0f, dp);
+        expectTrue("radius(theta=pi) no finito => sin obst?culo", !std::isfinite(rPi));
+        const float rBadTheta = shuemath::radius(NAN, 0.0f, dp);
+        expectTrue("radius(theta=NaN) NaN", std::isnan(rBadTheta));
+        const float rBadBz = shuemath::radius(0.0f, NAN, dp);
+        expectTrue("radius(bz=NaN) NaN", std::isnan(rBadBz));
+        const float r0Bad = shuemath::r0(NAN, dp);
+        expectTrue("r0(NaN bz) NaN", std::isnan(r0Bad));
+        const float aBad = shuemath::alpha(0.0f, NAN);
+        expectTrue("alpha(NaN dp) NaN", std::isnan(aBad));
+        // Con radius infinito, obstaclePush debe NO empujar (guard no-finito).
+        const float tailInfPush = swriver::obstaclePush(-1.0f, 0.0f, 0.0f, 0.0f, dp);
+        expectTrue("cola (radius inf) push == 1", tailInfPush == 1.0f);
     }
 
     // ---------------------------------------------------------------------
