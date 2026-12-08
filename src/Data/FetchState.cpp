@@ -1,6 +1,7 @@
 // C2a: estado de la puerta de red (implementacion; ver FetchState.h).
 #include "Data/FetchState.h"
 
+#include <atomic>
 #include <cerrno>
 #include <cctype>
 #include <climits>
@@ -87,11 +88,16 @@ bool save(const std::filesystem::path& path, const std::string& key,
         }
     }
 
+    static std::atomic<unsigned> seq{0};
     fs::path tmp = path;
-    tmp += ".tmp";
+    tmp += ".tmp." + std::to_string(seq.fetch_add(1, std::memory_order_relaxed));
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) return false;
+        if (!f) {
+            std::error_code ec2;
+            fs::remove(tmp, ec2);
+            return false;
+        }
         // Precision completa: con los 6 digitos por defecto, un epoch de
         // 1.79e9 se redondeaba a pasos de ~1000 s y el backoff se corrompia.
         f << std::setprecision(17);
@@ -104,7 +110,12 @@ bool save(const std::filesystem::path& path, const std::string& key,
         f << prefix << "last_http=" << st.lastHttp << '\n';
         f << prefix << "last_curl=" << st.lastCurl << '\n';
         f << prefix << "retry_fails=" << st.retryFails << '\n';
-        if (!f.good()) return false;
+        if (!f.good()) {
+            f.close();
+            std::error_code ec2;
+            fs::remove(tmp, ec2);
+            return false;
+        }
     }
     fs::rename(tmp, path, ec);
     if (ec) {
