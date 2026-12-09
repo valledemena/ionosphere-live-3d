@@ -68,6 +68,7 @@ std::string App::serializeSettings() {
     emit("magnetosphereFieldLineV2 %d\n", impl->magnetosphereFieldLineV2 ? 1 : 0);
     emit("magnetosphereMouthFunnel %d\n", impl->magnetosphereMouthFunnel ? 1 : 0);
     emit("temporalAccum %d\n", impl->temporalAccum ? 1 : 0);
+    emit("frameStats %d\n", impl->frameStatsEnabled ? 1 : 0);   // M-7
     emit("swRiverVisible %d\n", impl->swRiverVisible ? 1 : 0);
     emit("instancedParticles %d\n", impl->instancedParticles ? 1 : 0);
     emit("windStateMode %d\n", impl->windStateMode ? 1 : 0);
@@ -279,6 +280,9 @@ void App::loadSettings() {
     else if (k == "magnetosphereMouthFunnel") {
         impl->magnetosphereMouthFunnel = clB(v);
         impl->magnetosphere.setMouthFunnel(impl->magnetosphereMouthFunnel);
+    }
+    else if (k == "frameStats") {
+        impl->frameStatsEnabled = clB(v);
     }
     else if (k == "temporalAccum") {
         const bool was = impl->temporalAccum;

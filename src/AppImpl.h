@@ -404,6 +404,21 @@ struct App::Impl {
     // UI-117C: watchdog de stalls (solo traza stderr, sin comportamiento).
     double watchVolMs = 0.0;   // ms del rebuild del volumen en este frame
     int watchBundles = 0;      // bundles aplicados en este frame
+
+    // M-7: muestras de frame-time por etapa (solo si frameStatsEnabled).
+    // OFF por defecto; p50/p95 a stderr cada 10 s. Sin cambio visual.
+    bool frameStatsEnabled = false;
+    double frameStatsLastPrint = 0.0;
+    struct FrameSamples {
+        static constexpr std::size_t kMax = 600;
+        std::vector<float> poll, update, render, swap, total;
+        void add(float po, float up, float re, float sw, float to) {
+            if (poll.size() >= kMax) return;
+            poll.push_back(po); update.push_back(up); render.push_back(re);
+            swap.push_back(sw); total.push_back(to);
+        }
+        void clear() { poll.clear(); update.clear(); render.clear(); swap.clear(); total.clear(); }
+    } frameSamples;
     int watchFocused = -1;     // ultimo foco visto (-1 = sin inicializar)
     bool terminatorVisible = true;
     float nightLevel = 0.45f;   // night-side brightness (earth.frag u_night)
