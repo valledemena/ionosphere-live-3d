@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ANDROID = ROOT / "ionosphere-live-3d-android"
 ACTIVE = ROOT / "HANDOFF_ACTIVE.md"
 LOG = ROOT / "HANDOFF_LOG.md"
+STATUS = ROOT / "STATUS.json"
 APK = ANDROID / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
 PYTHON = sys.executable
 
@@ -177,6 +178,61 @@ def adb_path() -> str | None:
     return str(known) if known.exists() else None
 
 
+STATUS_STATES = {"prereg", "planned", "open", "merged", "blocked", "noop", "deferred"}
+
+
+def load_status() -> tuple[dict | None, list[str]]:
+    """Lee STATUS.json y valida: ids unicos, estados conocidos, merged con PR,
+    blocked con motivo y evidencias existentes. Devuelve (datos, errores)."""
+    errors: list[str] = []
+    if not STATUS.exists():
+        return None, errors
+    try:
+        data = json.loads(STATUS.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return None, [f"STATUS.json ilegible: {exc}"]
+    if not isinstance(data, dict) or not isinstance(data.get("slices"), list):
+        return None, ["STATUS.json: falta la lista 'slices'"]
+    seen: set[str] = set()
+    for i, item in enumerate(data["slices"]):
+        where = f"slices[{i}]"
+        if not isinstance(item, dict):
+            errors.append(f"{where}: no es un objeto")
+            continue
+        sid = item.get("id")
+        if not isinstance(sid, str) or not sid:
+            errors.append(f"{where}: id ausente")
+            continue
+        if sid in seen:
+            errors.append(f"{where}: id duplicado {sid}")
+        seen.add(sid)
+        state = item.get("state")
+        if state not in STATUS_STATES:
+            errors.append(f"{sid}: state invalido {state!r} (validos: {sorted(STATUS_STATES)})")
+        if state == "merged" and not isinstance(item.get("pr"), int):
+            errors.append(f"{sid}: merged sin 'pr' numerico")
+        if state == "blocked" and not item.get("blocked_by"):
+            errors.append(f"{sid}: blocked sin 'blocked_by'")
+        for ev in item.get("evidence", []) or []:
+            if not (ROOT / ev).exists():
+                errors.append(f"{sid}: evidencia no existe: {ev}")
+    return data, errors
+
+
+def status_summary(data: dict) -> str:
+    slices = data.get("slices", [])
+    counts: dict[str, int] = {}
+    for item in slices:
+        key = str(item.get("state", "?"))
+        counts[key] = counts.get(key, 0) + 1
+    parts = ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+    lines = [f"STATUS.json ({data.get('updated', '?')}): {len(slices)} slices | {parts}"]
+    for item in slices:
+        if item.get("state") == "blocked":
+            lines.append(f"  BLOQUEADO {item.get('id')}: {item.get('blocked_by', '')}")
+    return "\n".join(lines)
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     now = datetime.now().astimezone().isoformat(timespec="seconds")
     print(f"# HANDOFF STATUS — {now}")
@@ -196,6 +252,14 @@ def cmd_status(args: argparse.Namespace) -> int:
     else:
         print("<no existe HANDOFF_ACTIVE.md>")
     print()
+
+    data, errors = load_status()
+    if data is not None:
+        print("## STATUS.json")
+        print(status_summary(data))
+        for err in errors:
+            print(f"  ERROR: {err}")
+        print()
 
     for label, repo in (("ROOT", ROOT), ("ANDROID", ANDROID)):
         print(f"## git {label}")
@@ -239,6 +303,12 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_check(_: argparse.Namespace) -> int:
+    _, status_errors = load_status()
+    if status_errors:
+        print(f"STATUS.json invalido ({len(status_errors)} error(es)):")
+        for err in status_errors[:20]:
+            print(f"  {err}")
+        return 1
     ts = last_log_timestamp()
     changed = changed_since(ts)
     if not changed:
