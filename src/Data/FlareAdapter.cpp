@@ -1,4 +1,5 @@
 #include "FlareAdapter.h"
+#include "Utils/AtomicWrite.h"
 #include <curl/curl.h>
 #include <algorithm>
 #include <cctype>
@@ -32,7 +33,6 @@ constexpr size_t kEventCap = 50;                  // techo de eventos publicados
 // constante de arranque, porque init() restaura ficheros y puede correr
 // despues de que la app aplique el "cacheDir" de settings.cfg.
 std::string flareCacheFile() { return paths::cacheRootString() + "/flares.json"; }
-std::string flareCacheTmp() { return paths::cacheRootString() + "/flares.json.tmp"; }
 
 // ---- Utilidades de fecha (misma aritmetica que CmeAdapter/EbroAdapter) ----
 
@@ -378,8 +378,10 @@ void FlareAdapter::writeCache(double epoch, const std::string& body) {
     std::error_code ec;
     std::filesystem::create_directories(paths::cacheRoot(), ec);
     if (ec) return;
-    // Temporal + rename: nunca dejar un cache a medias si se corta.
-    FILE* fp = std::fopen(flareCacheTmp().c_str(), "wb");
+    // IMP-3b: tmp unico + reemplazo portable (Windows rename no reemplaza).
+    const std::string dst = flareCacheFile();
+    const std::string tmp = atomicwrite::uniqueTmp(dst).string();
+    FILE* fp = std::fopen(tmp.c_str(), "wb");
     if (!fp) return;
     char head[48];
     int hn = std::snprintf(head, sizeof(head), "FLR1 %.0f\n", epoch);
@@ -387,11 +389,10 @@ void FlareAdapter::writeCache(double epoch, const std::string& body) {
     ok = ok && std::fwrite(body.data(), 1, body.size(), fp) == body.size();
     if (std::fclose(fp) != 0) ok = false;
     if (!ok) {
-        std::filesystem::remove(flareCacheTmp(), ec);
+        std::filesystem::remove(tmp, ec);
         return;
     }
-    std::filesystem::rename(flareCacheTmp(), flareCacheFile(), ec);
-    if (ec) std::filesystem::remove(flareCacheTmp(), ec);
+    atomicwrite::replaceFile(tmp, dst);
 }
 
 bool FlareAdapter::fetch(double utc) {

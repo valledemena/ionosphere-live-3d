@@ -4,6 +4,7 @@
 // presupuesto de enlace declarado. Sin red no hay distancia: el snapshot se
 // queda invalido (o con los datos buenos anteriores) y el motivo se declara.
 #include "Data/VoyagerAdapter.h"
+#include "Utils/AtomicWrite.h"
 
 #include <curl/curl.h>
 
@@ -392,7 +393,8 @@ bool VoyagerAdapter::saveCache(const std::string& path, const VoyagerSnapshot& s
     const fs::path p(path);
     if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
 
-    const std::string tmp = path + ".tmp";
+    // IMP-3b: tmp unico + reemplazo portable (Windows rename no reemplaza).
+    const fs::path tmp = atomicwrite::uniqueTmp(p);
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
         if (!f) return false;
@@ -417,14 +419,13 @@ bool VoyagerAdapter::saveCache(const std::string& path, const VoyagerSnapshot& s
         f << "# --- V2 raw\n";
         f << rawV2;
         if (!rawV2.empty() && rawV2.back() != '\n') f << '\n';
-        if (!f.good()) return false;
+        if (!f.good()) {
+            f.close();
+            fs::remove(tmp, ec);
+            return false;
+        }
     }
-    fs::rename(tmp, p, ec);
-    if (ec) {
-        fs::remove(p, ec);
-        fs::rename(tmp, p, ec);
-    }
-    return !ec;
+    return atomicwrite::replaceFile(tmp, p);
 }
 
 bool VoyagerAdapter::loadCache(const std::string& path, double nowUtc, VoyagerSnapshot& out) {
