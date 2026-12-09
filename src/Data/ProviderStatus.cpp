@@ -90,6 +90,8 @@ State classify(const Snapshot& s, double nowUtc) {
         return gate ? State::Degraded : State::Failed;
     }
     if (s.rateLimited) return State::RateLimited;
+    // M-11a: un dato simulado se muestra, pero NUNCA como ok/stale real.
+    if (s.simulated) return State::Degraded;
     if (s.retryInMin > 0.0 || gate) return State::Degraded;
     const double ks = (s.id >= 0 && (int)s.id < (int)PROV_COUNT)
                           ? kStaleSec[(int)s.id]
@@ -110,6 +112,7 @@ std::string stateText(State st, const Snapshot& s) {
         case State::Ok: w = "ok"; break;
     }
     std::string t(w);
+    if (s.simulated) t += " (simulado)";
     if (s.fetching) t += " (fetching)";
     return t;
 }

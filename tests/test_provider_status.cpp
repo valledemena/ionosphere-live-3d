@@ -115,6 +115,15 @@ int main() {
         o.dataEpoch = now - 60.0;
         o.data = "live";
         check_bool("9: fresco -> ok", classify(o, now) == State::Ok);
+        // (9c) M-11a: dato simulado nunca es ok, aunque este fresco.
+        Snapshot oSim = o;
+        oSim.simulated = true;
+        check_bool("9c: simulado fresco -> Degraded (no ok)",
+                   classify(oSim, now) == State::Degraded);
+        check_bool("9d: simulado se rotula",
+                   stateText(State::Degraded, oSim).find("simulado") != std::string::npos);
+        check_bool("9e: simulado gana a rate-limited? no: rate-limited primero",
+                   classify(oSim, now) != State::Ok);
         
         std::string d1 = buildRows(&o, 1, now)[(int)PROV_WIND].data;
         std::string d2 =

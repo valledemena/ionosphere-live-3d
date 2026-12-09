@@ -510,6 +510,7 @@ void App::fetchWorker() {
                 sws.id = provstatus::PROV_WIND;
                 sws.hasData = b->latest.valid;
                 sws.dataEpoch = b->latest.timeUtc;
+                sws.simulated = b->simulated;
                 sws.data = b->simulated ? "simulated" : "live";
                 sws.error = b->error;
                 { std::lock_guard<std::mutex> lk(impl->bundleMutex); impl->provBoard[provstatus::PROV_WIND] = sws; }

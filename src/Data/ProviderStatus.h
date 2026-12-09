@@ -56,6 +56,7 @@ struct Snapshot {
     double dataEpoch = 0.0;
     bool fetching = false;
     bool rateLimited = false;
+    bool simulated = false;   // M-11a: dato sintetico (marcado), nunca "ok" real
     double retryInMin = 0.0;
     std::string data;
     std::string error;
