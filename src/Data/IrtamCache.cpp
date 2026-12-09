@@ -1,6 +1,8 @@
 // M-IRTAM (F1): cache IRTAM en disco (implementacion; ver IrtamCache.h).
 #include "Data/IrtamCache.h"
 
+#include "Utils/AtomicWrite.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -37,18 +39,8 @@ bool readFile(const std::string& path, std::vector<uint8_t>& out,
 
 bool writeFileAtomic(const std::string& dst, const uint8_t* data,
                      std::size_t size) {
-    const std::string tmp = dst + ".tmp";
-    FILE* fp = std::fopen(tmp.c_str(), "wb");
-    if (!fp) return false;
-    bool ok = size == 0 || std::fwrite(data, 1, size, fp) == size;
-    if (std::fclose(fp) != 0) ok = false;
-    std::error_code ec;
-    if (!ok) {
-        std::filesystem::remove(tmp, ec);
-        return false;
-    }
-    std::filesystem::rename(tmp, dst, ec);
-    return !ec;
+    // IMP-3: tmp unico + reemplazo portable (Windows rename no reemplaza).
+    return atomicwrite::writeBytes(dst, data, size);
 }
 
 // Salta sub-bloques (len-byte ... 0). false si se sale del buffer.

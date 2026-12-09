@@ -286,6 +286,11 @@ add_test(NAME m2_sun COMMAND test_m2_sun)
 add_executable(test_tec_cache tests/test_tec_cache.cpp src/Data/TecCache.cpp)
 target_include_directories(test_tec_cache PRIVATE src)
 add_test(NAME tec_cache COMMAND test_tec_cache)
+
+# IMP-3: helper de escritura atomica compartida (header-only).
+add_executable(test_atomic_write tests/test_atomic_write.cpp)
+target_include_directories(test_atomic_write PRIVATE src)
+add_test(NAME atomic_write COMMAND test_atomic_write)
 # C1b (backfill GloTEC): plan con reloj y transporte inyectados. Llama a
 # PRODUCCION (namespace glotbf en src/Data/GloTecBackfill), no replica.
 add_executable(test_glo_backfill tests/test_glo_backfill.cpp src/Data/GloTecBackfill.cpp)
