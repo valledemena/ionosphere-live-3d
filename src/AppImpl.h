@@ -689,3 +689,7 @@ inline std::string joinGroups(const std::vector<std::string>& keys) {
     }
     return out;
 }
+
+// IMP-4b: callback de resize definido en App.cpp (comparte los atomicos
+// g_pendingResize*) y usado por AppLifecycle.cpp.
+void framebufferSizeCallback(GLFWwindow* w, int width, int height);
