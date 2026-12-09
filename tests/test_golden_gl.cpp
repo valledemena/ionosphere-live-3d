@@ -119,6 +119,11 @@ int main() {
     const bool deterministic = sameBytes(a, b) && sameBytes(b, c);
     std::printf("determinismo in-process (3 renders): %s\n", deterministic ? "OK" : "FALLA");
 
+    // El golden se genera en el entorno que valida (llvmpipe). En otra GPU el
+    // resultado difiere por driver: NO MEDIBLE, nunca FAIL (evita falsos rojos).
+    const std::string rendererName = ren ? ren : "";
+    const bool llvmpipe = rendererName.find("llvmpipe") != std::string::npos;
+
     const std::string goldenPath = std::string(GOLDEN_DIR) + "/magnetosphere_320x180.rgba";
     const std::string candidatePath = "golden_candidate_magnetosphere_320x180.rgba";
     std::vector<unsigned char> golden;
@@ -142,10 +147,19 @@ int main() {
     if (!deterministic) { std::printf("FALLA: render no determinista in-process\n"); return 1; }
 
     if (golden.empty()) {
+        if (!llvmpipe) {
+            std::printf("NO MEDIBLE: sin golden y renderer no es llvmpipe (%s)\n", rendererName.c_str());
+            return 77;
+        }
         FILE* fp = std::fopen(candidatePath.c_str(), "wb");
         if (fp) { std::fwrite(a.data(), 1, a.size(), fp); std::fclose(fp); }
         std::printf("GOLDEN AUSENTE (%s): candidato escrito en %s\n", goldenPath.c_str(), candidatePath.c_str());
         std::printf("NO MEDIBLE: sin golden llvmpipe comiteado\n");
+        return 77;
+    }
+
+    if (!llvmpipe) {
+        std::printf("NO MEDIBLE: golden generado con llvmpipe; GL_RENDERER=%s\n", rendererName.c_str());
         return 77;
     }
 
