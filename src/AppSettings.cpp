@@ -1,6 +1,8 @@
 // IMP-4a: I/O de settings de App (serializar/guardar/cargar + cache dir).
 #include "AppImpl.h"
 
+#include <set>
+
 std::string App::serializeSettings() {
         std::string out;
     out.reserve(4096);
@@ -197,6 +199,7 @@ void App::loadSettings() {
     double v;
     auto clB = [](double x) { return x != 0.0; };
     const std::vector<std::string> cfgLines = settings::readAllLines(cfgPath);
+    std::set<std::string> seenSettingsKeys;
     for (size_t li = 1; li < cfgLines.size(); ++li) {
         const std::string& line = cfgLines[li];
         if (sscanf(line.c_str(), "pinned %63s", key) == 1) {
@@ -219,6 +222,10 @@ void App::loadSettings() {
         }
         if (sscanf(line.c_str(), "%63s %lf", key, &v) != 2) continue;
         std::string k = key;
+        // M-10a: nada de fallos silenciosos en settings.cfg. Una clave typo o
+        // repetida se avisa (no es fatal: se conserva el comportamiento previo).
+        if (!seenSettingsKeys.insert(k).second)
+            fprintf(stderr, "[settings] clave duplicada (gana la ultima): %s\n", k.c_str());
         if (k == "mapVariable") impl->mapVariable = glm::clamp((int)v, 0, 11);  // M-IRTAM-F2 (P4: 8-9 IRTAM; B0B1: 10-11)
         else if (k == "manualColormap") impl->manualColormap = glm::clamp((int)v, 0, 3);
         else if (k == "colormapOverride") impl->colormapOverride = clB(v);
@@ -384,6 +391,7 @@ void App::loadSettings() {
                                                                     impl->heliosphereView ? 200.0f : 45.0f);
         else if (k == "hfTraceVisible") impl->hfTraceVisible = clB(v);   // M8 (plan 11.4)
         else if (k == "hfFreqMHz") impl->hfFreqMHz = glm::clamp((float)v, 1.0f, 30.0f);
+        else fprintf(stderr, "[settings] clave desconocida: %s\n", k.c_str());
     }
     if (legacyBloom) {
         // D1 (v2.1, correccion tras la auditoria M1 de MUSE): la intensidad
