@@ -300,6 +300,22 @@ add_executable(test_parser_fuzz tests/test_parser_fuzz.cpp
     src/Data/FetchState.cpp src/Data/TecCache.cpp src/Data/IrtamCoeffParse.cpp)
 target_include_directories(test_parser_fuzz PRIVATE src)
 add_test(NAME parser_fuzz COMMAND test_parser_fuzz)
+
+# M-8: golden image GL con tolerancia declarada (GL>=4.0 o skip 77).
+add_executable(test_golden_gl
+  tests/test_golden_gl.cpp
+  src/Ionosphere/MagnetosphereLayer.cpp
+  src/Data/IrtamGridEval.cpp
+  src/Data/IrtamCoeffParse.cpp)
+target_include_directories(test_golden_gl PRIVATE src libs/glad/include libs/glm)
+target_compile_definitions(test_golden_gl PRIVATE GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden")
+target_link_libraries(test_golden_gl PRIVATE glfw glad)
+if(WIN32)
+  target_link_libraries(test_golden_gl PRIVATE opengl32)
+endif()
+add_test(NAME golden_gl COMMAND test_golden_gl)
+# 77 = NO MEDIBLE (sin GL>=4.0 o sin golden): ctest lo reporta SKIP, nunca PASS.
+set_tests_properties(golden_gl PROPERTIES SKIP_RETURN_CODE 77)
 # C1b (backfill GloTEC): plan con reloj y transporte inyectados. Llama a
 # PRODUCCION (namespace glotbf en src/Data/GloTecBackfill), no replica.
 add_executable(test_glo_backfill tests/test_glo_backfill.cpp src/Data/GloTecBackfill.cpp)

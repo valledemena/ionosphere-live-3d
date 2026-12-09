@@ -92,6 +92,13 @@ jobs:
         # DW.71-P4b: gate visual real bajo Xvfb + Mesa llvmpipe (determinista).
         # El test p4b sin GL>=4.0 devuelve 77 -> ctest SKIP (NO MEDIBLE, no PASS).
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 ctest --test-dir build --output-on-failure -V
+      - name: Upload golden candidate (M-8, si falta el golden)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-candidate
+          path: build/golden_candidate_*.rgba
+          if-no-files-found: ignore
       # (paso 'Test' arriba ya falla ante ctest != 0; no se re-ejecuta la suite)
 
   tsan:
