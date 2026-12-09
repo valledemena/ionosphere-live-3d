@@ -1,4 +1,5 @@
 #include "DataManager.h"
+#include "Utils/AtomicWrite.h"
 #include <curl/curl.h>
 #include <cstdio>
 #include <cstring>
@@ -67,11 +68,14 @@ bool DataManager::fetchURL(const std::string& url, std::string& response) {
 }
 
 bool DataManager::downloadTECFile(const std::string& url, const std::string& destPath) {
-    FILE* fp = fopen(destPath.c_str(), "wb");
+    // IMP-3c: descarga a tmp hermana y reemplazo atomico: un corte nunca deja
+    // el fichero destino a medias.
+    const std::filesystem::path tmp = atomicwrite::uniqueTmp(destPath);
+    FILE* fp = fopen(tmp.string().c_str(), "wb");
     if (!fp) return false;
 
     CURL* curl = curl_easy_init();
-    if (!curl) { fclose(fp); return false; }
+    if (!curl) { fclose(fp); std::error_code ec; std::filesystem::remove(tmp, ec); return false; }
 
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
@@ -81,15 +85,17 @@ bool DataManager::downloadTECFile(const std::string& url, const std::string& des
 
     CURLcode res = curl_easy_perform(curl);
     curl_easy_cleanup(curl);
-    fclose(fp);
+    const bool closedOk = fclose(fp) == 0;
 
-    if (res != CURLE_OK) {
-        fprintf(stderr, "[DataManager] Download failed: %s\n", curl_easy_strerror(res));
-        fs::remove(destPath);
+    if (res != CURLE_OK || !closedOk) {
+        if (res != CURLE_OK)
+            fprintf(stderr, "[DataManager] Download failed: %s\n", curl_easy_strerror(res));
+        std::error_code ec;
+        std::filesystem::remove(tmp, ec);
         return false;
     }
 
-    return true;
+    return atomicwrite::replaceFile(tmp, destPath);
 }
 
 void DataManager::fetchTECAsync(double utc, FetchCallback callback) {
