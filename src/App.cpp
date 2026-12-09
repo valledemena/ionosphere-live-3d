@@ -439,7 +439,10 @@ void App::fetchWorker() {
                     se.id = provstatus::PROV_ESA;
                     se.hasData = esa.getData().valid;
                     se.dataEpoch = esa.getData().valid ? esa.getData().timestamp : 0.0;
-                    se.data = esa.getData().valid ? "disk cache" : "mock (offline)";
+                    // M-12a: EsaAdapter::fetchTEC es un mock IRI-like declarado
+                    // (no dato medido ni "disk cache"): la matriz no debe decir ok.
+                    se.simulated = true;
+                    se.data = esa.getData().valid ? "mock (IRI-like)" : "mock (offline)";
                     { std::lock_guard<std::mutex> lk(impl->bundleMutex); impl->provBoard[provstatus::PROV_ESA] = se; }
                 }
                 if (g.valid) {
