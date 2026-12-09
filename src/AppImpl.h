@@ -718,3 +718,32 @@ extern std::atomic<int> g_pendingResizeW;
 extern std::atomic<int> g_pendingResizeH;
 glm::vec3 v10bDipoleAxis();
 void doExportFrame(int mapVariable, const GridData& grid, int w, int h);
+
+// M-14: helpers compartidos App.cpp / AppRender.cpp.
+inline void HelpMarker(const char* text) {
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered()) {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 35.0f);
+        ImGui::TextUnformatted(text);
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
+struct SatGroupPreset {
+    const char* label;
+    const char* keys;
+};
+inline constexpr SatGroupPreset kSatGroupPresets[] = {
+    {"Amateur + stations", "amateur,stations"},
+    {"Amateur", "amateur"},
+    {"Stations", "stations"},
+    {"Weather", "weather"},
+    {"GPS", "gps-ops"},
+    {"Science", "science"},
+    {"Active (large download)", "active"},
+};
+inline constexpr int kSatGroupPresetCount =
+    (int)(sizeof(kSatGroupPresets) / sizeof(kSatGroupPresets[0]));

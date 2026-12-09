@@ -48,6 +48,7 @@ set(SOURCES
     src/AppSettings.cpp  # IMP-4a: settings I/O extraido de App.cpp
     src/AppLifecycle.cpp  # IMP-4b: init/shutdown extraidos de App.cpp
     src/AppLoop.cpp  # IMP-4c: bucle principal/update extraidos de App.cpp
+    src/AppRender.cpp  # M-14: render() extraido de App.cpp
     src/Render/Renderer.cpp
     src/Render/Camera.cpp
     src/Render/Shader.cpp
