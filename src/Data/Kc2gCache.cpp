@@ -1,6 +1,8 @@
 // FASE B (P2): cache kc2g en disco (implementacion; ver Kc2gCache.h).
 #include "Data/Kc2gCache.h"
 
+#include "Utils/AtomicWrite.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -126,15 +128,14 @@ bool saveFrame(const std::string& dir, const Frame& f) {
     if (f.epoch <= 0.0 || f.rows.empty()) return false;
     if (!ensureDir(dir)) return false;
     const std::string dst = dir + "/" + frameName(f.epoch);
-    const std::string tmp = dst + ".tmp";
-    if (!writeAll(tmp, f)) {
+    // IMP-3: tmp unico por escritura + reemplazo portable.
+    const std::filesystem::path tmp = atomicwrite::uniqueTmp(dst);
+    if (!writeAll(tmp.string(), f)) {
         std::error_code ec;
         std::filesystem::remove(tmp, ec);
         return false;
     }
-    std::error_code ec;
-    std::filesystem::rename(tmp, dst, ec);
-    return !ec;
+    return atomicwrite::replaceFile(tmp, dst);
 }
 
 bool loadFrame(const std::string& path, Frame& out) {
