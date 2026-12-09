@@ -59,7 +59,7 @@ jobs:
           fail=0
           while IFS= read -r f; do
             case "$f" in
-              *.png|*.jpg|*.jpeg|*.ico|*.bin|*.parm|*.SAO) continue ;;
+              *.png|*.jpg|*.jpeg|*.ico|*.bin|*.parm|*.SAO|*.rgba) continue ;;
             esac
             if ! iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1; then
               echo "::error::no es UTF-8 valido: $f"
