@@ -1,4 +1,5 @@
 #include "TleAdapter.h"
+#include "Utils/AtomicWrite.h"
 #include <curl/curl.h>
 #include <algorithm>
 #include <cctype>
@@ -708,10 +709,9 @@ bool TleAdapter::saveCache(const std::filesystem::path& path, const TleSnapshot&
     std::error_code ec;
     if (path.has_parent_path()) fs::create_directories(path.parent_path(), ec);
 
-    // tmp hermana del destino (fs::path, no std::string): con un perfil no
-    // ASCII el nombre debe viajar intacto hasta el rename.
-    fs::path tmp = path;
-    tmp += ".tmp";
+    // IMP-3b: tmp hermana unica del destino (fs::path, no std::string): con un
+    // perfil no ASCII el nombre viaja intacto hasta el reemplazo.
+    const fs::path tmp = atomicwrite::uniqueTmp(path);
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
         if (!f) return false;
@@ -732,18 +732,13 @@ bool TleAdapter::saveCache(const std::filesystem::path& path, const TleSnapshot&
                 f << nm << '\n' << s.line1 << '\n' << s.line2 << '\n';
             }
         }
-        if (!f.good()) return false;
-    }
-    fs::rename(tmp, path, ec);
-    if (ec) {
-        fs::remove(path, ec);
-        fs::rename(tmp, path, ec);
-        if (ec) {
+        if (!f.good()) {
+            f.close();
             fs::remove(tmp, ec);
             return false;
         }
     }
-    return true;
+    return atomicwrite::replaceFile(tmp, path);
 }
 
 double TleAdapter::cacheEpoch(const std::filesystem::path& path) {

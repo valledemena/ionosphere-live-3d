@@ -1,4 +1,5 @@
 #include "RbeAdapter.h"
+#include "Utils/AtomicWrite.h"
 #include <curl/curl.h>
 
 #include <algorithm>
@@ -34,7 +35,6 @@ constexpr size_t kEventCap = 8;                    // tope de eventos publicados
 // constante de arranque, porque init() restaura ficheros y puede correr
 // despues de que la app aplique el "cacheDir" de settings.cfg.
 std::string rbeCacheFile() { return paths::cacheRootString() + "/rbe.json"; }
-std::string rbeCacheTmp() { return paths::cacheRootString() + "/rbe.json.tmp"; }
 
 // ---- Utilidades de fecha (misma aritmetica que CmeAdapter/FlareAdapter) ----
 
@@ -365,8 +365,10 @@ void RbeAdapter::writeCache(double epoch, const std::string& body) {
     std::error_code ec;
     std::filesystem::create_directories(paths::cacheRoot(), ec);
     if (ec) return;
-    // Temporal + rename: nunca dejar un cache a medias si se corta.
-    FILE* fp = std::fopen(rbeCacheTmp().c_str(), "wb");
+    // IMP-3b: tmp unico + reemplazo portable (Windows rename no reemplaza).
+    const std::string dst = rbeCacheFile();
+    const std::string tmp = atomicwrite::uniqueTmp(dst).string();
+    FILE* fp = std::fopen(tmp.c_str(), "wb");
     if (!fp) return;
     char head[48];
     const int hn = std::snprintf(head, sizeof(head), "RBE1 %.0f\n", epoch);
@@ -374,11 +376,10 @@ void RbeAdapter::writeCache(double epoch, const std::string& body) {
     ok = ok && std::fwrite(body.data(), 1, body.size(), fp) == body.size();
     if (std::fclose(fp) != 0) ok = false;
     if (!ok) {
-        std::filesystem::remove(rbeCacheTmp(), ec);
+        std::filesystem::remove(tmp, ec);
         return;
     }
-    std::filesystem::rename(rbeCacheTmp(), rbeCacheFile(), ec);
-    if (ec) std::filesystem::remove(rbeCacheTmp(), ec);
+    atomicwrite::replaceFile(tmp, dst);
 }
 
 bool RbeAdapter::fetch(double utc) {
