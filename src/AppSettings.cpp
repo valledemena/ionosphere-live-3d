@@ -1,6 +1,8 @@
 // IMP-4a: I/O de settings de App (serializar/guardar/cargar + cache dir).
 #include "AppImpl.h"
 
+#include "Utils/SettingsSchema.h"
+
 #include <set>
 
 std::string App::serializeSettings() {
@@ -236,6 +238,14 @@ void App::loadSettings() {
         // repetida se avisa (no es fatal: se conserva el comportamiento previo).
         if (!seenSettingsKeys.insert(k).second)
             fprintf(stderr, "[settings] clave duplicada (gana la ultima): %s\n", k.c_str());
+        // M-10c: el esquema tipado solo EXPLICA; el valor aplicado es el mismo.
+        if (const schemastg::Spec* spec = schemastg::find(k)) {
+            std::string why;
+            const double norm = schemastg::coerce(*spec, v, why);
+            if (!why.empty())
+                fprintf(stderr, "[settings] %s=%g: %s -> %g\n", k.c_str(), v, why.c_str(), norm);
+            v = norm;
+        }
         if (k == "mapVariable") impl->mapVariable = glm::clamp((int)v, 0, 11);  // M-IRTAM-F2 (P4: 8-9 IRTAM; B0B1: 10-11)
         else if (k == "manualColormap") impl->manualColormap = glm::clamp((int)v, 0, 3);
         else if (k == "colormapOverride") impl->colormapOverride = clB(v);
