@@ -127,6 +127,28 @@ int main() {
     }
     if (!found) { std::cerr << "FAIL cacheDir no encontrado\n"; ++fail; }
 
+    // (d) M-10b: parseNumber estricto (sin prefijos, inf/nan ni overflow)
+    {
+        auto ok = [](const char* t, double want) {
+            double v = -1.0;
+            return settings::parseNumber(t, v) && v == want;
+        };
+        auto bad = [](const char* t) {
+            double v = 0.0;
+            return !settings::parseNumber(t, v);
+        };
+        if (!ok("1.5", 1.5)) { std::cerr << "FAIL num 1.5\n"; ++fail; }
+        if (!ok(" 2.5 ", 2.5)) { std::cerr << "FAIL num espacios\n"; ++fail; }
+        if (!ok("-3", -3.0)) { std::cerr << "FAIL num negativo\n"; ++fail; }
+        if (!bad("1.5junk")) { std::cerr << "FAIL num sufijo\n"; ++fail; }
+        if (!bad("nan")) { std::cerr << "FAIL num nan\n"; ++fail; }
+        if (!bad("inf")) { std::cerr << "FAIL num inf\n"; ++fail; }
+        if (!bad("1e9999")) { std::cerr << "FAIL num overflow\n"; ++fail; }
+        if (!bad("")) { std::cerr << "FAIL num vacio\n"; ++fail; }
+        if (!bad("   ")) { std::cerr << "FAIL num solo espacios\n"; ++fail; }
+        if (!bad("abc")) { std::cerr << "FAIL num texto\n"; ++fail; }
+    }
+
     std::cout << (fail == 0 ? "OK settings_atomic\n" : "FAIL settings_atomic\n");
     return fail == 0 ? 0 : 1;
 }

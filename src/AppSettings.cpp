@@ -220,8 +220,18 @@ void App::loadSettings() {
             paths::setCacheRoot(dirBuf);
             continue;
         }
-        if (sscanf(line.c_str(), "%63s %lf", key, &v) != 2) continue;
-        std::string k = key;
+        // M-10b: numero estricto (sin "12abc", inf ni nan) en vez del sscanf
+        // parcial; un valor invalido se avisa en vez de ignorarse en silencio.
+        const char* lp = line.c_str();
+        while (*lp == ' ' || *lp == '\t') ++lp;
+        const char* ke = lp;
+        while (*ke && *ke != ' ' && *ke != '\t') ++ke;
+        if (ke == lp) continue;
+        const std::string k(lp, ke);
+        if (!settings::parseNumber(std::string(ke), v)) {
+            fprintf(stderr, "[settings] valor no numerico para %s (ignorada)\n", k.c_str());
+            continue;
+        }
         // M-10a: nada de fallos silenciosos en settings.cfg. Una clave typo o
         // repetida se avisa (no es fatal: se conserva el comportamiento previo).
         if (!seenSettingsKeys.insert(k).second)

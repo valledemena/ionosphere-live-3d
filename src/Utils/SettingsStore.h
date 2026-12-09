@@ -4,6 +4,8 @@
 // sin truncamiento. Header solo, std puro: testeable sin App, GL ni red.
 // =============================================================================
 #include <algorithm>
+#include <cerrno>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -11,6 +13,7 @@
 #include <fstream>
 #include <limits>
 #include <string>
+#include <cstdlib>
 #include <vector>
 
 #ifdef _WIN32
@@ -58,6 +61,23 @@ inline bool atomicWriteText(const std::string& path, const std::string& content,
         return false;
     }
 #endif
+    return true;
+}
+
+// M-10b: numero ESTRICTO (consumo completo, finito, sin ERANGE). false = se
+// ignora el valor (el llamador avisa): nunca se acepta "1.5junk", inf ni nan.
+inline bool parseNumber(const std::string& text, double& out) {
+    std::size_t i = 0, j = text.size();
+    while (i < j && (text[i] == ' ' || text[i] == '\t' || text[i] == '\r')) ++i;
+    while (j > i && (text[j - 1] == ' ' || text[j - 1] == '\t' || text[j - 1] == '\r')) --j;
+    if (i == j) return false;
+    const std::string s = text.substr(i, j - i);
+    errno = 0;
+    char* end = nullptr;
+    const double v = std::strtod(s.c_str(), &end);
+    if (end == s.c_str() || *end != '\0') return false;
+    if (errno == ERANGE || !std::isfinite(v)) return false;
+    out = v;
     return true;
 }
 
