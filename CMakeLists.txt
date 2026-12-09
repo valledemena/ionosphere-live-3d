@@ -45,6 +45,7 @@ target_link_libraries(imgui PUBLIC glfw)
 set(SOURCES
     src/main.cpp
     src/App.cpp
+    src/AppSettings.cpp  # IMP-4a: settings I/O extraido de App.cpp
     src/Render/Renderer.cpp
     src/Render/Camera.cpp
     src/Render/Shader.cpp
