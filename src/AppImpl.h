@@ -693,3 +693,13 @@ inline std::string joinGroups(const std::vector<std::string>& keys) {
 // IMP-4b: callback de resize definido en App.cpp (comparte los atomicos
 // g_pendingResize*) y usado por AppLifecycle.cpp.
 void framebufferSizeCallback(GLFWwindow* w, int width, int height);
+
+// IMP-4c: grid operativo S4 definido en AppLoop.cpp y usado por App.cpp.
+GridData s4OperativeGrid(const std::vector<StationSample>& samples, int var,
+                         int w, int h, double epoch, float f107);
+
+// IMP-4c: simbolos de App.cpp usados por AppLoop.cpp.
+extern std::atomic<int> g_pendingResizeW;
+extern std::atomic<int> g_pendingResizeH;
+glm::vec3 v10bDipoleAxis();
+void doExportFrame(int mapVariable, const GridData& grid, int w, int h);
