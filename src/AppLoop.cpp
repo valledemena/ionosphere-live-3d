@@ -50,6 +50,35 @@ void App::run() {
             fprintf(stderr, "[WATCHDOG] focus %s (iconified=%d)\n", focusedNow ? "gained" : "lost", iconicNow);
         }
         const double msTotal = (tPh4 - tPh0) * 1000.0;
+        // M-7: frame-time por etapa (OFF por defecto). p50/p95 a stderr cada 10 s.
+        if (impl->frameStatsEnabled) {
+            if (impl->frameStatsLastPrint == 0.0) impl->frameStatsLastPrint = tPh4;
+            impl->frameSamples.add((float)((tPh1 - tPh0) * 1000.0),
+                                   (float)((tPh2 - tPh1) * 1000.0),
+                                   (float)((tPh3 - tPh2) * 1000.0),
+                                   (float)((tPh4 - tPh3) * 1000.0),
+                                   (float)msTotal);
+            if (tPh4 - impl->frameStatsLastPrint >= 10.0) {
+                impl->frameStatsLastPrint = tPh4;
+                auto stat = [](std::vector<float> v, float& p50, float& p95) {
+                    if (v.empty()) { p50 = p95 = 0.0f; return; }
+                    std::sort(v.begin(), v.end());
+                    p50 = v[v.size() / 2];
+                    p95 = v[(std::size_t)((v.size() - 1) * 0.95)];
+                };
+                float po50, po95, up50, up95, re50, re95, sw50, sw95, to50, to95;
+                stat(impl->frameSamples.poll, po50, po95);
+                stat(impl->frameSamples.update, up50, up95);
+                stat(impl->frameSamples.render, re50, re95);
+                stat(impl->frameSamples.swap, sw50, sw95);
+                stat(impl->frameSamples.total, to50, to95);
+                fprintf(stderr,
+                        "[FRAMESTATS] n=%d poll %.1f/%.1f update %.1f/%.1f render %.1f/%.1f swap %.1f/%.1f total %.1f/%.1f ms (p50/p95)\n",
+                        (int)impl->frameSamples.total.size(), po50, po95, up50, up95,
+                        re50, re95, sw50, sw95, to50, to95);
+                impl->frameSamples.clear();
+            }
+        }
         if (msTotal > 250.0) {
             fprintf(stderr, "[WATCHDOG] stall %.0fms (poll %.0f update %.0f render %.0f swap %.0f) focused=%d iconified=%d vol=%.0fms bundles=%d\n",
                     msTotal, (tPh1 - tPh0) * 1000.0, (tPh2 - tPh1) * 1000.0, (tPh3 - tPh2) * 1000.0, (tPh4 - tPh3) * 1000.0,
