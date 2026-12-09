@@ -481,6 +481,7 @@ void App::fetchWorker() {
                 si.id = provstatus::PROV_INDICES;
                 si.hasData = b->snap.valid;
                 si.dataEpoch = b->snap.timeUtc;
+                si.simulated = b->snap.simulated;
                 si.data = si.hasData
                               ? (b->snap.simulated ? ("mock: " + b->snap.error)
                                                    : std::string("5/5 real"))
@@ -510,6 +511,7 @@ void App::fetchWorker() {
                 sws.id = provstatus::PROV_WIND;
                 sws.hasData = b->latest.valid;
                 sws.dataEpoch = b->latest.timeUtc;
+                sws.simulated = b->simulated;
                 sws.data = b->simulated ? "simulated" : "live";
                 sws.error = b->error;
                 { std::lock_guard<std::mutex> lk(impl->bundleMutex); impl->provBoard[provstatus::PROV_WIND] = sws; }
@@ -537,6 +539,7 @@ void App::fetchWorker() {
                     sa.id = provstatus::PROV_AURORA;
                     sa.hasData = g.valid;
                     sa.dataEpoch = g.valid ? g.timestamp : 0.0;
+                    sa.simulated = au.isSimulated();
                     if (g.valid) {
                         char sab[32];
                         std::snprintf(sab, sizeof(sab), "%dx%d", g.width, g.height);
@@ -580,6 +583,7 @@ void App::fetchWorker() {
                     sr.id = provstatus::PROV_KPHF;
                     sr.hasData = true;
                     sr.dataEpoch = rp.getLatest().timeUtc;
+                    sr.simulated = rp.isSimulated();
                     sr.data = rp.usedGiroReal() ? "GIRO real" : "model";
                     sr.error = rp.getErrorMessage();
                     { std::lock_guard<std::mutex> lk(impl->bundleMutex); impl->provBoard[provstatus::PROV_KPHF] = sr; }
@@ -601,6 +605,7 @@ void App::fetchWorker() {
                     sx.id = provstatus::PROV_XRAY;
                     sx.hasData = b->latest.valid;
                     sx.dataEpoch = b->latest.timeUtc;
+                    sx.simulated = xr.isSimulated();
                     sx.data = b->latest.valid ? "GOES" : "";
                     sx.error = xr.getErrorMessage();
                     { std::lock_guard<std::mutex> lk(impl->bundleMutex); impl->provBoard[provstatus::PROV_XRAY] = sx; }
