@@ -1,4 +1,5 @@
 #include "EsaAdapter.h"
+#include "Utils/AtomicWrite.h"
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -92,7 +93,9 @@ bool EsaAdapter::loadCachedData(const std::string& path) {
 }
 
 bool EsaAdapter::saveCachedData(const std::string& path) const {
-    FILE* fp = fopen(path.c_str(), "wb");
+    // IMP-3c: tmp unico + reemplazo portable (un corte no deja cache a medias).
+    const std::filesystem::path tmp = atomicwrite::uniqueTmp(path);
+    FILE* fp = fopen(tmp.string().c_str(), "wb");
     if (!fp) return false;
 
     fwrite(&data_.width, sizeof(int), 1, fp);
@@ -104,6 +107,11 @@ bool EsaAdapter::saveCachedData(const std::string& path) const {
 
     fwrite(data_.values.data(), sizeof(float), data_.values.size(), fp);
 
-    fclose(fp);
-    return true;
+    const bool ok = std::ferror(fp) == 0;
+    if (std::fclose(fp) != 0 || !ok) {
+        std::error_code ec;
+        std::filesystem::remove(tmp, ec);
+        return false;
+    }
+    return atomicwrite::replaceFile(tmp, path);
 }
