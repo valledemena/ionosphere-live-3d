@@ -29,12 +29,13 @@ jobs:
             mingw-w64-ucrt-x86_64-glfw
             mingw-w64-ucrt-x86_64-curl
             mingw-w64-ucrt-x86_64-glm
+            mingw-w64-ucrt-x86_64-python
       - name: Build (Release)
         run: |
           cmake -B build-win -S . -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-win --parallel "$(nproc)"
-      - name: Test (data paths, sin GL)
-        run: ctest --test-dir build-win --output-on-failure -R "fetchstate|fetch_gate|tec_cache|atomic_write|ebro_parse"
+      - name: Test completo (M-9, medir que corre en Windows sin GPU)
+        run: ctest --test-dir build-win --output-on-failure
 
   ctest:
     runs-on: ubuntu-latest
