@@ -216,15 +216,16 @@
     {
       "id": "M-8",
       "title": "Golden images GL en CI",
-      "state": "planned",
-      "pr": null
+      "state": "merged",
+      "pr": 140,
+      "note": "Harness #139 + golden llvmpipe #140; comparacion PASA en CI (media<=1.0, p99<=8). En GPU no-llvmpipe => NO MEDIBLE."
     },
     {
       "id": "M-9",
       "title": "Windows ctest completo",
       "state": "merged",
       "pr": 135,
-      "note": "ctest completo en Windows: 99 tests, 4 skips declarados (NO MEDIBLE sin GPU), 0 fallos."
+      "note": "ctest completo en Windows: 101 tests, 4-5 skips declarados, 0 fallos."
     },
     {
       "id": "M-10",
@@ -242,19 +243,22 @@
       "id": "M-12",
       "title": "Auditoria stale/invalid en adaptadores",
       "state": "planned",
-      "pr": null
+      "pr": null,
+      "note": "Auditoria stale por adaptador; 16 adaptadores sin invalidacion explicita detectados en scan inicial (requiere juicio por adaptador)."
     },
     {
       "id": "M-13",
       "title": "Fuzzing ligero de parsers",
-      "state": "planned",
-      "pr": null
+      "state": "merged",
+      "pr": 138,
+      "note": "Fuzzing determinista FetchState/TecCache/IRTAM; invariantes no vacuos."
     },
     {
       "id": "M-14",
       "title": "Terminar App.cpp (UI)",
-      "state": "planned",
-      "pr": null
+      "state": "merged",
+      "pr": 141,
+      "note": "render() a AppRender.cpp; App.cpp ~1320 lineas."
     },
     {
       "id": "M-15",
@@ -266,8 +270,8 @@
     {
       "id": "M-16",
       "title": "docs/INDEX.md",
-      "state": "planned",
-      "pr": null
+      "state": "merged",
+      "pr": 137
     }
   ]
 }
