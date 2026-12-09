@@ -3,45 +3,271 @@
   "updated": "2026-12-09",
   "note": "Estado legible por maquina de los slices del programa de revision/mejora. Valida con: python scripts/handoff.py check. La historia completa vive en HANDOFF_LOG.md.",
   "slices": [
-    {"id": "DW.74-DF-P1", "title": "Criterio independiente de latitud fisica (test-only)", "state": "merged", "pr": 110, "evidence": ["docs/review-20261207/review_synthesis_20261207.md"], "note": "PASS solo del criterio laxo +-10 grados; NO PASS fisico/global. D6."},
-    {"id": "DW.74-A4-D1", "title": "Transporte/mapping del pie desde pEntrySm (D6)", "state": "blocked", "pr": null, "blocked_by": "Decision usuario 2026-12-09: limitacion declarada (opcion c). Solo se retoma con criterio fisico nuevo + prereg + GO.", "evidence": ["docs/review-20261207/A4-D1-DECISION-20261209.md"]},
-    {"id": "REVIEW-A1", "title": "GL shutdown/FBO context-safe", "state": "merged", "pr": 115},
-    {"id": "REVIEW-A2", "title": "Aurora stale/invalid cleanup", "state": "merged", "pr": 113},
-    {"id": "REVIEW-A3", "title": "Shue/TF NaN-inf guards", "state": "merged", "pr": 114},
-    {"id": "REVIEW-A5", "title": "FetchState parse estricto", "state": "merged", "pr": 111},
-    {"id": "REVIEW-A6", "title": "TecCache epoch/replace Windows", "state": "merged", "pr": 112},
-    {"id": "REVIEW-B1", "title": "FetchState save tmp unico/cleanup", "state": "merged", "pr": 118},
-    {"id": "REVIEW-B1r", "title": "FetchState save mutex RMW + MoveFileExW", "state": "merged", "pr": 120},
-    {"id": "REVIEW-B2", "title": "Aurora Ovation parse hardening", "state": "merged", "pr": 117},
-    {"id": "REVIEW-B3", "title": "FetchGate 429/Retry-After edge tests", "state": "merged", "pr": 119},
-    {"id": "REVIEW-C2", "title": "Shader leak en fallo parcial", "state": "merged", "pr": 116},
-    {"id": "REVIEW-C1", "title": "Framebuffer MSAA resolve check", "state": "noop", "pr": null, "note": "Ya validado en origin/master; no aplica."},
-    {"id": "REVIEW-E1", "title": "Docs/HANDOFF drift", "state": "noop", "pr": null, "note": "HANDOFF actualizado; conteos viejos solo en preregs historicos inmutables."},
-    {"id": "REVIEW-E2", "title": "Command surface runtime", "state": "noop", "pr": null, "note": "Confirmado que no existe y los docs no la prometen; seria feature nueva."},
-    {"id": "IMP-1", "title": "README sin conteos duplicados", "state": "merged", "pr": 125},
-    {"id": "IMP-2", "title": "CI Windows MSYS2", "state": "merged", "pr": 125},
-    {"id": "IMP-3a", "title": "AtomicWrite helper + 3 caches", "state": "merged", "pr": 126},
-    {"id": "IMP-3b", "title": "AtomicWrite en adaptadores restantes", "state": "merged", "pr": 127},
-    {"id": "IMP-3c", "title": "AtomicWrite en escrituras directas", "state": "merged", "pr": 128},
-    {"id": "IMP-4a", "title": "AppImpl.h + AppSettings.cpp", "state": "merged", "pr": 129},
-    {"id": "IMP-4b", "title": "AppLifecycle.cpp", "state": "merged", "pr": 130},
-    {"id": "IMP-4c", "title": "AppLoop.cpp", "state": "merged", "pr": 131},
-    {"id": "IMP-5", "title": "GL headless CI", "state": "noop", "pr": null, "note": "Ya corre headless (Xvfb+Mesa); solo ebro_parse se salta por fixtures."},
-    {"id": "M-1", "title": "Archivar stash pre-sync", "state": "merged", "pr": 132, "evidence": ["docs/archive/README.md"]},
-    {"id": "M-2", "title": "HANDOFF/planes durables en docs", "state": "merged", "pr": 132, "evidence": ["docs/review-20261207/MASTER-IMPROVEMENT-PLAN-20261209.md"]},
-    {"id": "M-3", "title": "Trackear scripts/", "state": "merged", "pr": 132, "evidence": ["scripts/handoff.py"]},
-    {"id": "M-4", "title": "Limpieza final untracked", "state": "merged", "pr": 132, "note": "Solo basura inequivoca; el resto se conserva."},
-    {"id": "M-5", "title": "STATUS.json (esquema de estado)", "state": "open", "pr": null, "note": "Este PR lo introduce."},
-    {"id": "M-6", "title": "handoff.py status/check valida STATUS.json", "state": "open", "pr": null, "note": "Este PR lo introduce."},
-    {"id": "M-7", "title": "Frame-time por etapa (frameStats OFF)", "state": "open", "pr": 133},
-    {"id": "M-8", "title": "Golden images GL en CI", "state": "planned", "pr": null},
-    {"id": "M-9", "title": "Windows ctest completo", "state": "planned", "pr": null},
-    {"id": "M-10", "title": "Esquema tipado de settings", "state": "planned", "pr": null},
-    {"id": "M-11", "title": "Provenance comun por capa", "state": "planned", "pr": null},
-    {"id": "M-12", "title": "Auditoria stale/invalid en adaptadores", "state": "planned", "pr": null},
-    {"id": "M-13", "title": "Fuzzing ligero de parsers", "state": "planned", "pr": null},
-    {"id": "M-14", "title": "Terminar App.cpp (UI)", "state": "planned", "pr": null},
-    {"id": "M-15", "title": "Magnetosphere dirty por seccion", "state": "deferred", "pr": null, "note": "Solo con necesidad medida."},
-    {"id": "M-16", "title": "docs/INDEX.md", "state": "planned", "pr": null}
+    {
+      "id": "DW.74-DF-P1",
+      "title": "Criterio independiente de latitud fisica (test-only)",
+      "state": "merged",
+      "pr": 110,
+      "evidence": [
+        "docs/review-20261207/review_synthesis_20261207.md"
+      ],
+      "note": "PASS solo del criterio laxo +-10 grados; NO PASS fisico/global. D6."
+    },
+    {
+      "id": "DW.74-A4-D1",
+      "title": "Transporte/mapping del pie desde pEntrySm (D6)",
+      "state": "blocked",
+      "pr": null,
+      "blocked_by": "Decision usuario 2026-12-09: limitacion declarada (opcion c). Solo se retoma con criterio fisico nuevo + prereg + GO.",
+      "evidence": [
+        "docs/review-20261207/A4-D1-DECISION-20261209.md"
+      ]
+    },
+    {
+      "id": "REVIEW-A1",
+      "title": "GL shutdown/FBO context-safe",
+      "state": "merged",
+      "pr": 115
+    },
+    {
+      "id": "REVIEW-A2",
+      "title": "Aurora stale/invalid cleanup",
+      "state": "merged",
+      "pr": 113
+    },
+    {
+      "id": "REVIEW-A3",
+      "title": "Shue/TF NaN-inf guards",
+      "state": "merged",
+      "pr": 114
+    },
+    {
+      "id": "REVIEW-A5",
+      "title": "FetchState parse estricto",
+      "state": "merged",
+      "pr": 111
+    },
+    {
+      "id": "REVIEW-A6",
+      "title": "TecCache epoch/replace Windows",
+      "state": "merged",
+      "pr": 112
+    },
+    {
+      "id": "REVIEW-B1",
+      "title": "FetchState save tmp unico/cleanup",
+      "state": "merged",
+      "pr": 118
+    },
+    {
+      "id": "REVIEW-B1r",
+      "title": "FetchState save mutex RMW + MoveFileExW",
+      "state": "merged",
+      "pr": 120
+    },
+    {
+      "id": "REVIEW-B2",
+      "title": "Aurora Ovation parse hardening",
+      "state": "merged",
+      "pr": 117
+    },
+    {
+      "id": "REVIEW-B3",
+      "title": "FetchGate 429/Retry-After edge tests",
+      "state": "merged",
+      "pr": 119
+    },
+    {
+      "id": "REVIEW-C2",
+      "title": "Shader leak en fallo parcial",
+      "state": "merged",
+      "pr": 116
+    },
+    {
+      "id": "REVIEW-C1",
+      "title": "Framebuffer MSAA resolve check",
+      "state": "noop",
+      "pr": null,
+      "note": "Ya validado en origin/master; no aplica."
+    },
+    {
+      "id": "REVIEW-E1",
+      "title": "Docs/HANDOFF drift",
+      "state": "noop",
+      "pr": null,
+      "note": "HANDOFF actualizado; conteos viejos solo en preregs historicos inmutables."
+    },
+    {
+      "id": "REVIEW-E2",
+      "title": "Command surface runtime",
+      "state": "noop",
+      "pr": null,
+      "note": "Confirmado que no existe y los docs no la prometen; seria feature nueva."
+    },
+    {
+      "id": "IMP-1",
+      "title": "README sin conteos duplicados",
+      "state": "merged",
+      "pr": 125
+    },
+    {
+      "id": "IMP-2",
+      "title": "CI Windows MSYS2",
+      "state": "merged",
+      "pr": 125
+    },
+    {
+      "id": "IMP-3a",
+      "title": "AtomicWrite helper + 3 caches",
+      "state": "merged",
+      "pr": 126
+    },
+    {
+      "id": "IMP-3b",
+      "title": "AtomicWrite en adaptadores restantes",
+      "state": "merged",
+      "pr": 127
+    },
+    {
+      "id": "IMP-3c",
+      "title": "AtomicWrite en escrituras directas",
+      "state": "merged",
+      "pr": 128
+    },
+    {
+      "id": "IMP-4a",
+      "title": "AppImpl.h + AppSettings.cpp",
+      "state": "merged",
+      "pr": 129
+    },
+    {
+      "id": "IMP-4b",
+      "title": "AppLifecycle.cpp",
+      "state": "merged",
+      "pr": 130
+    },
+    {
+      "id": "IMP-4c",
+      "title": "AppLoop.cpp",
+      "state": "merged",
+      "pr": 131
+    },
+    {
+      "id": "IMP-5",
+      "title": "GL headless CI",
+      "state": "noop",
+      "pr": null,
+      "note": "Ya corre headless (Xvfb+Mesa); solo ebro_parse se salta por fixtures."
+    },
+    {
+      "id": "M-1",
+      "title": "Archivar stash pre-sync",
+      "state": "merged",
+      "pr": 132,
+      "evidence": [
+        "docs/archive/README.md"
+      ]
+    },
+    {
+      "id": "M-2",
+      "title": "HANDOFF/planes durables en docs",
+      "state": "merged",
+      "pr": 132,
+      "evidence": [
+        "docs/review-20261207/MASTER-IMPROVEMENT-PLAN-20261209.md"
+      ]
+    },
+    {
+      "id": "M-3",
+      "title": "Trackear scripts/",
+      "state": "merged",
+      "pr": 132,
+      "evidence": [
+        "scripts/handoff.py"
+      ]
+    },
+    {
+      "id": "M-4",
+      "title": "Limpieza final untracked",
+      "state": "merged",
+      "pr": 132,
+      "note": "Solo basura inequivoca; el resto se conserva."
+    },
+    {
+      "id": "M-5",
+      "title": "STATUS.json (esquema de estado)",
+      "state": "merged",
+      "pr": 134,
+      "note": "Este PR lo introduce."
+    },
+    {
+      "id": "M-6",
+      "title": "handoff.py status/check valida STATUS.json",
+      "state": "merged",
+      "pr": 134,
+      "note": "Este PR lo introduce."
+    },
+    {
+      "id": "M-7",
+      "title": "Frame-time por etapa (frameStats OFF)",
+      "state": "merged",
+      "pr": 133
+    },
+    {
+      "id": "M-8",
+      "title": "Golden images GL en CI",
+      "state": "planned",
+      "pr": null
+    },
+    {
+      "id": "M-9",
+      "title": "Windows ctest completo",
+      "state": "merged",
+      "pr": 135,
+      "note": "ctest completo en Windows: 99 tests, 4 skips declarados (NO MEDIBLE sin GPU), 0 fallos."
+    },
+    {
+      "id": "M-10",
+      "title": "Esquema tipado de settings",
+      "state": "planned",
+      "pr": null
+    },
+    {
+      "id": "M-11",
+      "title": "Provenance comun por capa",
+      "state": "planned",
+      "pr": null
+    },
+    {
+      "id": "M-12",
+      "title": "Auditoria stale/invalid en adaptadores",
+      "state": "planned",
+      "pr": null
+    },
+    {
+      "id": "M-13",
+      "title": "Fuzzing ligero de parsers",
+      "state": "planned",
+      "pr": null
+    },
+    {
+      "id": "M-14",
+      "title": "Terminar App.cpp (UI)",
+      "state": "planned",
+      "pr": null
+    },
+    {
+      "id": "M-15",
+      "title": "Magnetosphere dirty por seccion",
+      "state": "deferred",
+      "pr": null,
+      "note": "Solo con necesidad medida."
+    },
+    {
+      "id": "M-16",
+      "title": "docs/INDEX.md",
+      "state": "planned",
+      "pr": null
+    }
   ]
 }
