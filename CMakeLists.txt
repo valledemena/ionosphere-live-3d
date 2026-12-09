@@ -302,6 +302,11 @@ add_executable(test_parser_fuzz tests/test_parser_fuzz.cpp
 target_include_directories(test_parser_fuzz PRIVATE src)
 add_test(NAME parser_fuzz COMMAND test_parser_fuzz)
 
+# M-10c: esquema tipado (parcial) de settings.cfg (puro).
+add_executable(test_settings_schema tests/test_settings_schema.cpp)
+target_include_directories(test_settings_schema PRIVATE src)
+add_test(NAME settings_schema COMMAND test_settings_schema)
+
 # M-8: golden image GL con tolerancia declarada (GL>=4.0 o skip 77).
 add_executable(test_golden_gl
   tests/test_golden_gl.cpp
