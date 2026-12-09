@@ -1,4 +1,5 @@
 #include "AeAdapter.h"
+#include "Utils/AtomicWrite.h"
 
 #include <curl/curl.h>
 
@@ -298,9 +299,9 @@ bool AeAdapter::writeCacheFile(const std::string& path, double epoch,
     }
     head += '\n';
 
-    // Temporal + rename: nunca dejar un cache a medias.
-    const std::string tmp = path + ".tmp";
-    FILE* fp = std::fopen(tmp.c_str(), "wb");
+    // IMP-3b: tmp unico + reemplazo portable (Windows rename no reemplaza).
+    const fs::path tmp = atomicwrite::uniqueTmp(p);
+    FILE* fp = std::fopen(tmp.string().c_str(), "wb");
     if (!fp) return false;
     bool ok = std::fwrite(head.data(), 1, head.size(), fp) == head.size();
     ok = ok && std::fwrite(body.data(), 1, body.size(), fp) == body.size();
@@ -309,12 +310,7 @@ bool AeAdapter::writeCacheFile(const std::string& path, double epoch,
         fs::remove(tmp, ec);
         return false;
     }
-    fs::rename(tmp, p, ec);
-    if (ec) {
-        fs::remove(tmp, ec);
-        return false;
-    }
-    return true;
+    return atomicwrite::replaceFile(tmp, p);
 }
 
 bool AeAdapter::readCacheFile(const std::string& path, std::string& body,
