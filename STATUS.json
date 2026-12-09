@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-09",
+  "updated": "2026-12-10",
   "note": "Estado legible por maquina de los slices del programa de revision/mejora. Valida con: python scripts/handoff.py check. La historia completa vive en HANDOFF_LOG.md.",
   "slices": [
     {
@@ -218,33 +218,35 @@
       "title": "Golden images GL en CI",
       "state": "merged",
       "pr": 140,
-      "note": "Harness #139 + golden llvmpipe #140; comparacion PASA en CI (media<=1.0, p99<=8). En GPU no-llvmpipe => NO MEDIBLE."
+      "note": "Harness #139 + golden llvmpipe #140; compara con tolerancia declarada en CI."
     },
     {
       "id": "M-9",
       "title": "Windows ctest completo",
       "state": "merged",
       "pr": 135,
-      "note": "ctest completo en Windows: 101 tests, 4-5 skips declarados, 0 fallos."
+      "note": "ctest completo en Windows; 4-5 skips NO MEDIBLE sin GPU, 0 fallos."
     },
     {
       "id": "M-10",
       "title": "Esquema tipado de settings",
-      "state": "planned",
-      "pr": null
+      "state": "merged",
+      "pr": 147,
+      "note": "M-10a avisos (#143), M-10b parseo estricto (#146), M-10c/d esquema tipado 128 claves (#147). 11 ramas con logica a medida fuera del esquema por diseno."
     },
     {
       "id": "M-11",
       "title": "Provenance comun por capa",
-      "state": "planned",
-      "pr": null
+      "state": "merged",
+      "pr": 143,
+      "note": "M-11a/b: simulated en la matriz; provstatus ya era la provenance comun."
     },
     {
       "id": "M-12",
       "title": "Auditoria stale/invalid en adaptadores",
-      "state": "planned",
-      "pr": null,
-      "note": "Auditoria stale por adaptador; 16 adaptadores sin invalidacion explicita detectados en scan inicial (requiere juicio por adaptador)."
+      "state": "merged",
+      "pr": 145,
+      "note": "M-12a #144 (ESA mock) + M-12b #145 (auditoria de los 23 adaptadores, sin otro bug A2)."
     },
     {
       "id": "M-13",
