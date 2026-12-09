@@ -294,6 +294,12 @@ add_test(NAME tec_cache COMMAND test_tec_cache)
 add_executable(test_atomic_write tests/test_atomic_write.cpp)
 target_include_directories(test_atomic_write PRIVATE src)
 add_test(NAME atomic_write COMMAND test_atomic_write)
+
+# M-13: fuzzing ligero determinista de parsers (sin red/GL).
+add_executable(test_parser_fuzz tests/test_parser_fuzz.cpp
+    src/Data/FetchState.cpp src/Data/TecCache.cpp src/Data/IrtamCoeffParse.cpp)
+target_include_directories(test_parser_fuzz PRIVATE src)
+add_test(NAME parser_fuzz COMMAND test_parser_fuzz)
 # C1b (backfill GloTEC): plan con reloj y transporte inyectados. Llama a
 # PRODUCCION (namespace glotbf en src/Data/GloTecBackfill), no replica.
 add_executable(test_glo_backfill tests/test_glo_backfill.cpp src/Data/GloTecBackfill.cpp)
