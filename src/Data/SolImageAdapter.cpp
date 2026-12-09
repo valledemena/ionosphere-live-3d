@@ -1,6 +1,7 @@
 // Lote 4 / modulo B: imagenes solares reales (implementacion; ver
 // SolImageAdapter.h para fuentes verificadas y formato del cache).
 #include "Data/SolImageAdapter.h"
+#include "Utils/AtomicWrite.h"
 
 #include <curl/curl.h>
 
@@ -205,18 +206,12 @@ bool SolImageAdapter::writeCacheFile(const std::string& path,
     const std::filesystem::path p(path);
     if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path(), ec);
 
-    FILE* f = std::fopen(path.c_str(), "wb");
-    if (!f) {
-        if (err) *err = "cache: open for write failed";
-        return false;
-    }
+    // IMP-3c: cabecera + cuerpo en memoria y escritura atomica.
     unsigned char hdr[kCacheHeaderBytes];
     putU64le(hdr, (uint64_t)std::llround(epoch));
-    bool ok = std::fwrite(hdr, 1, sizeof(hdr), f) == sizeof(hdr);
-    if (ok) ok = std::fwrite(body.data(), 1, body.size(), f) == body.size();
-    if (std::fclose(f) != 0) ok = false;
-    if (!ok) {
-        std::filesystem::remove(path, ec);
+    std::vector<unsigned char> out(hdr, hdr + sizeof(hdr));
+    out.insert(out.end(), body.begin(), body.end());
+    if (!atomicwrite::writeBytes(p, out.data(), out.size())) {
         if (err) *err = "cache: write failed";
         return false;
     }

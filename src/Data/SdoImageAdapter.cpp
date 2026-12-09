@@ -1,5 +1,6 @@
 // M11: imagenes SDO (implementacion; ver SdoImageAdapter.h).
 #include "Data/SdoImageAdapter.h"
+#include "Utils/AtomicWrite.h"
 
 #include <curl/curl.h>
 #include <stb_image.h>
@@ -107,19 +108,13 @@ bool SdoImageAdapter::saveDisk(SdoProduct product, const std::vector<char>& jpg,
     std::filesystem::create_directories(diskDir_, ec);
     if (ec) return false;
     const std::string base = diskDir_ + "/" + kDiskNames[(int)product];
-    FILE* fj = std::fopen((base + ".jpg").c_str(), "wb");
-    if (!fj) return false;
-    bool ok = std::fwrite(jpg.data(), 1, jpg.size(), fj) == jpg.size();
-    if (std::fclose(fj) != 0) ok = false;
-    if (!ok) {
-        std::filesystem::remove(base + ".jpg", ec);
+    // IMP-3c: escritura atomica (un corte no deja jpg/utc a medias).
+    if (!atomicwrite::writeBytes(base + ".jpg", jpg.data(), jpg.size()))
         return false;
-    }
-    FILE* fu = std::fopen((base + ".utc").c_str(), "w");
-    if (fu) {
-        std::fprintf(fu, "%.0f\n", epoch);
-        std::fclose(fu);
-    }
+    char ubuf[32];
+    const int un = std::snprintf(ubuf, sizeof(ubuf), "%.0f\n", epoch);
+    if (un > 0)
+        atomicwrite::writeBytes(base + ".utc", ubuf, (std::size_t)un);
     return true;
 }
 
