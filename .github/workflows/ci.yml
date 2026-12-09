@@ -34,7 +34,7 @@ jobs:
           cmake -B build-win -S . -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-win --parallel "$(nproc)"
       - name: Test (data paths, sin GL)
-        run: ctest --test-dir build-win --output-on-failure -R "fetchstate|fetch_gate|tec_cache|ebro_parse"
+        run: ctest --test-dir build-win --output-on-failure -R "fetchstate|fetch_gate|tec_cache|atomic_write|ebro_parse"
 
   ctest:
     runs-on: ubuntu-latest
