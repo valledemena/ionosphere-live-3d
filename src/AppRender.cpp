@@ -294,6 +294,7 @@ void App::render() {
         // DW.33 V11a: un draw con flag ON, cero con OFF.
         if (impl->heliosphereView) {
             impl->helio.setSunDirection(impl->sunDirection);
+            impl->helio.setOpacity(impl->helioOpacity);
             impl->helio.render(view, proj);
         }
         if (impl->probeMarkersEnabled) {
@@ -424,7 +425,10 @@ void App::render() {
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, impl->histFBO[impl->temporalCur].colorTexture);
         impl->temporalShader.setInt("u_history", 1);
-        impl->temporalShader.setFloat("u_alpha", 0.90f);
+        // Al resetear la historia (camara/dato/replay) no se mezcla con negro:
+        // ese frame salia al 10% de brillo (el Sol "desaparecia"). Con la
+        // historia recien limpiada, alpha=1 muestra el frame actual entero.
+        impl->temporalShader.setFloat("u_alpha", impl->temporalClear ? 1.0f : 0.90f);
         impl->temporalShader.setVec2("u_texel",
             glm::vec2(1.0f / (float)std::max(impl->compFBO.width, 1),
                       1.0f / (float)std::max(impl->compFBO.height, 1)));
@@ -918,6 +922,14 @@ void App::render() {
         ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Globe")) {
+    // Zoom general de camara (mismos limites que el bucle principal).
+    {
+        const float maxDist = impl->heliosphereView ? 200.0f : 45.0f;
+        if (ImGui::SliderFloat("Zoom", &impl->camera.distance, 1.5f, maxDist, "%.1f R_E"))
+            impl->camera.distance = glm::clamp(impl->camera.distance, 1.5f, maxDist);
+        if (ImGui::IsItemHovered())
+            ImGui::SetItemTooltip("General camera distance (R_E). Same limits as mouse/keys zoom: 1.5-45 (200 in heliosphere view).");
+    }
     ImGui::Checkbox("Earth", &impl->showEarth);
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Earth globe with day/night texture driven by the solar position.");
     if (ImGui::SliderFloat("Night light", &impl->nightLevel, 0.05f, 1.0f)) {
@@ -1508,6 +1520,10 @@ void App::render() {
     }
     if (ImGui::IsItemHovered())
         ImGui::SetItemTooltip("DW.33 V11a: off by default. On extends the camera limit from 45 to 200 R_E and draws 12 analytic Parker spirals (parker:: sidereal omega, v_sw=400 km/s declared, visual compression x0.129 because 1 AU does not fit in R_E). Parametric, not MHD. Turning it off re-clamps the saved distance to 45 R_E.");
+    if (ImGui::SliderFloat("Heliosphere opacity (x)", &impl->helioOpacity, 0.0f, 4.0f, "%.1f"))
+        impl->helioOpacity = glm::clamp(impl->helioOpacity, 0.0f, 4.0f);
+    if (ImGui::IsItemHovered())
+        ImGui::SetItemTooltip("Visual multiplier of the Parker spiral lines (1 = nominal 0.22 alpha). Purely visual.");
     ImGui::Checkbox("Probe markers (illustrative)", &impl->probeMarkersEnabled);
     if (ImGui::IsItemHovered())
         ImGui::SetItemTooltip("DW.34 V11b: off by default. Only if JPL Horizons returned a fix for Voyager 1/2. Markers sit at a COMPRESSED 60/75 R_E with ARBITRARY directions (no RA/Dec from the fix): illustrative, not to scale. Real range is in the Voyager panel.");
