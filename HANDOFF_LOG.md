@@ -4588,3 +4588,87 @@ MEDIDO n=293; NO PROBE-SHUTDOWN; NO PROBE-BF horizon4; NO History preload; sByCa
 - Verificado: git log -1 = 67cb5f3; git worktree list = main + IONOSFERA-ARCHIVO archive only; stash@{0} kept.
 - Pendiente: If the old local changes are needed, inspect stash@{0} or C:\Users\unknown\Desktop\ionosphere-sync-backup-20261209 and apply selectively.
 
+## 2026-12-09T19:35:49+01:00 — opencode
+- Resumen: Plan maestro avanzado: Fase 0 (#132), STATUS.json+handoff check (#134), frame-time por etapa (#133), ctest completo en Windows (#135, 4 skips declarados, 0 fallos) y STATUS actualizado (#136).
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, STATUS.json, scripts/handoff.py, src/AppImpl.h, src/AppLoop.cpp, src/AppSettings.cpp, .github/workflows/ci.yml, CMakeLists.txt
+- Verificado: Cada PR con CI verde 3/3 (Ubuntu ctest, TSan, Windows). M-9: Windows ejecuta ahora los 99 tests (4 SKIP NO MEDIBLE sin GPU, hdr_odr corregido con Python3_EXECUTABLE).
+- Pendiente: Quedan M-8 (golden GL), M-10 (settings tipados), M-11 (provenance), M-12 (stale audit), M-13 (fuzzing), M-14 (App.cpp UI), M-16 (docs index).
+
+## 2026-12-09T23:15:32+01:00 — opencode
+- Resumen: M-11a/b and M-10a merged (#143: simulated rows never ok, settings key warnings); M-12a merged (#144: ESA mock labelled, stale audit seed). origin/master f48ca27.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, docs/M12-STALE-AUDIT.md, src/Data/ProviderStatus.h/.cpp, src/App.cpp, src/AppSettings.cpp
+- Verificado: PR #143 CI green 3/3; PR #144 CI green 3/3. Local: provider_status 34 OK/0 FAIL; ctest 101/101 (2 skips declarados).
+- Pendiente: M-12b: manual audit of the 15 adapters listed in docs/M12-STALE-AUDIT.md (one group per PR). M-10 full typed schema remains. M-15 deferred.
+
+## 2026-12-09T23:27:03+01:00 — opencode
+- Resumen: M-12b merged (#145): stale audit complete for all 23 adapters (no new A2-class bug; ESA label fixed in #144). Plan master updated: only M-10 (typed settings) remains, M-15 deferred.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, docs/M12-STALE-AUDIT.md, whiteboard/MASTER-IMPROVEMENT-PLAN-20261209.md
+- Verificado: PR #145 CI green 3/3.
+- Pendiente: M-10 full typed settings schema (multi-step refactor) or stop.
+
+## 2026-12-09T23:40:48+01:00 — opencode
+- Resumen: M-10b merged (#146): strict numeric parsing for settings.cfg (parseNumber) with warning on invalid values.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/Utils/SettingsStore.h, src/AppSettings.cpp, tests/test_settings_atomic.cpp
+- Verificado: PR #146 CI green 3/3. Local settings_atomic 1/1 PASS; app builds.
+- Pendiente: Remaining: M-10 full typed schema (multi-step) and M-15 (deferred).
+
+## 2026-12-10T00:11:25+01:00 — opencode
+- Resumen: M-10c/d merged (#147): typed settings schema (128 keys) as validation layer with exact coercion parity and tests. M-10 is complete for standard branches; 11 custom-logic branches remain out of schema by design.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/Utils/SettingsSchema.h, src/AppSettings.cpp, tests/test_settings_schema.cpp, CMakeLists.txt
+- Verificado: PR #147 CI green 3/3. Local: full build + ctest 102 tests (2 declared skips); test_settings_schema 11 OK.
+- Pendiente: All master-plan items done except M-15 (deferred by decision). DW.74 physical stays a declared limitation.
+
+## 2026-12-10T00:19:33+01:00 — opencode
+- Resumen: STATUS.json final merged (#148). Master plan complete: all items done except M-15 (deferred by decision); DW.74 physical remains a declared limitation. origin/master 76b6544.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, STATUS.json
+- Verificado: PR #148 CI green 3/3. Final state: 102 ctest tests, 2 declared skips (golden_gl on non-llvmpipe GPU, ebro_parse), Windows job runs full ctest.
+- Pendiente: Nothing pending. Optional: M-15 only with measured need; PR #12 is external (Observatori).
+
+## 2026-12-10T01:29:32+01:00 — opencode
+- Resumen: TOUR v2 merged (#149): 24-stop 120s guided tour with per-stop camera, settings-syntax actions, pause/seek/prev-next, replay, PNG captures, no state restoration. applySettingsLines reuses the settings parser.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/Utils/Tour.h, src/AppLoop.cpp, src/AppRender.cpp, src/AppSettings.cpp, tests/test_tour.cpp
+- Verificado: PR #149 CI green 3/3. Local: full build + ctest all pass (2 declared skips); test_tour 13 OK.
+- Pendiente: Optional runtime check on a GL machine: press T, verify stops/captures. No pending tasks.
+
+## 2026-12-10T03:53:58+01:00 — opencode
+- Resumen: Tour v2 iterations merged: #149 (24-stop tour with per-stop camera/settings actions), #150 (propagate layer flags per stop), #151 (cheap-first order, initial reset, satellites last, tourSpanish persisted), #152 (full reset list, start at aurora with context, HF after curtains, volume+iso bands after TEC, final river/magnetopause/funnel/field-lines block). Binary rebuilt.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/Utils/Tour.h, src/AppLoop.cpp, src/AppRender.cpp, src/AppLifecycle.cpp, src/AppSettings.cpp, tests/test_tour.cpp
+- Verificado: Each PR CI green 3/3; local full build + ctest PASS (2 declared skips); test_tour 18 OK. Manual tour check pending by user.
+- Pendiente: User feedback on tour stops/camera/texts.
+
+## 2026-12-10T14:47:12+01:00 — opencode
+- Resumen: Tour v2d merged (#157): 23 stops, full reset on start, reordered by user feedback (HF route Roquetes-Canberra with explode ramp, TEC explode oscillation, grazing slice camera, Europe GIRO view with max point size, shells before Van Allen, chromosphere Sun, final rotating overview). New persisted keys sunProduct/hfTx/hfRx. Moon texture plan written (plan only).
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/Utils/Tour.h, src/AppLoop.cpp, src/AppSettings.cpp, tests/test_tour.cpp, whiteboard/MOON-TEXTURE-PLAN-20261210.md
+- Verificado: PR #157 CI green 3/3. Local full build + ctest PASS (2 declared skips); test_tour 19 OK. Binary rebuilt.
+- Pendiente: Pending: HF circuit never-grey during tour (needs model-color design decision); Moon texture implementation (plan ready); M-10 full schema leftovers.
+
+## 2026-12-10T15:10:43+01:00 — opencode
+- Resumen: Moon texture + HF tour model colors merged (#158): LRO 1024x512 albedo (NASA SVS Moon Kit, public domain), UVs and solar lighting; during the tour the HF circuit keeps computed colors labelled as MODEL. ASSETS.md updated.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/Ionosphere/HeliosphereProbes.cpp/.h, src/AppRender.cpp, src/AppLoop.cpp, textures/moon-1k.jpg, docs/ASSETS.md
+- Verificado: PR #158 CI green 3/3 (Ubuntu ctest, TSan, Windows). Local exe rebuild pending because the app was running at merge time.
+- Pendiente: Rebuild local binary when the app is closed; manual look at the Moon and the tour HF stop. M-10 leftovers remain.
+
+## 2026-12-10T16:46:52+01:00 — opencode
+- Resumen: HF circuit median fallback merged (#159): grid holes no longer force MUF/FOT=0 and all-closed bands; labelled as model in the panel. Moon texture + tour HF colors already merged (#158). origin/master adf95aa.
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/Ionosphere/HFTraceLayer.h, src/Ionosphere/HFTraceLayer.cpp, src/AppLoop.cpp, src/AppRender.cpp
+- Verificado: PR #159 CI green 3/3. Local full build + ctest PASS (1 declared skip). Binary rebuilt before merge.
+- Pendiente: Manual check of the HF panel values with the long route; remaining plan: M-10 leftovers (low priority).
+
+## 2026-12-10T17:52:39+01:00 — opencode
+- Resumen: Moon 3D shading merged (#160): 48x24 sphere, smooth terminator and limb darkening (it looked like a flat disc).
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/Ionosphere/HeliosphereProbes.cpp/.h, src/AppRender.cpp
+- Verificado: PR #160 CI green 3/3. Local app build PASS; manual visual check pending.
+- Pendiente: None pending from the user; M-10 leftovers are low priority.
+
+## 2026-12-10T20:33:01+01:00 — opencode
+- Resumen: UX batch merged (#161): general zoom slider, E-W drag inverted, TAA reset alpha=1 (Sun no longer darkened to 10%), heliosphere opacity slider (helioOpacity), TF river forced to GL_POINTS (garbage instanced triangles).
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, src/AppRender.cpp, src/AppLoop.cpp, src/AppSettings.cpp, src/AppImpl.h, src/Ionosphere/HeliosphereView.h/.cpp, src/Ionosphere/SolarWindRiver.cpp
+- Verificado: PR #161 CI green 3/3. Local full build + ctest PASS (1 declared skip golden_gl). Binary rebuilt.
+- Pendiente: Manual visual check of the five fixes; M-10 leftovers low priority.
+
+## 2026-12-10T22:56:07+01:00 — opencode
+- Resumen: PR #162 merged: stars true background + 4000 stars, stronger declared physical-sky term, tour v2e (aurora N/S/curtains/both, storm swell+relief+outer shell with color layer, explode+spin on HF/TEC/iso bands, Spain camera before GIRO, max GIRO points, animated HF rainbow).
+- Archivos: HANDOFF_ACTIVE.md, HANDOFF_LOG.md, shaders/star.vert, shaders/atmosphere.frag, shaders/hftrace.frag, src/Globe/Stars.cpp, src/Utils/Tour.h, src/AppLoop.cpp, src/Ionosphere/HFTraceLayer.h/.cpp, tests/test_tour.cpp
+- Verificado: PR #162 CI green 3/3. Local full build + ctest PASS (1 declared skip golden_gl); test_tour 19 OK. Local exe rebuild pending (app running).
+- Pendiente: Path slice: repro with volume data + station pair if it stays invisible. Rebuild binary when the app is closed.
+

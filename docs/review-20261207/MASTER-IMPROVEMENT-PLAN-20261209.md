@@ -78,3 +78,20 @@ Criterio de parada: un clon limpio en otra maquina puede ejecutar
 - No relaja criterios ni convierte SKIP en PASS.
 - No activa flags experimentales por defecto.
 - No optimiza sin medir.
+
+
+## Estado de ejecucion (actualizado 2026-12-09)
+
+- **M-1/M-2/M-3/M-4 MERGED (#132)**: evidencia y scripts dentro del repo; stash archivado.
+- **M-5/M-6 MERGED (#134)**: `STATUS.json` + validacion en `handoff.py`.
+- **M-7 MERGED (#133)**: frame-time por etapa (`frameStats`, OFF por defecto).
+- **M-9 en curso (#135)**: ctest completo en Windows. Primer intento: 1 fallo (`hdr_odr`, falta Python) de 99; corregido instalando python en MSYS2 y usando `${Python3_EXECUTABLE}` en el test. Pendiente CI.
+- **M-8 MERGED (#139/#140)**: harness + golden llvmpipe; comparacion con tolerancia declarada.
+- **M-9 MERGED (#135)**: ctest completo en Windows (4 skips NO MEDIBLE sin GPU, 0 fallos; hdr_odr corregido).
+- **M-11a/b MERGED (#143)**: `simulated` en la matriz de proveedores (nunca "ok"); M-11 se apoya en `provstatus` (ya era la provenance comun).
+- **M-12a/b MERGED (#144/#145)**: auditoria completa de 23 adaptadores; ESA mock corregida; sin otro bug clase A2.
+- **M-13 MERGED (#138)**: fuzzing determinista de parsers.
+- **M-14 MERGED (#141)**: `render()` a `AppRender.cpp`.
+- **M-16 MERGED (#137)**: `docs/INDEX.md`.
+- **M-10**: parcial. Hechos M-10a (avisos de claves desconocidas/duplicadas, #143) y M-10b (parseo numerico estricto de valores, #146). El esquema tipado completo sigue siendo un refactor multi-paso.
+- **M-15**: diferido por decision (sin necesidad medida).
