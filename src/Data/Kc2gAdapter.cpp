@@ -135,7 +135,7 @@ bool skipValue(const char*& p, const char* end) {
 }
 
 // "2026-09-09T16:45:01" -> epoch (mismo algoritmo daysFromCivil que
-// GiroAdapter::rowTime; sufijo "Z" u offset final: ignorado — kc2g publica
+// GiroAdapter::rowTime; sufijo "Z" u offset final: ignorado â€” kc2g publica
 // UTC). 0 si no es parseable.
 double isoToEpoch(const std::string& t) {
     if (t.size() < 19) return 0.0;
@@ -162,7 +162,7 @@ double isoToEpoch(const std::string& t) {
 // Estaticas puras (tests)
 // ---------------------------------------------------------------------------
 bool Kc2gAdapter::isGridBlockedCode(const std::string& code) {
-    // M4R-A (sello FASE A): EG931-2024 — el feed NOAA de EG931 (Fairford)
+    // M4R-A (sello FASE A): EG931-2024 â€” el feed NOAA de EG931 (Fairford)
     // lleva congelado desde 2024-08-22 (fixture 2026-09-09: ~2 anios de
     // edad con datos). Regla EXPLICITA: fuera de grids siempre, aunque la
     // fila llegase fresca; el resto de ventanas decide el time-filter.
@@ -207,7 +207,7 @@ StationSample Kc2gAdapter::toSample(const Kc2gRow& r, double nowUtc) {
     s.timeUtc = r.timeUtc;
     // B0/B1/fmin/fxI/hF/hEs/hF2-virtual-extra: kc2g NO los trae -> 0;
     // sanitizeB0/B1 (LayerProfile.h) sanean a 100/3 por defecto (sello
-    // FASE A: verificado — funciona sin codigo extra).
+    // FASE A: verificado â€” funciona sin codigo extra).
     s.valid = panelUsable(r, nowUtc);
     s.stale = !gridUsable(r, nowUtc);   // >6 h o EG931-2024: panel si, grids no
     if (s.valid) {
@@ -271,7 +271,7 @@ void Kc2gAdapter::accumulateBatch(const std::vector<Kc2gRow>& rows, double nowUt
     }
 }
 
-// FASE B (P1): muestreo al instante epoch — misma semantica clamp/lerp
+// FASE B (P1): muestreo al instante epoch â€” misma semantica clamp/lerp
 // que GiroAdapter::sampleHistoryAt; stale se evalua al epoch consumidor.
 std::vector<StationSample> Kc2gAdapter::sampleHistoryAt(double epoch) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -641,10 +641,13 @@ bool Kc2gAdapter::fetch(double nowUtc) {
 
 void Kc2gAdapter::fetchAsync(double nowUtc) {
     if (fetching_.exchange(true)) return;   // ya en curso
-    std::thread([this, nowUtc]() {
+    // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
+    // el join es formal (nunca deberia bloquear aqui).
+    if (worker_.joinable()) worker_.join();
+    worker_ = std::thread([this, nowUtc]() {
         fetch(nowUtc);
         fetching_.store(false);
-    }).detach();
+    });
 }
 
 std::vector<StationSample> Kc2gAdapter::copySamples() const {

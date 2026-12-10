@@ -1007,7 +1007,7 @@ bool TleAdapter::acquireGroup(const GroupSpec& group, double utc, Acquired& out,
     storeGate(group.key, st2);
 
     // Fallo de CelesTrak (404/429/5xx/cuerpo ilegible/error de transporte):
-    // marcar para que fetch() parta el resto del pase — la politica del host
+    // marcar para que fetch() parta el resto del pase â€” la politica del host
     // es parar ante cualquier respuesta no-200. El siguiente pase los reintenta.
     if (!ok) {
         out.hostError = true;
@@ -1115,7 +1115,7 @@ bool TleAdapter::fetchSatnogs(double utc, TleSnapshot& out, std::string& err) {
 }
 
 bool TleAdapter::fetch(double utc) {
-    // Guardián RAII: refresca el snapshot del panel por grupo al salir de
+    // GuardiÃ¡n RAII: refresca el snapshot del panel por grupo al salir de
     // fetch(), tambien en SatNOGS, cache y salidas anticipadas.
     struct SnapshotGuard {
         TleAdapter* self = nullptr;
@@ -1166,7 +1166,7 @@ bool TleAdapter::fetch(double utc) {
         if (a.networkTried && a.hostError) {
             notes.push_back(g.key + ": pase interrumpido por host");
             // Puerta de host (HOST GUARD): los grupos aun no intentados suben su
-            // blockedUntil al del que fallo (sin marcarlos como intentados — sus
+            // blockedUntil al del que fallo (sin marcarlos como intentados â€” sus
             // retryFails/lastAttempt quedan intactos), para que nextNetworkUtc
             // (minimo por grupo) retrase el siguiente pase en lugar de despertar
             // a los 60 s y pedir al host que acaba de fallar.
@@ -1250,7 +1250,7 @@ bool TleAdapter::fetch(double utc) {
 }
 
 bool TleAdapter::serveSatnogs(double utc, const std::string& why) {
-    // Guardián RAII: refresco del snapshot por grupo al salir (igual que fetch).
+    // GuardiÃ¡n RAII: refresco del snapshot por grupo al salir (igual que fetch).
     struct SnapshotGuard {
         TleAdapter* self = nullptr;
         double utc = 0.0;
@@ -1283,10 +1283,13 @@ bool TleAdapter::serveSatnogs(double utc, const std::string& why) {
 
 void TleAdapter::fetchAsync(double utc) {
     if (fetching_.exchange(true)) return;   // ya en curso
-    std::thread([this, utc]() {
+    // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
+    // el join es formal (nunca deberia bloquear aqui).
+    if (worker_.joinable()) worker_.join();
+    worker_ = std::thread([this, utc]() {
         fetch(utc);
         fetching_.store(false);
-    }).detach();
+    });
 }
 
 double TleAdapter::nextNetworkUtc(double nowUtc) {

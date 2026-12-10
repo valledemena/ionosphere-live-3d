@@ -398,14 +398,16 @@ bool GiroAdapter::fetchStationsSync(double utc) {
 
 void GiroAdapter::fetchStationsAsync() {
     if (fetching_.exchange(true)) return;   // ya en curso
-    std::thread([this]() {
+    // P0-3: el gate fetching_ garantiza que el worker anterior ya termino.
+    if (worker_.joinable()) worker_.join();
+    worker_ = std::thread([this]() {
         if (copySamples().empty() && !fetchCatalog()) { fetching_.store(false); return; }
         double now = (double)std::time(nullptr);
         int ok = pollRound(now);
         lastFetchUtc_ = now;
         printf("[GiroAdapter] getbest async: %d stations updated\n", ok);
         fetching_.store(false);
-    }).detach();
+    });
 }
 
 std::vector<StationSample> GiroAdapter::copySamples() const {

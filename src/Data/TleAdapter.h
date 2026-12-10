@@ -123,7 +123,11 @@ public:
     using Transport = std::function<HttpResult(const std::string& url, std::string& body)>;
 
     void init();
-    // Descarga + parsea en hilo detached. No-op si ya hay una en curso.
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
+    // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
+    ~TleAdapter() { if (worker_.joinable()) worker_.join(); }
+    // Descarga + parsea en hilo worker joinable (P0-3). No-op si ya hay una en curso.
     // Respeta la puerta de red: con cache joven no toca la red.
     void fetchAsync(double utc);
     bool isFetching() const { return fetching_; }
@@ -269,7 +273,7 @@ private:
         double blockedUntilUtc = 0.0;  // host guard para los grupos no intentados
         std::string note;           // motivo de la puerta o del fallo
     };
-    // `pauseBeforeNetwork`: cortesia de cuota — acquireGroup la invoca justo
+    // `pauseBeforeNetwork`: cortesia de cuota Ã¢â‚¬â€ acquireGroup la invoca justo
     // antes de httpGet, asi la pausa solo separa peticiones de red REALES
     // (un grupo servido de cache no paga espera). fetch() pasa una que la
     // deja pasar solo desde la segunda descarga del pase.
@@ -296,6 +300,7 @@ private:
     mutable std::mutex mutex_;
     TleSnapshot latest_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
     // Una puerta POR GRUPO: el estado de `weather` no puede pisar el de
     // `active` (antes habia un unico `gate_`).
     // Pausa entre peticiones de red a grupos distintos: 2 s reales por

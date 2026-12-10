@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <thread>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -83,7 +84,11 @@ struct FlareSnapshot {
 class FlareAdapter {
 public:
     void init();
-    // Descarga + parsea en hilo detached. No-op si ya hay una en curso.
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
+    // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
+    ~FlareAdapter() { if (worker_.joinable()) worker_.join(); }
+    // Descarga + parsea en hilo worker joinable (P0-3). No-op si ya hay una en curso.
     void fetchAsync(double utc);
     bool isFetching() const { return fetching_; }
     FlareSnapshot getSnapshot() const;      // copia bajo mutex
@@ -111,6 +116,7 @@ private:
     mutable std::mutex mutex_;
     FlareSnapshot latest_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
     double lastFetchUtc_ = 0.0;
     std::string error_;
 };

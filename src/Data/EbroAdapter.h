@@ -2,15 +2,16 @@
 #include <string>
 #include <mutex>
 #include <atomic>
+#include <thread>
 #include <limits>
 #include <vector>
 
 // Perfil ionosferico completo de EB040 (Roquetas) via FTP directo del
 // Observatori de l'Ebre. Formato SAO4 (DPS-4D ARTIST 5); el orden de
 // campos de abajo esta verificado contra las 4 capturas reales de
-// tests/fixtures/ebro/ (invariante MUF(D) = foF2 x M(D) ±1%).
+// tests/fixtures/ebro/ (invariante MUF(D) = foF2 x M(D) Ã‚Â±1%).
 //   L6 (1a linea tras FF), campos de 8 chars. Orden verificado con las
-//   4 capturas reales (MUF(D) = foF2 x M(D) en las cuatro, ±1%):
+//   4 capturas reales (MUF(D) = foF2 x M(D) en las cuatro, Ã‚Â±1%):
 //     [0] foF2   [1] foF1  [2] M(D)   [3] MUF(D) [4] fmin  [5] foEs
 //     [6] fminF  [7] fminE [8] foE   [9] fxI   [10] h'F  [11] h'F2
 //     [12] h'E   [13] h'Es
@@ -49,6 +50,10 @@ struct EbroSample {
 class EbroAdapter {
 public:
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
+    // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
+    ~EbroAdapter() { if (worker_.joinable()) worker_.join(); }
     // Un NLST para ver lo que hay y un RETR del mas nuevo (con 1 fallback
     // al anterior si el parse falla). Bloqueante: NLST + hasta 2 RETR, o sea
     // 3 transferencias de 8 s max (preferir fetchAsync desde la app).
@@ -94,6 +99,7 @@ protected:
     mutable std::mutex mutex_;
     EbroSample latest_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
     double lastFetchUtc_ = 0.0;
     double blockedUntilUtc_ = 0.0;
     std::string error_;

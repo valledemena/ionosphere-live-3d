@@ -3,6 +3,7 @@
 #include <vector>
 #include <mutex>
 #include <atomic>
+#include <thread>
 
 // StormAdapter: celdas de tormenta reales y geolocalizadas para los sprites de
 // WhistlerLayer. Portado de la demo web (ionosphere-web, lightning.ts).
@@ -49,6 +50,10 @@ struct StormSnapshot {
 class StormAdapter {
 public:
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
+    // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
+    ~StormAdapter() { if (worker_.joinable()) worker_.join(); }
     void fetchAsync(double utc);
     bool isFetching() const;
     StormSnapshot getSnapshot() const;
@@ -69,6 +74,7 @@ private:
     mutable std::mutex mutex_;
     StormSnapshot snapshot_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
     double lastFetchUtc_ = 0.0;
     std::string error_;
 };

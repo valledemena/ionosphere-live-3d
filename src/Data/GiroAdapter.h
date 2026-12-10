@@ -4,6 +4,7 @@
 #include <map>
 #include <mutex>
 #include <atomic>
+#include <thread>
 
 // Un punto de la serie temporal de una estacion (fila de scaled.php).
 struct GiroHistoryPoint {
@@ -72,6 +73,10 @@ class GiroAdapter {
 public:
     GiroAdapter();
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso =
+    // ronda getbest (timeout por estacion x estaciones; ver pollRound).
+    ~GiroAdapter() { if (worker_.joinable()) worker_.join(); }
     // Descarga el catalogo de estaciones (code,name,lat,lon). Bloquea ~1s.
     bool fetchCatalog();
     // Lanza un hilo en background que consulta cada estacion del catalogo y
@@ -105,7 +110,7 @@ public:
     // Muestreo de la red en un instante (para replay): interpola cada estacion
     // con historia a 'epoch' (clamp a extremos). Sin historia usa el ultimo valor.
     std::vector<StationSample> sampleHistoryAt(double epoch) const;
-    // M4 (P5): estado de red para la UI (TimeBar / menú Ionosphere).
+    // M4 (P5): estado de red para la UI (TimeBar / menÃº Ionosphere).
     struct GiroNetStatus {
         int polled = 0;             // prioritarias presentes en el catalogo
         int withData = 0;           // ... de ellas con muestra valida
@@ -143,6 +148,7 @@ private:
     std::vector<StationSample> samples_;
     std::map<std::string, FetchState> fetchState_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
     std::atomic<int> progress_{0};
     // M4R-A: conteo vivo de la ronda (lo publica getNetStatus).
     std::atomic<int> roundAttempts_{0};

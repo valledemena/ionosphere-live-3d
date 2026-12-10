@@ -3,6 +3,7 @@
 #include <vector>
 #include <mutex>
 #include <atomic>
+#include <thread>
 
 #include "Data/GiroAdapter.h"  // StationSample + GiroHistoryPoint (reuso)
 
@@ -23,6 +24,10 @@ class DiasAdapter {
 public:
     DiasAdapter();
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
+    // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
+    ~DiasAdapter() { if (worker_.joinable()) worker_.join(); }
     // Descarga ventana de 2h y reconstruye muestras + historial (cap 36).
     // Devuelve true si alguna estacion quedo valida.
     bool fetch(double utc);
@@ -49,6 +54,7 @@ private:
     mutable std::mutex mutex_;
     std::vector<StationSample> samples_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
     double lastFetchUtc_ = 0.0;
     std::string error_;
 };

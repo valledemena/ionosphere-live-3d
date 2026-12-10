@@ -59,6 +59,7 @@
 // v1 se ignora entero (nunca se adivina).
 // =============================================================================
 #include <atomic>
+#include <thread>
 #include <cstddef>
 #include <mutex>
 #include <string>
@@ -90,6 +91,10 @@ struct VoyagerSnapshot {
 class VoyagerAdapter {
 public:
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
+    // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
+    ~VoyagerAdapter() { if (worker_.joinable()) worker_.join(); }
     // Descarga las DOS sondas en hilo background (no-op si ya hay una en
     // curso). Sin TTL en vivo: el kick del panel debe refrescar de verdad;
     // la caducidad de 6 h es la del cache servido.
@@ -139,6 +144,7 @@ private:
     mutable std::mutex mutex_;
     VoyagerSnapshot latest_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
     double lastFetchUtc_ = 0.0;
     std::string error_;
 };

@@ -486,10 +486,13 @@ bool FlareAdapter::fetch(double utc) {
 
 void FlareAdapter::fetchAsync(double utc) {
     if (fetching_.exchange(true)) return;   // ya en curso
-    std::thread([this, utc]() {
+    // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
+    // el join es formal (nunca deberia bloquear aqui).
+    if (worker_.joinable()) worker_.join();
+    worker_ = std::thread([this, utc]() {
         fetch(utc);
         fetching_.store(false);
-    }).detach();
+    });
 }
 
 FlareSnapshot FlareAdapter::getSnapshot() const {
