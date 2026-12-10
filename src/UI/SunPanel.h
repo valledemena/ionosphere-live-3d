@@ -22,8 +22,10 @@ struct SunPanelInput {
     const std::vector<sundisk::Sunspot>* spots = nullptr;
     double utc = 0.0;
     int* pProduct = nullptr;        // inout 0=HMIIF 1=A304 (click alterna)
+                                    // P0-5: apunta a un staging int en main
+                                    // (el backing es impl->sunProduct atomico)
     std::atomic<bool>* pKick = nullptr;  // out: click -> worker despierta ya
-    bool* pVisible = nullptr;       // inout (X de la ventana)
+    bool* pVisible = nullptr;       // inout (X de la ventana) [P0-5: staging]
     const char* prodName = "";      // "SDO · HMI (fotosfera)"
     const char* prodTag = "";       // "HMIIF" (caption)
     const char* imgTime = "--:--";  // HH:MM de la imagen mostrada

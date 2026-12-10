@@ -54,7 +54,7 @@ void App::render() {
 
     // M9f (paridad demo): el ribbon HF se dibuja AQUI (pase de escena,
     // antes del resolve) para que alimente el bloom como el TubeGeometry
-    // de la demo — en overlays post-bloom jamas lo hacia. Estado propio
+    // de la demo â€” en overlays post-bloom jamas lo hacia. Estado propio
     // (el bloque fija el suyo despues); depth test de escena intacto.
     if (impl->hfTraceVisible) {   // DW.16: ruta siempre visible (gris sin dato)
         glEnable(GL_BLEND);
@@ -170,8 +170,8 @@ void App::render() {
             impl->bloomFBO[1].unbind();
         }
 
-        // Restaurar el viewport a resolución completa: unbind() no lo restaura y el
-        // composite/ImGui se dibujarían a mitad de resolución (globo de otro tamaño + borroso).
+        // Restaurar el viewport a resoluciÃ³n completa: unbind() no lo restaura y el
+        // composite/ImGui se dibujarÃ­an a mitad de resoluciÃ³n (globo de otro tamaÃ±o + borroso).
         glViewport(0, 0, winW, winH);
 
         glEnable(GL_DEPTH_TEST);
@@ -214,7 +214,7 @@ void App::render() {
         if (impl->showAtmosphere) {
             // M6 (P3, plan 9.1): escala = ATM_R del shader. El literal 1.0255f va
             // CRUZADO con la constante ATM_R de shaders/atmosphere.frag y con el
-            // bake de la LUT en Atmosphere.cpp — mantener los tres sincronizados.
+            // bake de la LUT en Atmosphere.cpp â€” mantener los tres sincronizados.
             glm::mat4 atmoModel = glm::scale(glm::mat4(1.0f), glm::vec3(1.0255f));
             impl->atmosphereShader.use();
             impl->atmosphereShader.setMat4("u_model", atmoModel);
@@ -475,7 +475,7 @@ void App::render() {
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
     }
-    // UI-117B: Limb en modo Chapman — muestrea sceneFBO (sin categorico);
+    // UI-117B: Limb en modo Chapman â€” muestrea sceneFBO (sin categorico);
     // con Chapman se hace blit GPU->GPU del rect ya compuesto (post-3b).
     // Gate estricto: coste solo con Limb abierto Y Chapman activo.
     // Rect 1:1 con el bloque de la ventana (uvc bottom-up, flip en UV).
@@ -522,7 +522,7 @@ void App::render() {
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 
-    // UI-091: barra de menus (particion 090) — System/Globe/Ionosphere/Space/Radio + Windows.
+    // UI-091: barra de menus (particion 090) â€” System/Globe/Ionosphere/Space/Radio + Windows.
     if (ImGui::BeginMainMenuBar()) {
         // Lote 3: el estado se recalcula cada frame; solo la rama que dibuja
         // "Provider status" lo pone a true. Asi cerrar el menu detiene los
@@ -663,7 +663,7 @@ void App::render() {
                 const int th = (int)(gs.histHours * 10.0);
                 char hb[32];
                 std::snprintf(hb, sizeof(hb), "%d.%d h", th / 10, th % 10);
-                s0.data += " · hist ";
+                s0.data += " Â· hist ";
                 s0.data += hb;
             }
             s0.error = gs.degraded > 0 ? ("backoff " + std::to_string(gs.degraded) + " st") : "";
@@ -890,7 +890,7 @@ void App::render() {
             ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthFixed,
                                     140.0f);
             // Data y Reason se reparten el resto: con Data fija, el ETA del
-            // ENLIL ("arrived 1 d 18 h ago - 20 sims · 20 s") se recortaba.
+            // ENLIL ("arrived 1 d 18 h ago - 20 sims Â· 20 s") se recortaba.
             ImGui::TableSetupColumn("Data", ImGuiTableColumnFlags_WidthStretch,
                                     0.45f);
             ImGui::TableSetupColumn("Reason", ImGuiTableColumnFlags_WidthStretch,
@@ -966,12 +966,13 @@ void App::render() {
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Starfield background. Decorative only.");
     ImGui::Checkbox("Terminator", &impl->terminatorVisible);
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Thin ring on the day/night boundary (follows the real sun). Turn off if you prefer a clean globe.");
-    bool sunWas = impl->sunVisible;
-    ImGui::Checkbox("Sun", &impl->sunVisible);  // M11 (N2: abrir patea)
-    if (impl->sunVisible && !sunWas) impl->sdoKick.store(true);
+    bool sunWas = impl->sunVisible.load();
+    bool sunTmp = sunWas;
+    if (ImGui::Checkbox("Sun", &sunTmp)) impl->sunVisible.store(sunTmp);  // M11 (N2: abrir patea) [P0-5: atomico]
+    if (impl->sunVisible.load() && !sunWas) impl->sdoKick.store(true);
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("SDO solar disk (HMI/AIA-304) with active regions. Downloads only while open (1 JPG/15 min).");
 
-    // (Release-prep: cartoon solar retirado — 6 manchas fijas simuladas;
+    // (Release-prep: cartoon solar retirado â€” 6 manchas fijas simuladas;
     // el dato real vive en la ventana Sun M11.)
 
     ImGui::Separator();
@@ -1105,7 +1106,7 @@ void App::render() {
     if (ImGui::SliderFloat("Layer opacity", &impl->tecOpacity, 0.0f, 2.0f)) {
         impl->tecLayer.setOpacity(impl->tecOpacity);
     }
-    if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Opacity of the main color layer (TEC, foF2, MUF, hmF2, NmF2, LUF, FOT or Spread-F — whichever is selected).");
+    if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Opacity of the main color layer (TEC, foF2, MUF, hmF2, NmF2, LUF, FOT or Spread-F â€” whichever is selected).");
     // ---- Relieve 3D estilo volumetric (imagen 1) ----
     if (ImGui::Checkbox("3D relief", &impl->reliefOn)) {
         applyRelief();
@@ -1187,7 +1188,7 @@ void App::render() {
     const char* sliceSrcs[] = { "Pin+Hover", "Manual A/B", "Fixed point" };
     ImGui::SetNextItemWidth(130.0f);
     ImGui::Combo("Slice src", &impl->sliceSrc, sliceSrcs, 3);
-    if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Curtain endpoints: pinned+hovered stations, manual coordinates, or a fixed ±2° curtain around one point.");
+    if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Curtain endpoints: pinned+hovered stations, manual coordinates, or a fixed Â±2Â° curtain around one point.");
     if (impl->sliceOn && impl->sliceSrc >= 1) {
         ImGui::SliderFloat("A lat", &impl->sliceLatA, -90.0f, 90.0f);
         ImGui::SliderFloat("A lon", &impl->sliceLonA, -180.0f, 180.0f);
@@ -1241,7 +1242,7 @@ void App::render() {
         ImGui::Text("Range: %.2f .. %.2f", minV, maxV);
     }
     if (giroStatus.degraded > 0) {
-        // M4 (7.2): estaciones en backoff (429/fallo) — reintento proximo.
+        // M4 (7.2): estaciones en backoff (429/fallo) â€” reintento proximo.
         ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f),
             "GIRO: rate-limited, retry %.0f min", giroStatus.retryInMin);
         if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Some stations failed (429/timeout): their refresh interval doubles up to 30 min until success. Their last good data is kept.");
@@ -1249,7 +1250,7 @@ void App::render() {
     // M4R-A (FASE A): badge de fuente + estado y atribucion del failover.
     if (impl->ionSourceMode.load() == Impl::SRC_KC2G_FALLBACK) {
         Kc2gAdapter::Kc2gStatus ks = impl->kc2g.getStatus();
-        // FASE B (P4): edad viva al pintar — now menos el timeUtc de la
+        // FASE B (P4): edad viva al pintar â€” now menos el timeUtc de la
         // fila gridUsable mas fresca (recorre samples_ bajo lock). Misma
         // enmienda semantica que cerro M12/N3-read: la edad es del DATO
         // contra el reloj de LECTURA. El status queda como metrica de
@@ -1928,7 +1929,7 @@ void App::render() {
                 ? "Station source: kc2g failover (foF2/MUF/hmF2 measured, redistributed by prop.kc2g.com; B0/B1 fall back to IRI defaults). Click the station again or empty space to unpin."
                 : "Station source: GIRO getbest (foF2/MUF/hmF2/B0 measured, rest derived). Click the station again or empty space to unpin.");
         if (rpPinned && ImGui::SmallButton("Unpin")) impl->pinnedCode.clear();
-        // M4R-A: fila del panel en banda stale (6-24 h) — marcada, honesta.
+        // M4R-A: fila del panel en banda stale (6-24 h) â€” marcada, honesta.
         if (rpStation->stale && rpStation->valid) {
             ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "stale (%.1f h old)",
                 (rpEpoch - rpStation->timeUtc) / 3600.0);
@@ -1991,7 +1992,7 @@ void App::render() {
         if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("No station under the cursor. Hover a GIRO dot on the globe, or click it to pin, to see per-station values.");
     }
     // FASE B (P3): la mediana global rp.* sigue al pase de datos vivo
-    // (worker, §5); en replay se etiqueta "live" — nunca ambigua. Los
+    // (worker, Â§5); en replay se etiqueta "live" â€” nunca ambigua. Los
     // valores por estacion (pinned/hover) si siguen al replay via gsAct.
     if (!rpStation && impl->replayMode)
         ImGui::Text("MUF: %.1f MHz (live)", showMuf);
@@ -2004,7 +2005,7 @@ void App::render() {
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("LUF: lowest usable frequency (MHz, ITU-style with daytime D-layer absorption + flare SID term, M7). Rises by day; during X-ray flares the D layer absorbs more and the LUF jumps (see the amber fadeout notice below).");
     // M7 (plan 10, P5 sellado): aviso ambar de fadeout cuando el termino de
     // flare del circuito supera 1 MHz-equivalente (~M1+). cosChi via densityDir
-    // (theta = pi - lon, marco del motor — patron sellado M5) con el sol del
+    // (theta = pi - lon, marco del motor â€” patron sellado M5) con el sol del
     // HUD (replay-coherente, M2). Solo con estacion pinned/hovered: el plan
     // habla del circuito actual.
     if (rpStation) {
@@ -2015,7 +2016,7 @@ void App::render() {
         float cosChi = glm::dot(rd, glm::normalize(impl->sunDirection));
         // Trigger con la MISMA fuente de verdad del termino flare (P4):
         // flareAbsorption. dayFactor del panel = max(0, cosChi); deriveLUF usa
-        // dayF lstH por dentro — caveat dayF-vs-cosChi del sello (ambos
+        // dayF lstH por dentro â€” caveat dayF-vs-cosChi del sello (ambos
         // monotonos en F, trigger advisory, sin falsa precision).
         if (RadioPropagationAdapter::flareAbsorption(rpFlux, fmaxf(0.0f, cosChi)) > 1.0f) {
             float dB = RadioPropagationAdapter::dRegionAbsorptionDb(cosChi, rpFlux, rpKp);
@@ -2027,7 +2028,7 @@ void App::render() {
     // S-5: semaforo de alertas sobre bundles publicados (0 red nueva).
     // El aviso ambar M7 de arriba se MANTIENE como detalle de flare: la regla
     // X del motor lee la misma fuente (rpFlux/XraySample) y el panel lleva el
-    // estado — conectado por fuente de verdad, sin duplicar logica.
+    // estado â€” conectado por fuente de verdad, sin duplicar logica.
     {
         const alerts::Engine& ae = impl->alerts_;
         auto lvlCol = [](int l) {
@@ -2107,9 +2108,11 @@ void App::render() {
             ImGui::MenuItem("Timeline", nullptr, &impl->showWinTime);
             {
                 // M11 kick-on-open preservado al conmutar Sun desde el menu.
-                bool sunWasM = impl->sunVisible;
-                if (ImGui::MenuItem("Sun", nullptr, &impl->sunVisible))
-                    if (impl->sunVisible && !sunWasM) impl->sdoKick.store(true);
+                bool sunWasM = impl->sunVisible.load();
+                bool sunTmpM = sunWasM;
+                if (ImGui::MenuItem("Sun", nullptr, &sunTmpM))
+                    impl->sunVisible.store(sunTmpM);  // [P0-5: atomico]
+                if (impl->sunVisible.load() && !sunWasM) impl->sdoKick.store(true);
             }
             // Lote 3: resumen de WSPR / ENLIL / NWS (no enciende las capas).
             ImGui::MenuItem("Geospace", nullptr, &impl->geoPanelOpen);
@@ -2146,7 +2149,7 @@ void App::render() {
         ImGui::End();
     }
 
-    // UI-081: izca incondicional por frame (082 exigencia critica) — vivia
+    // UI-081: izca incondicional por frame (082 exigencia critica) â€” vivia
     // dentro de Layers; el flag del menu la mataria con la ventana.
     // Tooltip + hover/pin: nearest station under the cursor on the globe.
     // Click (no drag) on a station pins it; click on empty space unpins.
@@ -2173,7 +2176,7 @@ void App::render() {
                     giroFmt(sp->foE, 2).c_str(), giroFmt(sp->foEs, 2).c_str(), giroFmt(sp->fmin, 2).c_str());
                 ImGui::Text("B0 %s km  B1 %s",
                     giroFmt(sp->B0, 0).c_str(), giroFmt(sp->B1, 1).c_str());
-                // M4R-A: fila en banda stale (kc2g 6-24 h / EG931) — marca.
+                // M4R-A: fila en banda stale (kc2g 6-24 h / EG931) â€” marca.
                 if (sp->stale && sp->valid)
                     ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f),
                         "stale row (>6 h; maps exclude it)");
@@ -2226,7 +2229,7 @@ void App::render() {
                 if (hitIdx >= 0) {
                     const StationPoint* sp = impl->ionosondeLayer.getSample(hitIdx);
                     if (impl->hfPickRx) {
-                        // M8 (plan 11.4): «Pick RX...» — el click fija el RX del
+                        // M8 (plan 11.4): Â«Pick RX...Â» â€” el click fija el RX del
                         // circuito (consume el click, no toca el pin).
                         if (sp) {
                             impl->hfRxCode = sp->code;
@@ -2254,7 +2257,7 @@ void App::render() {
     drawParkerPanel();  // Lote 5D: espiral de Parker (2D)
     drawVoyagerPanel();  // Lote 5B: Voyager 1/2 (JPL Horizons)
 
-    // ---- M8 (plan 11.4): panel «Circuit» (TX/RX + matriz de bandas) ----
+    // ---- M8 (plan 11.4): panel Â«CircuitÂ» (TX/RX + matriz de bandas) ----
     {
         ImGui::SetNextWindowPos(ImVec2(10, 650), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(260, 400), ImGuiCond_FirstUseEver);
@@ -2375,7 +2378,7 @@ void App::render() {
         }
         if (impl->showWinCircuit) ImGui::End();
         // Marcadores + etiquetas proyectadas TX/RX (plan 11.3: discos en
-        // espacio de pantalla — proyeccion mundo->NDC->pixel del frame).
+        // espacio de pantalla â€” proyeccion mundo->NDC->pixel del frame).
         const HFCircuitResult& hfR2 = impl->hfTrace.result();
         if (impl->hfTraceVisible && hfR2.valid) {
             auto hfMarker = [&](const char* label, double lat, double lon, const ImVec4& col) {
@@ -2779,7 +2782,7 @@ void App::render() {
                                           "data at the cursor (TEC/GIRO real "
                                           "ranges; IRTAM structural band "
                                           "[T-96,T-72]). The real span floats "
-                                          "with cadence — 72 h is the nominal "
+                                          "with cadence â€” 72 h is the nominal "
                                           "download window; frames older "
                                           "than T-72 h are inherited from "
                                           "disk, not downloaded. Titles "
@@ -2793,7 +2796,7 @@ void App::render() {
                     nowUtcR - impl->replayEpoch);
                 ImGui::TextDisabled("Zone: %s", irtamstate::zoneName(rz));
                 if (ImGui::IsItemHovered())
-                    ImGui::SetItemTooltip("Union window zones — [T-96,T-72] IRTAM-only (sampled lerp) · [T-72,T] TEC (+ GIRO 6 h).");
+                    ImGui::SetItemTooltip("Union window zones â€” [T-96,T-72] IRTAM-only (sampled lerp) Â· [T-72,T] TEC (+ GIRO 6 h).");
             }
             // M-irtam-replay-025 (ruling R2 RELOJ): hora-dato de la capa
             // ACTIVA con rangos reales (reutiliza la recogida de arriba).
@@ -2821,7 +2824,7 @@ void App::render() {
                 }
             }
         }
-        // M4 (P5a): linea de estado GIRO en ambos modos — rango real de replay
+        // M4 (P5a): linea de estado GIRO en ambos modos â€” rango real de replay
         // de estaciones y aviso de cortesia (rate-limit con reintento).
         // M4R-A (FASE A): la linea ES el badge de fuente (GIRO-live /
         // kc2g-fallback / model); en fallback resume el estado kc2g.

@@ -131,10 +131,10 @@ std::string App::serializeSettings() {
         emit("cacheDir %s\n", paths::cacheRootString().c_str());
     emit("hfTraceVisible %d\n", impl->hfTraceVisible ? 1 : 0);   // M8 (plan 11.4)
     emit("hfFreqMHz %g\n", (double)impl->hfFreqMHz);
-    emit("sunVisible %d\n", impl->sunVisible ? 1 : 0);
-    emit("sunProduct %d\n", impl->sunProduct);
+    emit("sunVisible %d\n", impl->sunVisible.load() ? 1 : 0);   // [P0-5]
+    emit("sunProduct %d\n", impl->sunProduct.load());   // [P0-5]
     emit("helioOpacity %g\n", (double)impl->helioOpacity);   // M11
-    emit("sunProduct %d\n", impl->sunProduct);   // M11
+    emit("sunProduct %d\n", impl->sunProduct.load());   // M11 [P0-5]
     emit("sunWinX %g\n", (double)impl->sunGeom.x);   // M11
     emit("sunWinY %g\n", (double)impl->sunGeom.y);   // M11
     emit("sunWinW %g\n", (double)impl->sunGeom.w);   // M11
@@ -160,7 +160,7 @@ std::string App::serializeSettings() {
     emit("voyWinW %g\n", (double)impl->voyagerGeom.w);
     emit("voyWinH %g\n", (double)impl->voyagerGeom.h);
     emit("tourSpanish %d\n", impl->tourSpanish ? 1 : 0);   // idioma del overlay del tour
-    emit("tecCacheEnabled %d\n", impl->tecCacheEnabled ? 1 : 0);   // M10
+    emit("tecCacheEnabled %d\n", impl->tecCacheEnabled.load() ? 1 : 0);   // M10 [P0-5]
     emit("tecCacheMaxAgeH %g\n", (double)impl->tecCacheMaxAgeH);   // M10
     emit("tecDepthSlots %d\n", glotbf::kDepth72h);   // DW.17: siempre maximo
     return out;
@@ -359,10 +359,10 @@ void App::applySettingsLines(const std::vector<std::string>& cfgLines) {
         else if (k == "moonCrossingEnabled") impl->moonCrossingEnabled = clB(v);
         else if (k == "es3dEnabled") impl->es3dEnabled = clB(v);
         else if (k == "tecVisible") impl->tecVisible = clB(v);
-        else if (k == "sunVisible") impl->sunVisible = clB(v);
-        else if (k == "sunProduct") impl->sunProduct = glm::clamp((int)v, 0, 1);
+        else if (k == "sunVisible") impl->sunVisible.store(clB(v));   // [P0-5]
+        else if (k == "sunProduct") impl->sunProduct.store(glm::clamp((int)v, 0, 1));   // [P0-5]
         else if (k == "helioOpacity") impl->helioOpacity = glm::clamp((float)v, 0.0f, 4.0f);   // M11
-        else if (k == "sunProduct") impl->sunProduct = glm::clamp((int)v, 0, 1);   // M11
+        else if (k == "sunProduct") impl->sunProduct.store(glm::clamp((int)v, 0, 1));   // M11 [P0-5]
         else if (k == "sunWinX") impl->sunGeom.x = glm::clamp((float)v, -100.0f, 3840.0f);   // M11
         else if (k == "sunWinY") impl->sunGeom.y = glm::clamp((float)v, 0.0f, 2160.0f);   // M11
         else if (k == "sunWinW") impl->sunGeom.w = glm::clamp((float)v, 200.0f, 700.0f);   // M11
@@ -388,7 +388,7 @@ void App::applySettingsLines(const std::vector<std::string>& cfgLines) {
     else if (k == "voyWinW") impl->voyagerGeom.w = glm::clamp((float)v, 380.0f, 1400.0f);
     else if (k == "voyWinH") impl->voyagerGeom.h = glm::clamp((float)v, 220.0f, 1000.0f);
         else if (k == "tourSpanish") impl->tourSpanish = clB(v);
-        else if (k == "tecCacheEnabled") impl->tecCacheEnabled = clB(v);   // M10
+        else if (k == "tecCacheEnabled") impl->tecCacheEnabled.store(clB(v));   // M10 [P0-5]
         else if (k == "tecCacheMaxAgeH") impl->tecCacheMaxAgeH = glm::clamp((double)v, 1.0, 168.0);   // M10
         // DW.17: tecDepthSlots es fijo (432); se acepta sin aviso para no
         // marcar como desconocida una clave que la propia app escribe.
