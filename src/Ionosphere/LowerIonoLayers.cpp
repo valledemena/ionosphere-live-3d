@@ -126,10 +126,15 @@ void LowerIonoLayers::updateEs(const std::vector<StationPoint>& samples) {
     verts.reserve(samples.size() * 6 * 4);
     for (const auto& s : samples) {
         if (!s.valid || !(s.foEs > kEsThreshold)) continue;
+        if (!std::isfinite(s.latDeg) || !std::isfinite(s.lonDeg)) continue;
         maxFoEs_ = std::max(maxFoEs_, s.foEs);
         const float lat = glm::radians(s.latDeg);
         const float lon = glm::radians(s.lonDeg);
-        const float rr = 1.0f + (s.hEs > 0.0f ? s.hEs : kEsAltKm) / kKmPerEarthRadius;
+        // hEs corrupto (NaN/inf/fuera de rango) no debe generar triangulos
+        // gigantes: se acota a una altura Es plausible.
+        const float hKm = std::isfinite(s.hEs) ? glm::clamp(s.hEs, 80.0f, 300.0f)
+                                              : kEsAltKm;
+        const float rr = 1.0f + hKm / kKmPerEarthRadius;
         const glm::vec3 rn(std::cos(lat) * std::cos(lon),
                            std::sin(lat),
                            std::cos(lat) * std::sin(lon));
@@ -150,9 +155,16 @@ void LowerIonoLayers::updateEs(const std::vector<StationPoint>& samples) {
         }
         ++patchCount_;
     }
+    glBindVertexArray(esVao_);
     glBindBuffer(GL_ARRAY_BUFFER, esVbo_);
     glBufferData(GL_ARRAY_BUFFER, verts.size() * sizeof(float),
                  verts.empty() ? nullptr : verts.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
+                          (void*)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     int validStations = 0;
     double epoch = 0.0;
@@ -192,10 +204,6 @@ void LowerIonoLayers::renderEs(const glm::mat4& view, const glm::mat4& projectio
     glUniformMatrix4fv(glGetUniformLocation(esShader_, "u_view"), 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(glGetUniformLocation(esShader_, "u_projection"), 1, GL_FALSE, glm::value_ptr(projection));
     glBindVertexArray(esVao_);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
     glDrawArrays(GL_TRIANGLES, 0, patchCount_ * 6);
     glBindVertexArray(0);
 }
