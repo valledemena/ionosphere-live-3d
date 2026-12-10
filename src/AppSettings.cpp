@@ -179,30 +179,17 @@ void App::applyCacheDirectory() {
     }
 }
 
-void App::loadSettings() {
-    const std::string cfgPath = settings::settingsPath();
-    FILE* f = fopen(cfgPath.c_str(), "r");
+// M-10 tour v2: aplica lineas en sintaxis settings.cfg EN MEMORIA (sin tocar
+// el fichero). Es el mismo parser que loadSettings usa para el fichero real:
+// una sola fuente de mapeo clave -> estado.
+void App::applySettingsLines(const std::vector<std::string>& cfgLines) {
     std::string dirBuf;   // raiz del cache (Paths.h): ruta con espacios posibles
-    if (!f) return;
-    char tag[32] = {0};
-    if (!fgets(tag, sizeof(tag), f)) { fclose(f); return; }
-    // M1: ionolive2 = intensidad de bloom LINEAL. Un ionolive1 se acepta y se
-    // marca para la migracion I-cuadrado (al final del parseo: I' = I^2,
-    // la efectiva vieja era I^2 al aplicarse en H y V); una tag
-    // desconocida se ignora como siempre (binario viejo + cfg v2 -> defaults).
-    bool legacyBloom = false;
-    if (std::string(tag).find("ionolive2") != std::string::npos) {
-        // formato actual (post-M1)
-    } else if (std::string(tag).find("ionolive1") != std::string::npos) {
-        legacyBloom = true;
-    } else { fclose(f); return; }
-    fclose(f);
     char key[64];
     double v;
     auto clB = [](double x) { return x != 0.0; };
-    const std::vector<std::string> cfgLines = settings::readAllLines(cfgPath);
     std::set<std::string> seenSettingsKeys;
-    for (size_t li = 1; li < cfgLines.size(); ++li) {
+    for (size_t li = 0; li < cfgLines.size(); ++li) {
+
         const std::string& line = cfgLines[li];
         if (sscanf(line.c_str(), "pinned %63s", key) == 1) {
             if (std::string(key) != "-") impl->pinnedCode = key;
@@ -412,7 +399,31 @@ void App::loadSettings() {
         else if (k == "hfTraceVisible") impl->hfTraceVisible = clB(v);   // M8 (plan 11.4)
         else if (k == "hfFreqMHz") impl->hfFreqMHz = glm::clamp((float)v, 1.0f, 30.0f);
         else fprintf(stderr, "[settings] clave desconocida: %s\n", k.c_str());
+    
     }
+}
+
+void App::loadSettings() {
+    const std::string cfgPath = settings::settingsPath();
+    FILE* f = fopen(cfgPath.c_str(), "r");
+    if (!f) return;
+    char tag[32] = {0};
+    if (!fgets(tag, sizeof(tag), f)) { fclose(f); return; }
+    // M1: ionolive2 = intensidad de bloom LINEAL. Un ionolive1 se acepta y se
+    // marca para la migracion I-cuadrado (al final del parseo: I' = I^2,
+    // la efectiva vieja era I^2 al aplicarse en H y V); una tag
+    // desconocida se ignora como siempre (binario viejo + cfg v2 -> defaults).
+    bool legacyBloom = false;
+    if (std::string(tag).find("ionolive2") != std::string::npos) {
+        // formato actual (post-M1)
+    } else if (std::string(tag).find("ionolive1") != std::string::npos) {
+        legacyBloom = true;
+    } else { fclose(f); return; }
+    fclose(f);
+    const std::vector<std::string> cfgLines = settings::readAllLines(cfgPath);
+    if (cfgLines.size() > 1)
+        applySettingsLines(
+            std::vector<std::string>(cfgLines.begin() + 1, cfgLines.end()));
     if (legacyBloom) {
         // D1 (v2.1, correccion tras la auditoria M1 de MUSE): la intensidad
         // EFECTIVA vieja era bloomIntensity^2 (u_intensity se aplicaba en H

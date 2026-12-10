@@ -2457,14 +2457,27 @@ void App::render() {
         }
     }
 
-    // S-4: overlay del tour didactico (solo mientras corre).
+    // S-4: overlay del tour v2 (solo mientras corre).
     if (impl->tourOn) {
         ImGui::Begin("Guided tour");
         const tour::State st = tour::eval(impl->tourT);
-        const tour::Key& k = tour::key(st.index);
-        ImGui::Text("Stop %d / 4", st.index + 1);
-        ImGui::TextWrapped("%s", impl->tourSpanish ? k.es : k.en);
-        ImGui::TextDisabled("T / click = exit - ES/EN in System menu");
+        const tour::Stop& k = tour::stop(st.index);
+        ImGui::Text("Stop %d / %d", st.index + 1, tour::count());
+        ImGui::TextWrapped("%s", impl->tourSpanish ? k.titleEs : k.titleEn);
+        ImGui::TextWrapped("%s", impl->tourSpanish ? k.textEs : k.textEn);
+        float t = impl->tourT;
+        if (ImGui::SliderFloat("seek", &t, 0.0f, tour::total(), "%.1f s"))
+            impl->tourT = t;
+        if (ImGui::Button(impl->tourPaused ? "Resume" : "Pause"))
+            impl->tourPaused = !impl->tourPaused;
+        ImGui::SameLine();
+        float acc = 0.0f;
+        for (int i = 0; i < st.index; ++i) acc += tour::stop(i).dur;
+        if (ImGui::Button("Prev") && st.index > 0) impl->tourT = acc - 0.001f;
+        ImGui::SameLine();
+        if (ImGui::Button("Next") && st.index + 1 < tour::count())
+            impl->tourT = acc + k.dur + 0.001f;
+        ImGui::TextDisabled("T / click = exit - Space pause - arrows prev/next");
         ImGui::End();
     }
 
@@ -2870,14 +2883,20 @@ void App::render() {
             memcpy(&flip[(size_t)(h - 1 - y) * w * 4], &px[(size_t)y * w * 4], (size_t)w * 4);
         std::filesystem::create_directories("captures");
         char name[256];
-        const std::time_t tt = std::time(nullptr);
-        std::tm tm{};
+        if (!impl->captureName.empty()) {
+            // Tour v2: nombre explicito por parada (evidencia ordenada).
+            std::snprintf(name, sizeof(name), "captures/%s", impl->captureName.c_str());
+            impl->captureName.clear();
+        } else {
+            const std::time_t tt = std::time(nullptr);
+            std::tm tm{};
 #if defined(_WIN32)
-        gmtime_s(&tm, &tt);
+            gmtime_s(&tm, &tt);
 #else
-        gmtime_r(&tt, &tm);
+            gmtime_r(&tt, &tm);
 #endif
-        std::strftime(name, sizeof(name), "captures/app_%Y%m%d_%H%M%S.png", &tm);
+            std::strftime(name, sizeof(name), "captures/app_%Y%m%d_%H%M%S.png", &tm);
+        }
         const int ok = stbi_write_png(name, w, h, 4, flip.data(), w * 4);
         std::fprintf(stderr, "[Capture] %s ok=%d %dx%d\n", name, ok, w, h);
     }
