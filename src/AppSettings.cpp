@@ -375,7 +375,9 @@ void App::applySettingsLines(const std::vector<std::string>& cfgLines) {
         else if (k == "tourSpanish") impl->tourSpanish = clB(v);
         else if (k == "tecCacheEnabled") impl->tecCacheEnabled = clB(v);   // M10
         else if (k == "tecCacheMaxAgeH") impl->tecCacheMaxAgeH = glm::clamp((double)v, 1.0, 168.0);   // M10
-        // DW.17: se ignora tecDepthSlots de settings antiguos (siempre 432).
+        // DW.17: tecDepthSlots es fijo (432); se acepta sin aviso para no
+        // marcar como desconocida una clave que la propia app escribe.
+        else if (k == "tecDepthSlots") { /* no-op declarado */ }
         else if (k == "giroStationsVisible") impl->giroStationsVisible = clB(v);
         else if (k == "cineSpeed") impl->cineSpeed = glm::clamp((float)v, 0.005f, 0.30f);
         else if (k == "replaySpeed") impl->replaySpeed = glm::clamp((float)v, 0.5f, 8.0f);
