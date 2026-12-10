@@ -302,8 +302,15 @@ void App::render() {
             impl->helioProbes.renderProbes(view, proj);
         }
         if (impl->moonCrossingEnabled) {
+            // La Luna debe quedar OCULTA tras la Tierra y verse solida
+            // (antes se dibujaba aditiva y sin depth: niebla).
+            const GLboolean depthWas = glIsEnabled(GL_DEPTH_TEST);
+            glEnable(GL_DEPTH_TEST);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             impl->helioProbes.setMoonTime((float)impl->time);
             impl->helioProbes.renderMoon(view, proj);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE);   // restaurar el blend del bloque
+            if (!depthWas) glDisable(GL_DEPTH_TEST);
         }
         // M8 (plan 11.3): el ribbon se dibuja en el pase de escena (M9f,
         // antes del resolve) para alimentar el bloom; aqui ya no va nada.
