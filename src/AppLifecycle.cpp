@@ -114,8 +114,8 @@ bool App::init(int width, int height, const char* title) {
     impl->camera.up = glm::vec3(0.0f, 1.0f, 0.0f);
     impl->camera.fov = 45.0f;
     impl->camera.aspect = (float)winW / winH;
-    impl->camera.nearP = 0.1f;
-    impl->camera.farP = 100.0f;
+    impl->camera.nearP = 0.1f;   // P0-2: render() escala nearP/farP con heliosphereView
+    impl->camera.farP = 100.0f;  // (400/0.4 en heliosfera para no clipear a 200 R_E)
     impl->camera.distance = 3.0f;
     impl->camera.rotateX = 0.0f;
     impl->camera.rotateY = 0.0f;
