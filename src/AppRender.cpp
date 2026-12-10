@@ -308,7 +308,7 @@ void App::render() {
             glEnable(GL_DEPTH_TEST);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             impl->helioProbes.setMoonTime((float)impl->time);
-            impl->helioProbes.renderMoon(view, proj);
+            impl->helioProbes.renderMoon(view, proj, impl->sunDirection);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE);   // restaurar el blend del bloque
             if (!depthWas) glDisable(GL_DEPTH_TEST);
         }
@@ -2288,6 +2288,9 @@ void App::render() {
                                  (double)(impl->altKm - 300.0f));
 
             const HFCircuitResult& hfR = impl->hfTrace.result();
+            if (!impl->hfCircuitFresh && impl->tourOn)
+                ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f),
+                                   "tour: colores de MODELO (dato no fresco)");
             if (!impl->hfCircuitFresh) {
                 char hfWhy[192];
                 const char* src = impl->hfCircuitSource.c_str();
