@@ -49,14 +49,17 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec2 aUV;
 uniform mat4 u_view, u_projection;
 uniform float u_angle, u_orbit;
+uniform vec3 u_camPos;
 out vec2 vUV;
 out vec3 vNormal;
+out vec3 vViewDir;
 void main() {
     // Esfera pequena trasladada a la orbita (antes: esfera de 60 R_E centrada
     // en el origen, que envolvia la camara).
     vUV = aUV;
     vNormal = aPos;
     vec3 p = aPos + vec3(cos(u_angle) * u_orbit, 0.0, sin(u_angle) * u_orbit);
+    vViewDir = u_camPos - p;
     gl_Position = u_projection * u_view * vec4(p, 1.0);
 }
 )";
@@ -65,6 +68,7 @@ static const char* moonFrag = R"(
 #version 400 core
 in vec2 vUV;
 in vec3 vNormal;
+in vec3 vViewDir;
 uniform sampler2D u_tex;
 uniform int u_hasTex;
 uniform vec3 u_sunDir;
@@ -72,11 +76,15 @@ out vec4 fragColor;
 void main() {
     // Albedo real si hay textura; si no, el color plano declarado.
     vec3 base = (u_hasTex == 1) ? texture(u_tex, vUV).rgb : vec3(0.65, 0.67, 0.70);
-    // Iluminacion solar simple (modelo): terminador lunar coherente.
+    // Iluminacion solar (modelo) con terminador suave y oscurecimiento del
+    // limbo: da volumen a la esfera en vez de un disco plano.
     vec3 n = normalize(vNormal);
-    float light = clamp(dot(n, normalize(u_sunDir)), 0.0, 1.0);
-    float lum = 0.05 + 0.95 * light;   // suelo ambiental declarado
-    fragColor = vec4(base * lum, 1.0);
+    vec3 v = normalize(vViewDir);
+    float diff = clamp(dot(n, normalize(u_sunDir)), 0.0, 1.0);
+    float light = 0.03 + 0.97 * diff;
+    float limb = clamp(dot(n, v), 0.0, 1.0);
+    light *= 0.35 + 0.65 * pow(limb, 0.6);
+    fragColor = vec4(base * light, 1.0);
 }
 )";
 
@@ -103,7 +111,7 @@ void HeliosphereProbes::init() {
     glGenVertexArrays(1, &moonVao_); glGenBuffers(1, &moonVbo_); glGenBuffers(1, &moonEbo_);
 
     // Esfera lunar low-poly 12x8 a 60 R_E, centrada en el origen del shader.
-    constexpr int NU = 12, NV = 8;
+    constexpr int NU = 48, NV = 24;   // suficiente para que el limbo lea esferico
     std::vector<float> v;
     std::vector<unsigned int> idx;
     for (int j = 0; j <= NV; ++j) {
@@ -194,13 +202,14 @@ void HeliosphereProbes::renderProbes(const glm::mat4& view, const glm::mat4& pro
 }
 
 void HeliosphereProbes::renderMoon(const glm::mat4& view, const glm::mat4& projection,
-                                  const glm::vec3& sunDir) {
+                                  const glm::vec3& sunDir, const glm::vec3& camPos) {
     if (!moonShader_ || moonVao_ == 0) return;
     glUseProgram(moonShader_);
     glUniformMatrix4fv(glGetUniformLocation(moonShader_, "u_view"), 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(glGetUniformLocation(moonShader_, "u_projection"), 1, GL_FALSE, glm::value_ptr(projection));
     glUniform1f(glGetUniformLocation(moonShader_, "u_angle"), moonAngle_);
     glUniform1f(glGetUniformLocation(moonShader_, "u_orbit"), kMoonOrbitRe);
+    glUniform3fv(glGetUniformLocation(moonShader_, "u_camPos"), 1, glm::value_ptr(camPos));
     glUniform3fv(glGetUniformLocation(moonShader_, "u_sunDir"), 1, glm::value_ptr(sunDir));
     glUniform1i(glGetUniformLocation(moonShader_, "u_hasTex"), moonTex_ ? 1 : 0);
     if (moonTex_) {
