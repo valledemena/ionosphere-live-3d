@@ -44,7 +44,7 @@ struct Kc2gRow {
 // "kc2g-fallback" / "model"). 1 GET por ciclo (600 s) sustituye a la ronda
 // entera de getbest cuando Lowell nos limita: la redistribucion de KC2G
 // esta sancionada por GIRO (acceso con permiso, apoyo WWROF; fuentes
-// giro/noaa/ingv/aus-sws) Ã¢â‚¬â€ atribucion GIRO/WWROF/eSWua en UI.
+// giro/noaa/ingv/aus-sws) ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â atribucion GIRO/WWROF/eSWua en UI.
 //
 // Reglas selladas de la FASE A (parseo puro + time-filter, testeables):
 //   - lon 0-360 -> -180..180 EN PARSE (convencion de la app).
@@ -67,7 +67,7 @@ public:
     // malformado. Filas sin station.code se descartan (documento arriba).
     static bool parseStations(const std::string& json, std::vector<Kc2gRow>& out);
 
-    // Clasificacion pura (time-filter del sello; ahoraUtc explicito Ã¢â‚¬â€ sin
+    // Clasificacion pura (time-filter del sello; ahoraUtc explicito ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â sin
     // reloj, determinista para tests). Edad negativa (clock skew) cuenta
     // como fresca.
     static bool rowHasData(const Kc2gRow& r);
@@ -85,7 +85,8 @@ public:
     // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
     // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
     // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
-    ~Kc2gAdapter() { if (worker_.joinable()) worker_.join(); }
+    ~Kc2gAdapter() { cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+    if (worker_.joinable()) worker_.join(); }
     // Un ciclo de failover: 1 GET + parse + conversion con el time-filter.
     // Guarda SOLO las filas del panel window (<=24 h). true si quedo alguna
     // usable. Sincrono (tests / smoke).
@@ -115,7 +116,7 @@ public:
     // Rango de la historia acumulada (para el log de replay/restauracion):
     // nSt estaciones, [t0..t1] min/max sobre los puntos. false si vacia.
     bool historyStats(int& nSt, double& t0, double& t1) const;
-    // FASE B (P4): edad viva al pintar Ã¢â‚¬â€ now menos el timeUtc de la fila
+    // FASE B (P4): edad viva al pintar ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â now menos el timeUtc de la fila
     // gridUsable mas fresca de samples_ (bajo lock). El freshestAgeMin del
     // status queda como metrica de fetch (diagnostico); lo visible es vivo.
     // -1 si no hay fila grid-fresca.
@@ -138,6 +139,8 @@ public:
     const std::string& getErrorMessage() const { return error_; }
 
 private:
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     bool fetchURL(const std::string& url, std::string& response);
 
@@ -148,5 +151,6 @@ private:
     Kc2gStatus status_;
     std::atomic<bool> fetching_{false};
     std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     std::string error_;
 };

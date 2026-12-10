@@ -354,6 +354,13 @@ bool AeAdapter::readCacheFile(const std::string& path, std::string& body,
 // Red
 // ---------------------------------------------------------------------------
 
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int AeAdapter::xferCallback(void* clientp, long long, long long, long long,
+                              long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t AeAdapter::writeCallback(void* contents, size_t size, size_t nmemb, void* userp) {
     const size_t total = size * nmemb;
     Sink* sink = static_cast<Sink*>(userp);
@@ -379,6 +386,10 @@ bool AeAdapter::fetchUrl(const std::string& url, std::string& body, long& httpCo
     sink.out = &body;
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, kTimeoutSec);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, kConnectSec);
@@ -430,7 +441,7 @@ bool AeAdapter::fetch(double utc) {
         AeSnapshot snap;
         if (!parseAeFile(body, yy, mm, dd, snap)) {
             // 200 con formato distinto: la fuente cambio. No se sigue bajando
-            // dias a ciegas (eso esconderÃ­a el problema).
+            // dias a ciegas (eso esconderÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­a el problema).
             lastErr = "parse " + std::string(dayStr) + ": " + snap.note;
             break;
         }
@@ -517,6 +528,7 @@ void AeAdapter::fetchAsync(double utc) {
     // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
     // el join es formal (nunca deberia bloquear aqui).
     if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
     worker_ = std::thread([this, utc]() {
         fetch(utc);
         fetching_.store(false);

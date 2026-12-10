@@ -344,6 +344,13 @@ bool FlareAdapter::parseFlares(const std::string& json, double nowUtc, FlareSnap
     return true;
 }
 
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int FlareAdapter::xferCallback(void* clientp, long long, long long, long long,
+                              long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t FlareAdapter::writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp) {
     size_t total = size * nmemb;
     userp->append((char*)contents, total);
@@ -415,6 +422,10 @@ bool FlareAdapter::fetch(double utc) {
         std::string body;
         curl_easy_setopt(curl, CURLOPT_URL, url);
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, 20L);
         curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -489,6 +500,7 @@ void FlareAdapter::fetchAsync(double utc) {
     // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
     // el join es formal (nunca deberia bloquear aqui).
     if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
     worker_ = std::thread([this, utc]() {
         fetch(utc);
         fetching_.store(false);

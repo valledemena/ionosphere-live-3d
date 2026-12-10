@@ -60,7 +60,8 @@ public:
     // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
     // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
     // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
-    ~RbeAdapter() { if (worker_.joinable()) worker_.join(); }
+    ~RbeAdapter() { cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+    if (worker_.joinable()) worker_.join(); }
     // Descarga + parsea en hilo worker joinable (P0-3; no bloquea el render). No-op si ya
     // hay una descarga en curso.
     void fetchAsync(double utc);
@@ -74,6 +75,8 @@ public:
     static bool parseRbe(const std::string& json, double nowUtc, RbeSnapshot& out);
 
 private:
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     bool fetch(double utc);
     static bool readCache(std::string& body, double& epoch);
@@ -83,6 +86,7 @@ private:
     RbeSnapshot latest_;
     std::atomic<bool> fetching_{false};
     std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     double lastFetchUtc_ = 0.0;
     std::string error_;
 };

@@ -27,7 +27,8 @@ public:
     // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
     // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
     // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
-    ~DiasAdapter() { if (worker_.joinable()) worker_.join(); }
+    ~DiasAdapter() { cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+    if (worker_.joinable()) worker_.join(); }
     // Descarga ventana de 2h y reconstruye muestras + historial (cap 36).
     // Devuelve true si alguna estacion quedo valida.
     bool fetch(double utc);
@@ -46,6 +47,8 @@ public:
     static bool parsePager(const std::string& json, std::vector<StationSample>& out);
 
 private:
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     bool fetchURL(const std::string& url, std::string& response);
     static std::string windowStart(int hoursAgo);
@@ -55,6 +58,7 @@ private:
     std::vector<StationSample> samples_;
     std::atomic<bool> fetching_{false};
     std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     double lastFetchUtc_ = 0.0;
     std::string error_;
 };

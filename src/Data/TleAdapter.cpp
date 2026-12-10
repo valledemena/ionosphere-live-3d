@@ -334,6 +334,13 @@ void TleAdapter::init() {
            restored ? "restaurado" : "nuevo", dirFallback_ ? ", CWD" : "");
 }
 
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int TleAdapter::xferCallback(void* clientp, long long, long long, long long,
+                              long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t TleAdapter::writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp) {
     const size_t total = size * nmemb;
     userp->append((char*)contents, total);
@@ -379,6 +386,10 @@ TleAdapter::HttpResult TleAdapter::httpGet(const char* url, long timeoutSec, std
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
     curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, headerCallback);
     curl_easy_setopt(curl, CURLOPT_HEADERDATA, &r.retryAfter);
@@ -1007,7 +1018,7 @@ bool TleAdapter::acquireGroup(const GroupSpec& group, double utc, Acquired& out,
     storeGate(group.key, st2);
 
     // Fallo de CelesTrak (404/429/5xx/cuerpo ilegible/error de transporte):
-    // marcar para que fetch() parta el resto del pase â€” la politica del host
+    // marcar para que fetch() parta el resto del pase ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â la politica del host
     // es parar ante cualquier respuesta no-200. El siguiente pase los reintenta.
     if (!ok) {
         out.hostError = true;
@@ -1115,7 +1126,7 @@ bool TleAdapter::fetchSatnogs(double utc, TleSnapshot& out, std::string& err) {
 }
 
 bool TleAdapter::fetch(double utc) {
-    // GuardiÃ¡n RAII: refresca el snapshot del panel por grupo al salir de
+    // GuardiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡n RAII: refresca el snapshot del panel por grupo al salir de
     // fetch(), tambien en SatNOGS, cache y salidas anticipadas.
     struct SnapshotGuard {
         TleAdapter* self = nullptr;
@@ -1166,7 +1177,7 @@ bool TleAdapter::fetch(double utc) {
         if (a.networkTried && a.hostError) {
             notes.push_back(g.key + ": pase interrumpido por host");
             // Puerta de host (HOST GUARD): los grupos aun no intentados suben su
-            // blockedUntil al del que fallo (sin marcarlos como intentados â€” sus
+            // blockedUntil al del que fallo (sin marcarlos como intentados ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â sus
             // retryFails/lastAttempt quedan intactos), para que nextNetworkUtc
             // (minimo por grupo) retrase el siguiente pase en lugar de despertar
             // a los 60 s y pedir al host que acaba de fallar.
@@ -1250,7 +1261,7 @@ bool TleAdapter::fetch(double utc) {
 }
 
 bool TleAdapter::serveSatnogs(double utc, const std::string& why) {
-    // GuardiÃ¡n RAII: refresco del snapshot por grupo al salir (igual que fetch).
+    // GuardiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡n RAII: refresco del snapshot por grupo al salir (igual que fetch).
     struct SnapshotGuard {
         TleAdapter* self = nullptr;
         double utc = 0.0;
@@ -1286,6 +1297,7 @@ void TleAdapter::fetchAsync(double utc) {
     // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
     // el join es formal (nunca deberia bloquear aqui).
     if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
     worker_ = std::thread([this, utc]() {
         fetch(utc);
         fetching_.store(false);

@@ -76,7 +76,8 @@ public:
     // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
     // (use-after-free en shutdown). Espera al fetch en curso: peor caso =
     // ronda getbest (timeout por estacion x estaciones; ver pollRound).
-    ~GiroAdapter() { if (worker_.joinable()) worker_.join(); }
+    ~GiroAdapter() { cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+    if (worker_.joinable()) worker_.join(); }
     // Descarga el catalogo de estaciones (code,name,lat,lon). Bloquea ~1s.
     bool fetchCatalog();
     // Lanza un hilo en background que consulta cada estacion del catalogo y
@@ -110,7 +111,7 @@ public:
     // Muestreo de la red en un instante (para replay): interpola cada estacion
     // con historia a 'epoch' (clamp a extremos). Sin historia usa el ultimo valor.
     std::vector<StationSample> sampleHistoryAt(double epoch) const;
-    // M4 (P5): estado de red para la UI (TimeBar / menÃº Ionosphere).
+    // M4 (P5): estado de red para la UI (TimeBar / menÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âº Ionosphere).
     struct GiroNetStatus {
         int polled = 0;             // prioritarias presentes en el catalogo
         int withData = 0;           // ... de ellas con muestra valida
@@ -129,6 +130,8 @@ public:
     bool isPolled(const std::string& code) const;
 
 private:
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     bool fetchURL(const std::string& url, std::string& response);
     // M4 (7.1): GET getbest por estacion (UA propio, timeout 12 s).
@@ -149,6 +152,7 @@ private:
     std::map<std::string, FetchState> fetchState_;
     std::atomic<bool> fetching_{false};
     std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     std::atomic<int> progress_{0};
     // M4R-A: conteo vivo de la ronda (lo publica getNetStatus).
     std::atomic<int> roundAttempts_{0};

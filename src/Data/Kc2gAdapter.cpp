@@ -135,7 +135,7 @@ bool skipValue(const char*& p, const char* end) {
 }
 
 // "2026-09-09T16:45:01" -> epoch (mismo algoritmo daysFromCivil que
-// GiroAdapter::rowTime; sufijo "Z" u offset final: ignorado â€” kc2g publica
+// GiroAdapter::rowTime; sufijo "Z" u offset final: ignorado ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â kc2g publica
 // UTC). 0 si no es parseable.
 double isoToEpoch(const std::string& t) {
     if (t.size() < 19) return 0.0;
@@ -162,7 +162,7 @@ double isoToEpoch(const std::string& t) {
 // Estaticas puras (tests)
 // ---------------------------------------------------------------------------
 bool Kc2gAdapter::isGridBlockedCode(const std::string& code) {
-    // M4R-A (sello FASE A): EG931-2024 â€” el feed NOAA de EG931 (Fairford)
+    // M4R-A (sello FASE A): EG931-2024 ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â el feed NOAA de EG931 (Fairford)
     // lleva congelado desde 2024-08-22 (fixture 2026-09-09: ~2 anios de
     // edad con datos). Regla EXPLICITA: fuera de grids siempre, aunque la
     // fila llegase fresca; el resto de ventanas decide el time-filter.
@@ -207,7 +207,7 @@ StationSample Kc2gAdapter::toSample(const Kc2gRow& r, double nowUtc) {
     s.timeUtc = r.timeUtc;
     // B0/B1/fmin/fxI/hF/hEs/hF2-virtual-extra: kc2g NO los trae -> 0;
     // sanitizeB0/B1 (LayerProfile.h) sanean a 100/3 por defecto (sello
-    // FASE A: verificado â€” funciona sin codigo extra).
+    // FASE A: verificado ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â funciona sin codigo extra).
     s.valid = panelUsable(r, nowUtc);
     s.stale = !gridUsable(r, nowUtc);   // >6 h o EG931-2024: panel si, grids no
     if (s.valid) {
@@ -271,7 +271,7 @@ void Kc2gAdapter::accumulateBatch(const std::vector<Kc2gRow>& rows, double nowUt
     }
 }
 
-// FASE B (P1): muestreo al instante epoch â€” misma semantica clamp/lerp
+// FASE B (P1): muestreo al instante epoch ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â misma semantica clamp/lerp
 // que GiroAdapter::sampleHistoryAt; stale se evalua al epoch consumidor.
 std::vector<StationSample> Kc2gAdapter::sampleHistoryAt(double epoch) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -533,6 +533,13 @@ void Kc2gAdapter::init() {
     printf("[OK] Kc2gAdapter initialized (failover-only)\n");
 }
 
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int Kc2gAdapter::xferCallback(void* clientp, long long, long long, long long,
+                              long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t Kc2gAdapter::writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp) {
     size_t total = size * nmemb;
     userp->append((char*)contents, total);
@@ -545,6 +552,10 @@ bool Kc2gAdapter::fetchURL(const std::string& url, std::string& response) {
     response.clear();
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -644,6 +655,7 @@ void Kc2gAdapter::fetchAsync(double nowUtc) {
     // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
     // el join es formal (nunca deberia bloquear aqui).
     if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
     worker_ = std::thread([this, nowUtc]() {
         fetch(nowUtc);
         fetching_.store(false);

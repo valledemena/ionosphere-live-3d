@@ -58,6 +58,13 @@ void GiroAdapter::init() {
     printf("[OK] GiroAdapter initialized\n");
 }
 
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int GiroAdapter::xferCallback(void* clientp, long long, long long, long long,
+                              long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t GiroAdapter::writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp) {
     size_t total = size * nmemb;
     userp->append((char*)contents, total);
@@ -70,6 +77,10 @@ bool GiroAdapter::fetchURL(const std::string& url, std::string& response) {
     response.clear();
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -95,6 +106,10 @@ bool GiroAdapter::getbestGet(const std::string& ursi, std::string& response) {
     response.clear();
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 12L);   // 7.1: 12 s por estacion
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -317,7 +332,7 @@ int GiroAdapter::pollRound(double nowUtc) {
     if (todo.empty()) return 0;
 
     // M4R-A: telemetria en vivo de la ronda (reset por ronda; el worker
-    // la actualiza intento a intento — getNetStatus la publica para el
+    // la actualiza intento a intento ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â getNetStatus la publica para el
     // failover kc2g: >=3 intentos con 0 aciertos = lgdc fallando).
     roundAttempts_.store(0);
     roundOk_.store(0);
@@ -334,7 +349,7 @@ int GiroAdapter::pollRound(double nowUtc) {
         for (;;) {
             int i = next.fetch_add(1);
             if (i >= total) break;
-            // M4-tuning T1: ventana por estacion — 12 s si nunca se intento
+            // M4-tuning T1: ventana por estacion ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â 12 s si nunca se intento
             // (la rafaga fria sale espaciada a ~5 GETs/min), 250 ms en
             // regimen. Autolimitante: tras la ronda fria todas tienen
             // timestamp y el gap vuelve a 250 ms solo.
@@ -400,6 +415,7 @@ void GiroAdapter::fetchStationsAsync() {
     if (fetching_.exchange(true)) return;   // ya en curso
     // P0-3: el gate fetching_ garantiza que el worker anterior ya termino.
     if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
     worker_ = std::thread([this]() {
         if (copySamples().empty() && !fetchCatalog()) { fetching_.store(false); return; }
         double now = (double)std::time(nullptr);

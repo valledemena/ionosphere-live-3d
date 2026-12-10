@@ -126,7 +126,8 @@ public:
     // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
     // (use-after-free en shutdown). Espera al fetch en curso: peor caso de
     // espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT).
-    ~TleAdapter() { if (worker_.joinable()) worker_.join(); }
+    ~TleAdapter() { cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+    if (worker_.joinable()) worker_.join(); }
     // Descarga + parsea en hilo worker joinable (P0-3). No-op si ya hay una en curso.
     // Respeta la puerta de red: con cache joven no toca la red.
     void fetchAsync(double utc);
@@ -258,6 +259,8 @@ private:
     };
     GroupSpec groupSpec(const std::string& key) const;
 
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     static size_t headerCallback(char* buffer, size_t size, size_t nitems, void* userdata);
     HttpResult httpGet(const char* url, long timeoutSec, std::string& body);
@@ -273,7 +276,7 @@ private:
         double blockedUntilUtc = 0.0;  // host guard para los grupos no intentados
         std::string note;           // motivo de la puerta o del fallo
     };
-    // `pauseBeforeNetwork`: cortesia de cuota Ã¢â‚¬â€ acquireGroup la invoca justo
+    // `pauseBeforeNetwork`: cortesia de cuota ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â acquireGroup la invoca justo
     // antes de httpGet, asi la pausa solo separa peticiones de red REALES
     // (un grupo servido de cache no paga espera). fetch() pasa una que la
     // deja pasar solo desde la segunda descarga del pase.
@@ -301,6 +304,7 @@ private:
     TleSnapshot latest_;
     std::atomic<bool> fetching_{false};
     std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     // Una puerta POR GRUPO: el estado de `weather` no puede pisar el de
     // `active` (antes habia un unico `gate_`).
     // Pausa entre peticiones de red a grupos distintos: 2 s reales por
