@@ -934,10 +934,16 @@ void App::update(float dt) {
         }
     }
     static int lastDelayMin = -1;
+    static double lastDelayPrint = -1.0;
     if (dw.available) {
         const int dm = (int)(dw.travelSec / 60.0);
-        if (dm != lastDelayMin) {
+        // Throttle: la velocidad fluctua cada frame; informar como mucho cada
+        // 30 s y solo si el retardo cambio >= 2 min (antes inundaba stderr).
+        const bool changedEnough = lastDelayMin < 0 || std::abs(dm - lastDelayMin) >= 2;
+        if (changedEnough &&
+            (lastDelayPrint < 0.0 || nowForStatus - lastDelayPrint >= 30.0)) {
             lastDelayMin = dm;
+            lastDelayPrint = nowForStatus;
             std::fprintf(stderr, "[Wind] L1 propagation %d min (x/v, v=%.0f km/s)\n",
                          dm, dw.sample.speed);
         }
