@@ -384,6 +384,11 @@ struct App::Impl {
     bool cPrev = false, hPrev = false, ePrev = false, tPrev = false;
     bool exportReq = false;   // S-1: tecla E -> volcar PNG+CSV tras el composite
     bool tourOn = false;      // S-4: tour didactico (tecla T)
+    bool tourPaused = false;  // tour v2: pausa (Espacio)
+    int tourStop = -1;        // tour v2: parada aplicada (-1 = ninguna)
+    bool tourCaptured = false;  // tour v2: captura de la parada ya pedida
+    bool tourSpacePrev = false, tourLeftPrev = false, tourRightPrev = false;
+    std::string captureName;  // tour v2: nombre explicito de la proxima captura
     bool tourSpanish = true;  // idioma del overlay del tour
     float tourT = 0.0f;       // reloj del tour (solo avanza con dato listo)
     alerts::Engine alerts_;   // S-5: motor de reglas sobre bundles (hilo ppal)

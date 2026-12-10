@@ -121,14 +121,17 @@ void App::processInput() {
         impl->cineHintUntil = (float)glfwGetTime() + 4.0f;
     }
     impl->ePrev = eDown;
-    // S-4 tour (T): toggle con reinicio a t=0; cualquier click fuera de la UI
-    // aborta (la camara se queda donde esta: salida sin salto por continuidad).
+    // S-4 tour v2 (T): recorrido guiado por capas con camara propia por parada.
+    // Click fuera de la UI aborta (la camara se queda donde esta).
     bool tDown = glfwGetKey(window, GLFW_KEY_T) == GLFW_PRESS;
     if (tDown && !impl->tPrev) {
         impl->tourOn = !impl->tourOn;
         if (impl->tourOn) {
             impl->tourT = 0.0f;
-            snprintf(impl->hintMsg, sizeof(impl->hintMsg), "TOUR ON - press T or click to exit");
+            impl->tourStop = -1;
+            impl->tourPaused = false;
+            snprintf(impl->hintMsg, sizeof(impl->hintMsg),
+                     "TOUR ON - T/click exit, Space pause, arrows prev/next");
             impl->cineHintUntil = (float)glfwGetTime() + 4.0f;
         }
     }
@@ -145,11 +148,56 @@ void App::processInput() {
             snprintf(impl->hintMsg, sizeof(impl->hintMsg), "TOUR OFF - camera is yours");
             impl->cineHintUntil = (float)glfwGetTime() + 4.0f;
         } else {
-            const bool ready = impl->tecLayer.getGrid().valid;
-            impl->tourT = tour::advance(impl->tourT, deltaTime, ready);
+            // Pausa (Espacio) y salto entre paradas (flechas).
+            const bool spaceDown = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+            if (spaceDown && !impl->tourSpacePrev) impl->tourPaused = !impl->tourPaused;
+            impl->tourSpacePrev = spaceDown;
+
+            const tour::State cur = tour::eval(impl->tourT);
+            float acc = 0.0f;
+            for (int i = 0; i < cur.index; ++i) acc += tour::stop(i).dur;
+            const bool leftDown = glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS;
+            const bool rightDown = glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS;
+            if (rightDown && !impl->tourRightPrev && cur.index + 1 < tour::count())
+                impl->tourT = acc + tour::stop(cur.index).dur + 0.001f;
+            else if (leftDown && !impl->tourLeftPrev && cur.index > 0)
+                impl->tourT = acc - 0.001f;
+            impl->tourLeftPrev = leftDown;
+            impl->tourRightPrev = rightDown;
+
+            if (!impl->tourPaused) impl->tourT += deltaTime;
             const tour::State st = tour::eval(impl->tourT);
+            if (st.index != impl->tourStop) {
+                // Entrada en parada: aplicar capas/modo una sola vez.
+                impl->tourStop = st.index;
+                impl->tourCaptured = false;
+                const tour::Stop& s = tour::stop(st.index);
+                std::vector<std::string> lines;
+                std::string one;
+                for (const char* c = s.apply; c && *c; ++c) {
+                    if (*c == '\n') {
+                        if (!one.empty()) lines.push_back(one);
+                        one.clear();
+                    } else {
+                        one.push_back(*c);
+                    }
+                }
+                if (!one.empty()) lines.push_back(one);
+                if (!lines.empty()) applySettingsLines(lines);
+                if (s.replay) impl->replayMode = true;
+            }
+            impl->camera.rotateX = st.rx;
             impl->camera.rotateY = st.ry;
             impl->camera.distance = st.dist;
+
+            // Captura de evidencia al final de la parada (pose alcanzada).
+            const tour::Stop& cs = tour::stop(st.index);
+            if (cs.capture && !impl->tourCaptured && st.localT >= cs.dur - 0.2f) {
+                impl->tourCaptured = true;
+                impl->captureRequested = true;
+                impl->captureName = std::string("tour_") +
+                    (st.index < 9 ? "0" : "") + std::to_string(st.index + 1) + "_" + cs.id + ".png";
+            }
             if (st.done) {
                 impl->tourOn = false;
                 snprintf(impl->hintMsg, sizeof(impl->hintMsg), "TOUR COMPLETE - camera is yours");

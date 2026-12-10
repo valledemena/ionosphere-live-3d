@@ -1,114 +1,110 @@
 // =============================================================================
-// test_tour — S-4 tour didactico (ruling 130 sec.6.4).
+// test_tour - TOUR v2: guion declarativo (src/Utils/Tour.h).
 //
-// Test de logica pura: sin GL, sin red. Llama a PRODUCCION
-// (tour::count/key/total/eval/advance, src/Utils/Tour.h).
-//
-// Pines: cola (4 tramos, 44 s, duraciones), curva t->estado en 5 puntos
-// (inicio, medio suavizado, frontera, final, mas alla), pausa sin dato,
-// textos ES/EN exactos de los 4 tramos (ES completos, sin ingles).
+// Logica pura: sin GL ni red. Criterio:
+// - guion bien formado: 24 paradas, 120 s, ids unicos, textos ES/EN y
+//   duraciones validas, camara dentro de los limites de App::run;
+// - cada linea de `apply` usa una clave conocida del esquema tipado
+//   (schemastg::find != nullptr): el tour no escribe claves inventadas;
+// - eval(): indice monotono, poses continuas (sin saltos), pose inicial
+//   declarada y estado done al final.
 // =============================================================================
 #include "Utils/Tour.h"
+
+#include "Utils/SettingsSchema.h"
 
 #include <cmath>
 #include <cstdio>
 #include <string>
 
-static int g_failures = 0;
-static int g_checks = 0;
-
-static void expectTrue(const char* what, bool cond) {
-    ++g_checks;
-    if (!cond) ++g_failures;
-    std::printf("  %-58s [%s]\n", what, cond ? "OK" : "FAIL");
-}
-
-static void expectSameF(const char* what, float a, float b) {
-    ++g_checks;
-    const bool ok = (a == b);
-    if (!ok) ++g_failures;
-    std::printf("  %-58s [%s]\n", what, ok ? "OK" : "FAIL");
-}
-
-static void expectSameS(const char* what, const std::string& a, const std::string& b) {
-    ++g_checks;
-    const bool ok = (a == b);
-    if (!ok) {
-        ++g_failures;
-        std::printf("  %-58s [FAIL]\n    got:  %s\n    want: %s\n", what, a.c_str(), b.c_str());
-    } else {
-        std::printf("  %-58s [OK]\n", what);
-    }
+static int g_ok = 0, g_fail = 0;
+static void check_bool(const char* what, bool cond) {
+    (cond ? g_ok : g_fail)++;
+    std::printf("[%s] %s\n", cond ? "OK" : "FAIL", what);
 }
 
 int main() {
-    std::printf("== tour: cola ==\n");
-    {
-        expectTrue("4 tramos", tour::count() == 4);
-        expectSameF("total 44 s", tour::total(), 44.0f);
-        expectSameF("durs 12/12/10/10",
-                   tour::key(0).dur + tour::key(1).dur + tour::key(2).dur + tour::key(3).dur,
-                   44.0f);
-    }
+    check_bool("24 paradas", tour::count() == 24);
+    check_bool("120 s en total", std::fabs(tour::total() - 120.0f) < 1e-3f);
 
-    std::printf("== tour: curva t->estado ==\n");
-    {
-        tour::State s0 = tour::eval(0.0f);
-        expectSameF("t=0 ry=0.0", s0.ry, 0.0f);
-        expectSameF("t=0 dist=3.2", s0.dist, 3.2f);
-        expectTrue("t=0 idx0 sin done", s0.index == 0 && !s0.done);
-        tour::State s6 = tour::eval(6.0f);
-        expectSameF("t=6 ry=0.3 (smoothstep 0.5)", s6.ry, 0.3f);
-        expectSameF("t=6 dist=3.2", s6.dist, 3.2f);
-        tour::State s12 = tour::eval(12.0f);
-        expectSameF("t=12 ry=0.6", s12.ry, 0.6f);
-        expectTrue("t=12 idx1", s12.index == 1 && !s12.done);
-        tour::State s44 = tour::eval(44.0f);
-        expectSameF("t=44 ry=3.4", s44.ry, 3.4f);
-        expectSameF("t=44 dist=2.8", s44.dist, 2.8f);
-        expectTrue("t=44 done", s44.done);
-        tour::State s99 = tour::eval(99.0f);
-        expectTrue("t=99 sigue done en W4", s99.done && s99.ry == 3.4f && s99.dist == 2.8f);
-    }
+    bool idsUnique = true, textsOk = true, camOk = true, durOk = true;
+    bool keysOk = true, appliesOk = true;
+    std::string badKey;
+    for (int i = 0; i < tour::count(); i++) {
+        const tour::Stop& s = tour::stop(i);
+        if (!s.id || !*s.id) idsUnique = false;
+        for (int j = 0; j < i; j++)
+            if (std::string(tour::stop(j).id) == s.id) idsUnique = false;
 
-    std::printf("== tour: pausa sin dato ==\n");
-    {
-        expectSameF("!ready no avanza", tour::advance(10.0f, 0.5f, false), 10.0f);
-        expectSameF("ready avanza dt", tour::advance(10.0f, 0.5f, true), 10.5f);
-    }
+        if (!s.titleEs || !*s.titleEs || !s.titleEn || !*s.titleEn) textsOk = false;
+        if (!s.textEs || !*s.textEs || !s.textEn || !*s.textEn) textsOk = false;
+        // El texto explicativo debe estar traducido (un titulo puede coincidir,
+        // p.ej. "Greyline").
+        if (std::string(s.textEs) == std::string(s.textEn)) textsOk = false;
 
-    std::printf("== tour: textos ES/EN exactos ==\n");
-    {
-        expectSameS("ES0 terminador",
-                    tour::key(0).es,
-                    "Terminador: la linea dia-noche. La ionosfera despierta con el Sol: la densidad crece en el lado diurno y decae de noche.");
-        expectSameS("EN0 terminator",
-                    tour::key(0).en,
-                    "Terminator: the day-night line. The ionosphere wakes with the Sun: density grows on the dayside and decays at night.");
-        expectSameS("ES1 anomalia",
-                    tour::key(1).es,
-                    "Anomalia ecuatorial: dos crestas de densidad a +-15 grados del ecuador magnetico, con el valle encima del ecuador.");
-        expectSameS("EN1 anomaly",
-                    tour::key(1).en,
-                    "Equatorial anomaly: two density crests at +-15 degrees of the magnetic equator, with the trough above the equator.");
-        expectSameS("ES2 aurora",
-                    tour::key(2).es,
-                    "Aurora: el ovalo auroral se aviva con la actividad geomagnetica (Kp alto, Bz sur).");
-        expectSameS("EN2 aurora",
-                    tour::key(2).en,
-                    "Aurora: the auroral oval brightens with geomagnetic activity (high Kp, southward Bz).");
-        expectSameS("ES3 tormenta",
-                    tour::key(3).es,
-                    "Tormenta: viento solar rapido y Bz sur perturban la propagacion HF (MUF inestable, bandas cerradas).");
-        expectSameS("EN3 storm",
-                    tour::key(3).en,
-                    "Storm: fast solar wind and southward Bz disturb HF propagation (unstable MUF, closed bands).");
-    }
+        if (!(s.dur > 0.0f)) durOk = false;
+        if (!(s.rx >= -1.5f && s.rx <= 1.5f)) camOk = false;
+        if (!(s.dist >= 1.5f && s.dist <= 200.0f)) camOk = false;
 
-    if (g_failures == 0) {
-        std::printf("\ntest_tour: TODOS OK (%d checks)\n", g_checks);
-        return 0;
+        bool any = s.replay;
+        std::string line;
+        const std::string apply = s.apply ? s.apply : "";
+        auto flush = [&]() {
+            if (line.empty()) return;
+            any = true;
+            const std::size_t sp = line.find(' ');
+            if (sp == std::string::npos) {
+                keysOk = false;
+                badKey = line;
+            } else if (schemastg::find(line.substr(0, sp)) == nullptr) {
+                keysOk = false;
+                badKey = line.substr(0, sp);
+            }
+            line.clear();
+        };
+        for (char c : apply) {
+            if (c == '\n') flush();
+            else line.push_back(c);
+        }
+        flush();
+        if (!any) appliesOk = false;
     }
-    std::printf("\ntest_tour: %d FALLOS de %d checks\n", g_failures, g_checks);
-    return 1;
+    check_bool("ids unicos", idsUnique);
+    check_bool("textos ES/EN completos y distintos", textsOk);
+    check_bool("duraciones > 0", durOk);
+    check_bool("camara dentro de limites", camOk);
+    check_bool("todas las paradas aplican algo o activan replay", appliesOk);
+    if (!keysOk) std::printf("  clave desconocida en el guion: %s\n", badKey.c_str());
+    check_bool("todas las claves de apply existen en el esquema", keysOk);
+
+    // Pose inicial declarada.
+    float rx0, ry0, d0;
+    tour::startPose(rx0, ry0, d0);
+    const tour::State s0 = tour::eval(0.0f);
+    check_bool("t=0 empieza en la pose inicial",
+               s0.index == 0 && s0.rx == rx0 && s0.ry == ry0 && s0.dist == d0);
+
+    // Continuidad: paso fino sin saltos de indice hacia atras ni de pose.
+    bool monotone = true, continuous = true;
+    int lastIdx = 0;
+    tour::State prev = tour::eval(0.0f);
+    for (float t = 0.05f; t <= tour::total() + 1.0f; t += 0.05f) {
+        const tour::State st = tour::eval(t);
+        if (st.index < lastIdx) monotone = false;
+        lastIdx = st.index;
+        // Umbral por muestra (50 ms): un teleport seria > 1 rad o > 5 RE.
+        if (std::fabs(st.rx - prev.rx) > 0.1f || std::fabs(st.ry - prev.ry) > 0.1f ||
+            std::fabs(st.dist - prev.dist) > 1.0f)
+            continuous = false;
+        prev = st;
+    }
+    check_bool("indice monotono", monotone);
+    check_bool("poses continuas (sin saltos)", continuous);
+
+    const tour::State end = tour::eval(tour::total() + 1.0f);
+    check_bool("done al final", end.done);
+    check_bool("done termina en la ultima parada", end.index == tour::count() - 1);
+
+    std::printf("\n%d OK, %d FAIL\n", g_ok, g_fail);
+    return g_fail == 0 ? 0 : 1;
 }

@@ -39,6 +39,7 @@ private:
     void restoreKc2gCache();  // FASE B (P2): historia kc2g desde cache/ (init)
     void saveSettings();      // GUI -> settings.cfg (working dir)
     std::string serializeSettings();  // E3: estado GUI -> texto (sin escribir)
+    void applySettingsLines(const std::vector<std::string>& lines);  // tour v2: settings en memoria
     void loadSettings();      // settings.cfg -> GUI (si existe)
     // Raiz del cache de datos (Paths.h) desde settings.cfg: la clave
     // "cacheDir <ruta>" (con espacios) DEBE aplicarse como PRIMERA instruccion
