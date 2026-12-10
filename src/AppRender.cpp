@@ -308,7 +308,7 @@ void App::render() {
             glEnable(GL_DEPTH_TEST);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             impl->helioProbes.setMoonTime((float)impl->time);
-            impl->helioProbes.renderMoon(view, proj, impl->sunDirection);
+            impl->helioProbes.renderMoon(view, proj, impl->sunDirection, camPos);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE);   // restaurar el blend del bloque
             if (!depthWas) glDisable(GL_DEPTH_TEST);
         }

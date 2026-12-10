@@ -17,7 +17,7 @@ public:
     void setMoonTime(float seconds);
     void renderProbes(const glm::mat4& view, const glm::mat4& projection);
     void renderMoon(const glm::mat4& view, const glm::mat4& projection,
-                    const glm::vec3& sunDir);
+                    const glm::vec3& sunDir, const glm::vec3& camPos);
     void destroy();
 
     int probeVertexCount() const { return probeCount_ * 2; }
