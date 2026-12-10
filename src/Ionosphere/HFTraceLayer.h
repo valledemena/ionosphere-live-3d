@@ -435,6 +435,7 @@ struct HFCircuitResult {
     double lufMHz = 0.0;      // max sobre saltos (peor absorcion, M7 incluido)
     double txLatDeg = 0.0, txLonDeg = 0.0;   // resueltos (marcadores)
     double rxLatDeg = 0.0, rxLonDeg = 0.0;
+    int hopsModel = 0;                      // saltos que usaron la mediana global
     std::vector<double> hopMufMHz;           // por salto (detalle/depuracion)
     std::vector<double> hopEsLimitMHz;       // DW.66-F1: MUF Es por salto
     double esLimitMHz = 0.0;                 // max sobre saltos (para el HUD)
@@ -455,6 +456,10 @@ public:
         const float* lufGrid = nullptr;      // radioInterpGrid var 0 (M7)
         std::vector<hfc::EsPoint> esPoints;   // DW.67-G1: estaciones con foEs
         int gridW = 72, gridH = 72;
+        // M-12b: relleno declarado cuando la rejilla no tiene dato en un punto
+        // (oceano/sin estaciones). 0 = sin relleno (comportamiento previo).
+        double fallbackFoF2MHz = 0.0;
+        double fallbackHmF2Km = 0.0;
     };
 
     void init();    // shader (archivo + fallback inline) + VAO/VBO

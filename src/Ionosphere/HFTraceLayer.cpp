@@ -173,8 +173,9 @@ void HFTraceLayer::update(const Input& in) {
             // h' del circuito: hmF2 del punto medio geodesico (P2).
             double midLat = 0.0, midLon = 0.0;
             hfc::arcPoint(in.txLatDeg, in.txLonDeg, in.rxLatDeg, in.rxLonDeg, 0.5, midLat, midLon);
-            const double hV = hfc::virtualHeightKm(
-                hfc::sampleGrid(in.hmF2Grid, in.gridW, in.gridH, midLat, midLon));
+            double hmMid = hfc::sampleGrid(in.hmF2Grid, in.gridW, in.gridH, midLat, midLon);
+            if (!(hmMid > 0.0) && in.fallbackHmF2Km > 0.0) hmMid = in.fallbackHmF2Km;
+            const double hV = hfc::virtualHeightKm(hmMid);
             const hfc::HopLayout lay = hfc::hopLayout(D, hV);
             r.valid = true;
             r.distKm = D;
@@ -187,8 +188,17 @@ void HFTraceLayer::update(const Input& in) {
                 double rLat = 0.0, rLon = 0.0;
                 hfc::arcPoint(in.txLatDeg, in.txLonDeg, in.rxLatDeg, in.rxLonDeg,
                               hfc::reflectionFraction(k, lay.nHops), rLat, rLon);
-                const double foF2R = hfc::sampleGrid(in.foF2Grid, in.gridW, in.gridH, rLat, rLon);
-                const double hmF2R = hfc::sampleGrid(in.hmF2Grid, in.gridW, in.gridH, rLat, rLon);
+                double foF2R = hfc::sampleGrid(in.foF2Grid, in.gridW, in.gridH, rLat, rLon);
+                double hmF2R = hfc::sampleGrid(in.hmF2Grid, in.gridW, in.gridH, rLat, rLon);
+                // M-12b: hueco de rejilla -> mediana global declarada (modelo),
+                // contado para rotularlo en el panel. Antes daba MUF=0 y todas
+                // las bandas cerradas aunque hubiera estaciones.
+                if ((!(foF2R > 0.0) || !(hmF2R > 0.0)) &&
+                    in.fallbackFoF2MHz > 0.0 && in.fallbackHmF2Km > 0.0) {
+                    if (!(foF2R > 0.0)) foF2R = in.fallbackFoF2MHz;
+                    if (!(hmF2R > 0.0)) hmF2R = in.fallbackHmF2Km;
+                    ++r.hopsModel;
+                }
                 // DW.61-S9: absorcion D en ENTRADA/SALIDA (1/4 y 3/4 del
                 // salto), no en el punto de reflexion (1/2). Se reporta la
                 // media de entrada/salida; la reflexion queda como referencia.
