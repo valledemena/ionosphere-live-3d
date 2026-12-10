@@ -285,6 +285,20 @@ void App::update(float dt) {
         impl->catalogApplied = true;
     }
 
+    // P0-5(b): autosave movido aqui (hilo principal) desde fetchWorker.
+    // serializeSettings() lee ~100 campos GUI que muta este mismo hilo: la
+    // serializacion solo es segura aqui. saveSettings usa escritura atomica
+    // (tmp+rename), y el save al salir sigue en shutdown(). Como mucho una
+    // comprobacion cada 10 s.
+    {
+        static double lastSettingsCheck = 0.0;
+        const double nowS = glfwGetTime();
+        if (nowS - lastSettingsCheck >= 10.0) {
+            lastSettingsCheck = nowS;
+            if (serializeSettings() != impl->lastSavedSettings) saveSettings();
+        }
+    }
+
     // Consumir bundles del hilo worker (red+parse fuera del hilo de render).
     consumeBundles();
 

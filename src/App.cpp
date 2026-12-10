@@ -380,15 +380,6 @@ void App::fetchWorker() {
     };
     while (!impl->shutdownRequested.load()) {
         double epoch = (double)std::time(nullptr);
-        // E3: autosave si la GUI cambio (antes solo se guardaba al salir y un
-        // crash perdia los cambios). Como mucho una comprobacion cada 10 s.
-        {
-            static double lastSettingsCheck = 0.0;
-            if (epoch - lastSettingsCheck >= 10.0) {
-                lastSettingsCheck = epoch;
-                if (serializeSettings() != impl->lastSavedSettings) saveSettings();
-            }
-        }
         const bool kicked = impl->sdoKick.exchange(false);  // M12/N1
         // N1: kick con datos frescos (<60 s) salta 1-6; primer pase siempre full.
         const bool sdoLane = kicked && !firstPass && (epoch - lastDataPassUtc < 60.0);
