@@ -145,3 +145,13 @@ Continuar desde `origin/master=20c950be`. DF-P1 laxo PASS (81.82% en ?10?, media
 - **Validacion integracion master (2026-12-08, Windows)**: build 415/415; ctest 98/98 PASS, 1 skipped (`ebro_parse`, SKIP 77 = NO MEDIBLE).
 - **Bloqueado**: A4/D1 DW.74 f?sico (D6) - requiere prereg nuevo + criterio V/A independiente + GO.
 - **Honestidad**: sin PASS f?sico/visual/global; flags nuevos OFF por defecto. No se re-ejecut? ctest completo sobre el master mergeado en esta entrada; la verificaci?n fue por PR (CI verde + V/A local en worktree).
+
+## Estado 2026-12-10 (OpenCode)
+
+- **origin/master = 0c0ce95**. Plan maestro y revision completa CERRADOS.
+- Ultimos merges: TOUR v2 (#149/#150/#151/#152/#157/#162), Luna texturizada 3D (#158/#160),
+  circuito HF (#158/#159), estrellas/fondo + physical sky (#162), lote UX (#161),
+  fixes Es 3D (#154), sondas (#155), log (#156), M-10 (#147).
+- **Pendiente declarado**: Path slice (reproducir con volumen valido + par de estaciones A/B);
+  M-15 diferido; DW.74 fisico = limitacion declarada (decision (c)).
+- Flujo de trabajo: PR pequeno + CI 3/3 (Ubuntu ctest, TSan, Windows MSYS2) + GO.

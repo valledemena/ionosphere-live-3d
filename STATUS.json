@@ -274,6 +274,57 @@
       "title": "docs/INDEX.md",
       "state": "merged",
       "pr": 137
+    },
+    {
+      "id": "ES3D-VAO",
+      "title": "Fix VAO de Es 3D (atributos fuera del VAO)",
+      "state": "merged",
+      "pr": 154
+    },
+    {
+      "id": "PROBES-VAO",
+      "title": "Fix VAO de marcadores de sondas",
+      "state": "merged",
+      "pr": 155
+    },
+    {
+      "id": "LOG-HYGIENE",
+      "title": "tecDepthSlots no-op + throttle [Wind] L1",
+      "state": "merged",
+      "pr": 156
+    },
+    {
+      "id": "TOUR-V2",
+      "title": "Tour guiado v2 (paradas, camara, explode, reset, auroras, arcoiris HF)",
+      "state": "merged",
+      "pr": 162,
+      "note": "#149 v2, #150 propagacion de capas, #151 orden/reset, #152 lista completa, #157 reorden/overview, #162 auroras/explode/arcoiris"
+    },
+    {
+      "id": "MOON",
+      "title": "Luna texturizada y sombreada 3D",
+      "state": "merged",
+      "pr": 160,
+      "note": "#158 textura LRO (NASA, dominio publico) + luz; #160 48x24 + limbo"
+    },
+    {
+      "id": "HF-CIRCUIT",
+      "title": "Circuito HF: colores de modelo en tour y relleno declarado",
+      "state": "merged",
+      "pr": 159,
+      "note": "#158 colores en tour; #159 mediana global en huecos de rejilla"
+    },
+    {
+      "id": "STARS-PHYSKY",
+      "title": "Estrellas de fondo real y physical sky perceptible",
+      "state": "merged",
+      "pr": 162
+    },
+    {
+      "id": "UX-BATCH",
+      "title": "Zoom general, arrastre E-O invertido, TAA reset, opacidad heliosfera, TF river",
+      "state": "merged",
+      "pr": 161
     }
   ]
 }
