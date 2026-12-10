@@ -121,15 +121,17 @@ void HeliosphereProbes::setProbeStates(bool v1, bool v2) {
         kProbe1Re, 0.0f, 0.0f, 0.35f, 0.85f, 1.00f,
         0.0f, 0.0f, kProbe2Re, 1.00f, 0.72f, 0.30f
     };
+    // Mismo patron que el fix de Es: el VAO debe estar enlazado ANTES de
+    // configurar los atributos (con GL_ARRAY_BUFFER=0 no valen en core).
+    glBindVertexArray(probeVao_);
     glBindBuffer(GL_ARRAY_BUFFER, probeVbo_);
     glBufferData(GL_ARRAY_BUFFER, sizeof(data), data, GL_STATIC_DRAW);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindVertexArray(probeVao_);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
     glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 void HeliosphereProbes::setMoonTime(float seconds) { moonAngle_ = seconds * kMoonOmega; }
