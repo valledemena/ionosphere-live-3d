@@ -1,6 +1,56 @@
 // IMP-4b: ciclo de vida GL/ventana de App (init/shutdown), extraido de App.cpp.
 #include "AppImpl.h"
 
+// Aplica los flags de settings a las capas (visibilidad, opacidad, modos).
+// Idempotente: lo usan el arranque tras loadSettings y el tour v2 al entrar
+// en cada parada (los flags cambian sin pasar por la UI).
+void App::syncLayerFlags() {
+    impl->tecLayer.setVisible(impl->tecVisible);
+    impl->tecLayer.setOpacity(impl->tecOpacity);
+    applyAltitudes();
+    impl->shellLayer.setOpacity(impl->shellOpacity);
+    {
+        static const char* autoCM[4] = { "viridis", "inferno", "plasma", "turbo" };
+        impl->shellLayer.setColormap(autoCM[impl->shellColormap & 3]);
+    }    impl->ionosondeLayer.setVisible(impl->giroStationsVisible);
+    impl->ionosondeLayer.setMode(impl->giroMode);
+    impl->ionosondeLayer.setPointSize(impl->giroPointSize);
+    impl->solarWindLayer.setVisible(impl->swArrowsVisible);
+    impl->solarWindLayer.setArrowScale(impl->swArrowScale);
+    impl->faradayLayer.setVisible(impl->faradayVisible);
+    impl->faradayLayer.setScale(impl->faradayScale);
+    impl->auroraLayer.setVisible(impl->auroraVisible);
+    impl->auroraCurtains.setVisible(impl->auroraCurtainsEnabled);
+    impl->auroraLayer.setOpacity(impl->aurOpacity);
+    impl->volumeLayer.setVisible(impl->volumeVisible);
+    impl->volumeLayer.setOpacityScale(impl->volumeOpacity);
+    impl->volumeLayer.setColorMode(impl->volumeMode);
+    impl->volumeLayer.setIsoBands(impl->isoBands);
+    impl->volumeLayer.setExplode(impl->explodeFactor);
+    impl->refShells.setExplode(impl->explodeFactor);
+    impl->peakShell.setVisible(impl->peakShellVisible);
+    impl->tecColShell.setVisible(impl->tecColVisible);
+    impl->sliceLayer.setVisible(impl->sliceOn);
+    impl->refShells.setVisible(impl->refShellsVisible);
+    impl->geospace.setDstRingVisible(impl->dstRingVisible);
+    impl->geospace.setElectrojetVisible(impl->electrojetVisible);
+    impl->geospace.setGreylineVisible(impl->greylineVisible);
+    impl->magnetosphere.setVisible(impl->magnetosphereVisible);
+    impl->swRiver.setVisible(impl->swRiverVisible);
+    impl->vanAllen.setVisible(impl->vanAllenVisible);
+    impl->westFord.setVisible(impl->westFordVisible);
+    impl->wsprArcs.setVisible(impl->wsprVisible);
+    impl->cme.setVisible(impl->cmeVisible);
+    impl->whistlers.setVisible(impl->whistlerVisible);
+    impl->satLayer.setVisible(impl->satVisible);
+    applyColorLayer();
+    applyRelief();
+    applyAltitudes();
+    impl->volumeLayer.setExplode(impl->explodeFactor);
+    impl->refShells.setExplode(impl->explodeFactor);
+
+}
+
 bool App::init(int width, int height, const char* title) {
     // PRIMERA instrucction del arranque (cache configurable, Paths.h): los
     // adaptadores restauran ficheros de cache en sus init() y mas abajo se
@@ -1112,50 +1162,7 @@ void main() {
     // init de FBOs): un recreate unico si difiere del usado arriba.
     if (impl->msaaSamples != msaaUsedAtInit)
         recreateRenderTargets(winW, winH);
-    impl->tecLayer.setVisible(impl->tecVisible);
-    impl->tecLayer.setOpacity(impl->tecOpacity);
-    applyAltitudes();
-    impl->shellLayer.setOpacity(impl->shellOpacity);
-    {
-        static const char* autoCM[4] = { "viridis", "inferno", "plasma", "turbo" };
-        impl->shellLayer.setColormap(autoCM[impl->shellColormap & 3]);
-    }    impl->ionosondeLayer.setVisible(impl->giroStationsVisible);
-    impl->ionosondeLayer.setMode(impl->giroMode);
-    impl->ionosondeLayer.setPointSize(impl->giroPointSize);
-    impl->solarWindLayer.setVisible(impl->swArrowsVisible);
-    impl->solarWindLayer.setArrowScale(impl->swArrowScale);
-    impl->faradayLayer.setVisible(impl->faradayVisible);
-    impl->faradayLayer.setScale(impl->faradayScale);
-    impl->auroraLayer.setVisible(impl->auroraVisible);
-    impl->auroraCurtains.setVisible(impl->auroraCurtainsEnabled);
-    impl->auroraLayer.setOpacity(impl->aurOpacity);
-    impl->volumeLayer.setVisible(impl->volumeVisible);
-    impl->volumeLayer.setOpacityScale(impl->volumeOpacity);
-    impl->volumeLayer.setColorMode(impl->volumeMode);
-    impl->volumeLayer.setIsoBands(impl->isoBands);
-    impl->volumeLayer.setExplode(impl->explodeFactor);
-    impl->refShells.setExplode(impl->explodeFactor);
-    impl->peakShell.setVisible(impl->peakShellVisible);
-    impl->tecColShell.setVisible(impl->tecColVisible);
-    impl->sliceLayer.setVisible(impl->sliceOn);
-    impl->refShells.setVisible(impl->refShellsVisible);
-    impl->geospace.setDstRingVisible(impl->dstRingVisible);
-    impl->geospace.setElectrojetVisible(impl->electrojetVisible);
-    impl->geospace.setGreylineVisible(impl->greylineVisible);
-    impl->magnetosphere.setVisible(impl->magnetosphereVisible);
-    impl->swRiver.setVisible(impl->swRiverVisible);
-    impl->vanAllen.setVisible(impl->vanAllenVisible);
-    impl->westFord.setVisible(impl->westFordVisible);
-    impl->wsprArcs.setVisible(impl->wsprVisible);
-    impl->cme.setVisible(impl->cmeVisible);
-    impl->whistlers.setVisible(impl->whistlerVisible);
-    impl->satLayer.setVisible(impl->satVisible);
-    applyColorLayer();
-    applyRelief();
-    applyAltitudes();
-    impl->volumeLayer.setExplode(impl->explodeFactor);
-    impl->refShells.setExplode(impl->explodeFactor);
-
+    syncLayerFlags();
     printf("[OK] All initialized\n");
     return true;
 }

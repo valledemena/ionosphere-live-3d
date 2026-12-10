@@ -183,7 +183,12 @@ void App::processInput() {
                     }
                 }
                 if (!one.empty()) lines.push_back(one);
-                if (!lines.empty()) applySettingsLines(lines);
+                if (!lines.empty()) {
+                    applySettingsLines(lines);
+                    // Los flags cambian fuera de la UI: propagarlos a las
+                    // capas (la UI solo llama a los setters al hacer click).
+                    syncLayerFlags();
+                }
                 if (s.replay) impl->replayMode = true;
             }
             impl->camera.rotateX = st.rx;

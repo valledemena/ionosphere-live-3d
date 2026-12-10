@@ -40,6 +40,7 @@ private:
     void saveSettings();      // GUI -> settings.cfg (working dir)
     std::string serializeSettings();  // E3: estado GUI -> texto (sin escribir)
     void applySettingsLines(const std::vector<std::string>& lines);  // tour v2: settings en memoria
+    void syncLayerFlags();  // flags -> capas (arranque y tour v2)
     void loadSettings();      // settings.cfg -> GUI (si existe)
     // Raiz del cache de datos (Paths.h) desde settings.cfg: la clave
     // "cacheDir <ruta>" (con espacios) DEBE aplicarse como PRIMERA instruccion
