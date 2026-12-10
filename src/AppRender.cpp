@@ -7,12 +7,17 @@ void App::render() {
     glClearColor(0.01f, 0.01f, 0.02f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+    // P0-2: el far plane fijo (100) clipea toda la escena al alejar en vista
+    // heliosfera (zoom permitido hasta 200 R_E). Escala con el modo; el near
+    // se relaja proporcionalmente para conservar la relacion de profundidad.
+    const float farP = impl->heliosphereView ? 400.0f : 100.0f;
+    const float nearP = impl->heliosphereView ? 0.4f : 0.1f;
     glm::mat4 view = impl->camera.getViewMatrix();
     glm::mat4 proj = glm::perspective(
         glm::radians(impl->camera.fov),
         impl->camera.aspect,
-        impl->camera.nearP,
-        impl->camera.farP
+        nearP,
+        farP
     );
 
     // Stars (first, behind everything)
