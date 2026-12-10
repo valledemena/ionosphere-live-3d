@@ -155,6 +155,7 @@ std::string App::serializeSettings() {
     emit("voyWinY %g\n", (double)impl->voyagerGeom.y);
     emit("voyWinW %g\n", (double)impl->voyagerGeom.w);
     emit("voyWinH %g\n", (double)impl->voyagerGeom.h);
+    emit("tourSpanish %d\n", impl->tourSpanish ? 1 : 0);   // idioma del overlay del tour
     emit("tecCacheEnabled %d\n", impl->tecCacheEnabled ? 1 : 0);   // M10
     emit("tecCacheMaxAgeH %g\n", (double)impl->tecCacheMaxAgeH);   // M10
     emit("tecDepthSlots %d\n", glotbf::kDepth72h);   // DW.17: siempre maximo
@@ -371,6 +372,7 @@ void App::applySettingsLines(const std::vector<std::string>& cfgLines) {
     else if (k == "voyWinY") impl->voyagerGeom.y = glm::clamp((float)v, 0.0f, 2160.0f);
     else if (k == "voyWinW") impl->voyagerGeom.w = glm::clamp((float)v, 380.0f, 1400.0f);
     else if (k == "voyWinH") impl->voyagerGeom.h = glm::clamp((float)v, 220.0f, 1000.0f);
+        else if (k == "tourSpanish") impl->tourSpanish = clB(v);
         else if (k == "tecCacheEnabled") impl->tecCacheEnabled = clB(v);   // M10
         else if (k == "tecCacheMaxAgeH") impl->tecCacheMaxAgeH = glm::clamp((double)v, 1.0, 168.0);   // M10
         // DW.17: se ignora tecDepthSlots de settings antiguos (siempre 432).

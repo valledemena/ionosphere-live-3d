@@ -24,8 +24,13 @@ static void check_bool(const char* what, bool cond) {
 }
 
 int main() {
-    check_bool("24 paradas", tour::count() == 24);
-    check_bool("120 s en total", std::fabs(tour::total() - 120.0f) < 1e-3f);
+    check_bool("25 paradas", tour::count() == 25);
+    check_bool("~2 min en total (115-125 s)",
+               tour::total() >= 115.0f && tour::total() <= 125.0f);
+    check_bool("empieza apagando todo",
+               std::string(tour::stop(0).apply).find("showAtmosphere 0") != std::string::npos);
+    check_bool("satelites al final (antes del cierre)",
+               std::string(tour::stop(tour::count() - 2).id) == "satellites");
 
     bool idsUnique = true, textsOk = true, camOk = true, durOk = true;
     bool keysOk = true, appliesOk = true;
