@@ -130,6 +130,9 @@ void App::processInput() {
             impl->tourT = 0.0f;
             impl->tourStop = -1;
             impl->tourPaused = false;
+            // Punto de partida limpio: TODO apagado antes de la primera parada.
+            applySettingsLines(tour::splitLines(tour::initialReset()));
+            syncLayerFlags();
             snprintf(impl->hintMsg, sizeof(impl->hintMsg),
                      "TOUR ON - T/click exit, Space pause, arrows prev/next");
             impl->cineHintUntil = (float)glfwGetTime() + 4.0f;
@@ -172,17 +175,7 @@ void App::processInput() {
                 impl->tourStop = st.index;
                 impl->tourCaptured = false;
                 const tour::Stop& s = tour::stop(st.index);
-                std::vector<std::string> lines;
-                std::string one;
-                for (const char* c = s.apply; c && *c; ++c) {
-                    if (*c == '\n') {
-                        if (!one.empty()) lines.push_back(one);
-                        one.clear();
-                    } else {
-                        one.push_back(*c);
-                    }
-                }
-                if (!one.empty()) lines.push_back(one);
+                const std::vector<std::string> lines = tour::splitLines(s.apply);
                 if (!lines.empty()) {
                     applySettingsLines(lines);
                     // Los flags cambian fuera de la UI: propagarlos a las

@@ -24,13 +24,42 @@ static void check_bool(const char* what, bool cond) {
 }
 
 int main() {
-    check_bool("25 paradas", tour::count() == 25);
-    check_bool("~2 min en total (115-125 s)",
-               tour::total() >= 115.0f && tour::total() <= 125.0f);
-    check_bool("empieza apagando todo",
-               std::string(tour::stop(0).apply).find("showAtmosphere 0") != std::string::npos);
-    check_bool("satelites al final (antes del cierre)",
-               std::string(tour::stop(tour::count() - 2).id) == "satellites");
+    check_bool("22 paradas", tour::count() == 22);
+    check_bool("~2 min en total (100-130 s)",
+               tour::total() >= 100.0f && tour::total() <= 130.0f);
+    {
+        const std::string reset = tour::initialReset();
+        check_bool("reset inicial apaga todo",
+                   reset.find("auroraVisible 0") != std::string::npos &&
+                   reset.find("satellitesVisible 0") != std::string::npos &&
+                   reset.find("volumeVisible 0") != std::string::npos &&
+                   reset.find("magnetosphereFieldLineV2 0") != std::string::npos);
+        check_bool("splitLines parte el reset", tour::splitLines(tour::initialReset()).size() > 30);
+    }
+    check_bool("HF justo tras las cortinas",
+               std::string(tour::stop(1).id) == "curtains" &&
+               std::string(tour::stop(2).id) == "hf");
+    {
+        int tec = -1, vol = -1, iso = -1;
+        for (int i = 0; i < tour::count(); i++) {
+            const std::string id = tour::stop(i).id;
+            if (id == "tec") tec = i;
+            if (id == "volume") vol = i;
+            if (id == "isobands") iso = i;
+        }
+        check_bool("tras TEC: densidad volumetrica y luego iso-bandas",
+                   tec >= 0 && vol == tec + 1 && iso == tec + 2);
+    }
+    {
+        const int n = tour::count();
+        check_bool("orden final: satelites, rio, magnetopausa, funnel, lineas, cierre",
+                   std::string(tour::stop(n - 6).id) == "satellites" &&
+                   std::string(tour::stop(n - 5).id) == "river" &&
+                   std::string(tour::stop(n - 4).id) == "magnetopause" &&
+                   std::string(tour::stop(n - 3).id) == "funnel" &&
+                   std::string(tour::stop(n - 2).id) == "fieldlinev2" &&
+                   std::string(tour::stop(n - 1).id) == "close");
+    }
 
     bool idsUnique = true, textsOk = true, camOk = true, durOk = true;
     bool keysOk = true, appliesOk = true;

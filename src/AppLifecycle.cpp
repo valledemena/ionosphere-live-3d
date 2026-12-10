@@ -9,6 +9,7 @@ void App::syncLayerFlags() {
     impl->tecLayer.setOpacity(impl->tecOpacity);
     applyAltitudes();
     impl->shellLayer.setOpacity(impl->shellOpacity);
+    impl->shellLayer.setVisible(impl->outerShell);
     {
         static const char* autoCM[4] = { "viridis", "inferno", "plasma", "turbo" };
         impl->shellLayer.setColormap(autoCM[impl->shellColormap & 3]);
