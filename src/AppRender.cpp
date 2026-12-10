@@ -2319,6 +2319,9 @@ void App::render() {
                 ImGui::Text("D %.0f km   %d hop(s)", hfR.distKm, hfR.nHops);
                 ImGui::Text("h' %.0f km   elev %.1f deg", hfR.hVirtualKm, hfR.elevDeg);
                 ImGui::Text("MUF %.1f   FOT %.1f   LUF %.1f MHz", hfR.mufMHz, hfR.fotMHz, hfR.lufMHz);
+                if (hfR.hopsModel > 0)
+                    ImGui::TextDisabled("%d/%d hops use the global median (model)",
+                                        hfR.hopsModel, hfR.nHops);
                 // Matriz de bandas (plan 11.4, literales: 160..10 m).
                 static const char* hfBands[10] = { "160 m", "80 m", "60 m", "40 m", "30 m",
                                                    "20 m", "17 m", "15 m", "12 m", "10 m" };

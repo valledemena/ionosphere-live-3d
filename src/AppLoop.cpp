@@ -803,6 +803,18 @@ void App::update(float dt) {
             hfIn.heightExag = impl->explodeFactor;   // M9: el arco acompana la altura visual (Ionosphere/Explode)
             hfIn.apexOffsetKm = impl->altKm - 300.0f;   // M9fix: apice = (h' + altKm-300)·exag — sigue al slider de capa (default 300 = M9 byte-exacto)
             hfIn.gridStamp = impl->hfGridStamp;
+            // M-12b: relleno declarado para huecos de rejilla (oceano/sin
+            // estaciones): mediana global de las muestras del cursor.
+            {
+                std::vector<float> vf, vh;
+                for (const auto& hs : gsAct) {
+                    if (!hs.valid) continue;
+                    if (hs.foF2 > 0.0f) vf.push_back(hs.foF2);
+                    if (hs.hmF2 > 0.0f) vh.push_back(hs.hmF2);
+                }
+                if (!vf.empty()) hfIn.fallbackFoF2MHz = RadioPropagationAdapter::medianOf(vf);
+                if (!vh.empty()) hfIn.fallbackHmF2Km = RadioPropagationAdapter::medianOf(vh);
+            }
             if (impl->hfFoF2Grid.valid && !impl->hfFoF2Grid.values.empty())
                 hfIn.foF2Grid = impl->hfFoF2Grid.values.data();
             if (impl->hfHmF2Grid.valid && !impl->hfHmF2Grid.values.empty())
