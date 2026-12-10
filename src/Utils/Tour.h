@@ -32,6 +32,7 @@ struct Stop {
     const char* apply;   // lineas settings.cfg separadas por '\n' ("" = nada)
     bool replay;         // activa replay temporal
     bool capture;        // captura PNG de evidencia
+    int explodeMode = 0; // 0=nada, 1=rampa 1..5, 2=oscila 1..5 y acaba en 5
 };
 
 // Apagado de todas las capas del recorrido (inicio y cierre).
@@ -68,10 +69,10 @@ inline std::vector<std::string> splitLines(const char* text) {
     return out;
 }
 
-inline int count() { return 22; }
+inline int count() { return 23; }
 
 inline const Stop& stop(int i) {
-    static const Stop k[22] = {
+    static const Stop k[23] = {
         // 0. Aurora: arranca aqui (atmosfera/terminador/estrellas/greyline ya
         //    encendidos como contexto barato).
         {"aurora", "Ovalo auroral",
@@ -94,13 +95,15 @@ inline const Stop& stop(int i) {
          "HF path",
          "Ruta de propagacion HF multi-salto (MUF/LUF reales) y capa D.",
          "Multi-hop HF propagation path (real MUF/LUF) and D layer.",
-         5.0f, 0.20f, 0.6f, 5.0f, "hfTraceVisible 1\ndLayerEnabled 1", false, true},
+         5.0f, 0.20f, 0.6f, 5.0f,
+         "hfTraceVisible 1\ndLayerEnabled 1\nhfTx EB040\nhfRx CB53N",
+         false, true, 1},
         // 3. Concha TEC.
         {"tec", "Concha TEC",
          "TEC shell",
          "Contenido total de electrones (GloTEC real) sobre el globo.",
          "Total electron content (real GloTEC) over the globe.",
-         5.0f, 0.30f, 0.9f, 4.5f, "tecVisible 1", false, true},
+         5.0f, 0.30f, 0.9f, 4.5f, "tecVisible 1", false, true, 2},
         // 4. Densidad volumetrica.
         {"volume", "Densidad volumetrica",
          "Volumetric density",
@@ -118,13 +121,14 @@ inline const Stop& stop(int i) {
          "TEC column and slice",
          "Columna y corte vertical del mismo dato, para leer alturas.",
          "Column and vertical slice of the same data, to read altitudes.",
-         5.0f, 0.20f, 1.8f, 3.0f, "tecColVisible 1\nsliceOn 1", false, true},
+         5.0f, 0.05f, 1.8f, 1.9f, "tecColVisible 1\nsliceOn 1", false, true},
         // 7. GIRO.
         {"giro", "Ionosondas GIRO",
          "GIRO ionosondes",
          "Estaciones reales que alimentan los modelos foF2/hmF2.",
          "Real stations feeding the foF2/hmF2 models.",
-         5.0f, 0.20f, 2.1f, 3.5f, "giroStationsVisible 1", false, true},
+         5.0f, 0.55f, -0.35f, 2.6f,
+         "giroStationsVisible 1\ngiroPointSize 30", false, true},
         // 8. Anomalia ecuatorial.
         {"equatorial", "Anomalia ecuatorial",
          "Equatorial anomaly",
@@ -132,17 +136,17 @@ inline const Stop& stop(int i) {
          "Two density crests at +-15 degrees of the magnetic equator.",
          5.0f, 0.00f, 2.4f, 2.4f, "tecVisible 1", false, true},
         // 9. Van Allen.
-        {"vanallen", "Cinturones de Van Allen",
-         "Van Allen belts",
-         "Estructura dipolar ilustrativa de los cinturones.",
-         "Illustrative dipolar structure of the belts.",
-         5.0f, 0.40f, 2.7f, 8.0f, "vanAllenVisible 1", false, true},
-        // 10. Rejillas de referencia.
         {"refshells", "Rejillas de referencia",
          "Reference shells",
          "Cascaras de referencia para situar alturas.",
          "Reference shells to place altitudes.",
          5.0f, 0.30f, 3.0f, 8.0f, "refShellsVisible 1", false, true},
+        // 10. Rejillas de referencia.
+        {"vanallen", "Cinturones de Van Allen",
+         "Van Allen belts",
+         "Estructura dipolar ilustrativa de los cinturones.",
+         "Illustrative dipolar structure of the belts.",
+         5.0f, 0.40f, 2.7f, 8.0f, "vanAllenVisible 1", false, true},
         // 11. Anillo Dst y electrojet.
         {"stormring", "Anillo Dst y electrojet",
          "Dst ring and electrojet",
@@ -160,7 +164,8 @@ inline const Stop& stop(int i) {
          "Sun and Moon",
          "Textura solar real y cruce de la Luna sobre el disco.",
          "Real solar texture and Moon crossing the disc.",
-         5.0f, 0.10f, 3.9f, 3.5f, "sunVisible 1\nmoonCrossingEnabled 1", false, true},
+         5.0f, 0.10f, 3.9f, 3.5f,
+         "sunVisible 1\nmoonCrossingEnabled 1\nsunProduct 1", false, true},
         // 14. Plasma y sondas (heliosfera, camara muy alejada).
         {"heliosphere", "Plasma y sondas",
          "Plasma and probes",
@@ -207,14 +212,21 @@ inline const Stop& stop(int i) {
          "Dipole + B_eff model; closed orange, separatrix cyan.",
          6.0f, 0.30f, 1.2f, 16.0f,
          "magnetosphereFieldLineV2 1\nthickFieldLines 1", false, true},
-        // 21. Cierre.
+        // 21. Vista global: gira y se aleja para ver el conjunto.
+        {"overview", "Vista global",
+         "Global view",
+         "La camara gira y se aleja para observar todo el conjunto.",
+         "The camera turns and pulls back to see the whole picture.",
+         6.0f, 0.60f, 3.0f, 38.0f,
+         "magnetosphereFieldLineV2 1\nthickFieldLines 1", false, true},
+        // 22. Cierre.
         {"close", "Fin del recorrido",
          "End of the tour",
          "Se apagan las capas del tour. La camara queda a tu disposicion.",
          "Tour layers are switched off. The camera is yours.",
          4.0f, 0.25f, 1.6f, 3.2f, TOUR_ALL_OFF, false, true},
     };
-    return k[i < 0 ? 0 : (i >= 22 ? 21 : i)];
+    return k[i < 0 ? 0 : (i >= 23 ? 22 : i)];
 }
 
 inline float total() {

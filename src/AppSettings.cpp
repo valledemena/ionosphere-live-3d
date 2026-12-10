@@ -123,13 +123,16 @@ std::string App::serializeSettings() {
     emit("camRY %g\n", (double)impl->camera.rotateY);
     emit("camDist %g\n", (double)impl->camera.distance);
     emit("pinned %s\n", impl->pinnedCode.empty() ? "-" : impl->pinnedCode.c_str());
+    emit("hfTx %s\n", impl->hfTxCode.empty() ? "-" : impl->hfTxCode.c_str());
+    emit("hfRx %s\n", impl->hfRxCode.empty() ? "-" : impl->hfRxCode.c_str());
     // Cache configurable: persistir SOLO si difiere del defecto ("cache");
     // guardar siempre congelaria el defecto en los cfg existentes si cambiara.
     if (paths::cacheRootString() != "cache")
         emit("cacheDir %s\n", paths::cacheRootString().c_str());
     emit("hfTraceVisible %d\n", impl->hfTraceVisible ? 1 : 0);   // M8 (plan 11.4)
     emit("hfFreqMHz %g\n", (double)impl->hfFreqMHz);
-    emit("sunVisible %d\n", impl->sunVisible ? 1 : 0);   // M11
+    emit("sunVisible %d\n", impl->sunVisible ? 1 : 0);
+    emit("sunProduct %d\n", impl->sunProduct);   // M11
     emit("sunProduct %d\n", impl->sunProduct);   // M11
     emit("sunWinX %g\n", (double)impl->sunGeom.x);   // M11
     emit("sunWinY %g\n", (double)impl->sunGeom.y);   // M11
@@ -194,6 +197,15 @@ void App::applySettingsLines(const std::vector<std::string>& cfgLines) {
         const std::string& line = cfgLines[li];
         if (sscanf(line.c_str(), "pinned %63s", key) == 1) {
             if (std::string(key) != "-") impl->pinnedCode = key;
+            continue;
+        }
+        char hbuf[16];
+        if (sscanf(line.c_str(), "hfTx %15s", hbuf) == 1) {
+            impl->hfTxCode = (std::string(hbuf) == "-") ? std::string() : hbuf;
+            continue;
+        }
+        if (sscanf(line.c_str(), "hfRx %15s", hbuf) == 1) {
+            impl->hfRxCode = (std::string(hbuf) == "-") ? std::string() : hbuf;
             continue;
         }
         // C2b: valor de TEXTO (lista de grupos), no numerico. setGroups
@@ -346,7 +358,8 @@ void App::applySettingsLines(const std::vector<std::string>& cfgLines) {
         else if (k == "moonCrossingEnabled") impl->moonCrossingEnabled = clB(v);
         else if (k == "es3dEnabled") impl->es3dEnabled = clB(v);
         else if (k == "tecVisible") impl->tecVisible = clB(v);
-        else if (k == "sunVisible") impl->sunVisible = clB(v);   // M11
+        else if (k == "sunVisible") impl->sunVisible = clB(v);
+        else if (k == "sunProduct") impl->sunProduct = glm::clamp((int)v, 0, 1);   // M11
         else if (k == "sunProduct") impl->sunProduct = glm::clamp((int)v, 0, 1);   // M11
         else if (k == "sunWinX") impl->sunGeom.x = glm::clamp((float)v, -100.0f, 3840.0f);   // M11
         else if (k == "sunWinY") impl->sunGeom.y = glm::clamp((float)v, 0.0f, 2160.0f);   // M11

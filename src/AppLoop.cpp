@@ -188,8 +188,24 @@ void App::processInput() {
             impl->camera.rotateY = st.ry;
             impl->camera.distance = st.dist;
 
-            // Captura de evidencia al final de la parada (pose alcanzada).
             const tour::Stop& cs = tour::stop(st.index);
+            // Animacion declarada de explode (solo paradas que la piden):
+            // demuestra que la vista es exploded sin cambiar el estado final.
+            if (cs.explodeMode != 0) {
+                const float u = (cs.dur > 0.0f) ? (st.localT / cs.dur) : 1.0f;
+                float e = 1.0f;
+                if (cs.explodeMode == 1) {
+                    e = 1.0f + 4.0f * u;   // rampa 1 -> 5
+                } else {
+                    // oscila 5-1-5-1-5 y acaba en 5 (u=1 -> sin=0)
+                    e = 5.0f - 4.0f * std::fabs(std::sin(u * 3.14159265f * 2.0f));
+                }
+                impl->explodeFactor = e;
+                impl->volumeLayer.setExplode(e);
+                impl->refShells.setExplode(e);
+            }
+
+            // Captura de evidencia al final de la parada (pose alcanzada).
             if (cs.capture && !impl->tourCaptured && st.localT >= cs.dur - 0.2f) {
                 impl->tourCaptured = true;
                 impl->captureRequested = true;

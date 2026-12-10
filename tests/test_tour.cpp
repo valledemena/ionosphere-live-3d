@@ -15,6 +15,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <string>
 
 static int g_ok = 0, g_fail = 0;
@@ -24,7 +25,7 @@ static void check_bool(const char* what, bool cond) {
 }
 
 int main() {
-    check_bool("22 paradas", tour::count() == 22);
+    check_bool("23 paradas", tour::count() == 23);
     check_bool("~2 min en total (100-130 s)",
                tour::total() >= 100.0f && tour::total() <= 130.0f);
     {
@@ -40,6 +41,15 @@ int main() {
                std::string(tour::stop(1).id) == "curtains" &&
                std::string(tour::stop(2).id) == "hf");
     {
+        int rf = -1, va = -1;
+        for (int i = 0; i < tour::count(); i++) {
+            const std::string id = tour::stop(i).id;
+            if (id == "refshells") rf = i;
+            if (id == "vanallen") va = i;
+        }
+        check_bool("rejillas antes que Van Allen", rf >= 0 && va == rf + 1);
+    }
+    {
         int tec = -1, vol = -1, iso = -1;
         for (int i = 0; i < tour::count(); i++) {
             const std::string id = tour::stop(i).id;
@@ -52,12 +62,13 @@ int main() {
     }
     {
         const int n = tour::count();
-        check_bool("orden final: satelites, rio, magnetopausa, funnel, lineas, cierre",
-                   std::string(tour::stop(n - 6).id) == "satellites" &&
-                   std::string(tour::stop(n - 5).id) == "river" &&
-                   std::string(tour::stop(n - 4).id) == "magnetopause" &&
-                   std::string(tour::stop(n - 3).id) == "funnel" &&
-                   std::string(tour::stop(n - 2).id) == "fieldlinev2" &&
+        check_bool("orden final: satelites, rio, magnetopausa, funnel, lineas, vista global, cierre",
+                   std::string(tour::stop(n - 7).id) == "satellites" &&
+                   std::string(tour::stop(n - 6).id) == "river" &&
+                   std::string(tour::stop(n - 5).id) == "magnetopause" &&
+                   std::string(tour::stop(n - 4).id) == "funnel" &&
+                   std::string(tour::stop(n - 3).id) == "fieldlinev2" &&
+                   std::string(tour::stop(n - 2).id) == "overview" &&
                    std::string(tour::stop(n - 1).id) == "close");
     }
 
@@ -83,16 +94,17 @@ int main() {
         bool any = s.replay;
         std::string line;
         const std::string apply = s.apply ? s.apply : "";
+        // Claves de TEXTO declaradas (se aplican antes de la cadena numerica).
+        const std::set<std::string> kTextKeys = {"hfTx", "hfRx"};
         auto flush = [&]() {
             if (line.empty()) return;
             any = true;
             const std::size_t sp = line.find(' ');
-            if (sp == std::string::npos) {
+            const std::string key = (sp == std::string::npos) ? line : line.substr(0, sp);
+            if (sp == std::string::npos ||
+                (kTextKeys.count(key) == 0 && schemastg::find(key) == nullptr)) {
                 keysOk = false;
-                badKey = line;
-            } else if (schemastg::find(line.substr(0, sp)) == nullptr) {
-                keysOk = false;
-                badKey = line.substr(0, sp);
+                badKey = key;
             }
             line.clear();
         };
