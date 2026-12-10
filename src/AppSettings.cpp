@@ -132,7 +132,8 @@ std::string App::serializeSettings() {
     emit("hfTraceVisible %d\n", impl->hfTraceVisible ? 1 : 0);   // M8 (plan 11.4)
     emit("hfFreqMHz %g\n", (double)impl->hfFreqMHz);
     emit("sunVisible %d\n", impl->sunVisible ? 1 : 0);
-    emit("sunProduct %d\n", impl->sunProduct);   // M11
+    emit("sunProduct %d\n", impl->sunProduct);
+    emit("helioOpacity %g\n", (double)impl->helioOpacity);   // M11
     emit("sunProduct %d\n", impl->sunProduct);   // M11
     emit("sunWinX %g\n", (double)impl->sunGeom.x);   // M11
     emit("sunWinY %g\n", (double)impl->sunGeom.y);   // M11
@@ -359,7 +360,8 @@ void App::applySettingsLines(const std::vector<std::string>& cfgLines) {
         else if (k == "es3dEnabled") impl->es3dEnabled = clB(v);
         else if (k == "tecVisible") impl->tecVisible = clB(v);
         else if (k == "sunVisible") impl->sunVisible = clB(v);
-        else if (k == "sunProduct") impl->sunProduct = glm::clamp((int)v, 0, 1);   // M11
+        else if (k == "sunProduct") impl->sunProduct = glm::clamp((int)v, 0, 1);
+        else if (k == "helioOpacity") impl->helioOpacity = glm::clamp((float)v, 0.0f, 4.0f);   // M11
         else if (k == "sunProduct") impl->sunProduct = glm::clamp((int)v, 0, 1);   // M11
         else if (k == "sunWinX") impl->sunGeom.x = glm::clamp((float)v, -100.0f, 3840.0f);   // M11
         else if (k == "sunWinY") impl->sunGeom.y = glm::clamp((float)v, 0.0f, 2160.0f);   // M11

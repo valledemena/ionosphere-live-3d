@@ -36,10 +36,11 @@ void main() {
 static const char* helioFragSrc = R"(
 #version 400 core
 in float vR;
+uniform float u_opacity;
 out vec4 fragColor;
 void main() {
     vec3 c = mix(vec3(0.20, 0.70, 1.00), vec3(0.75, 0.35, 1.00), clamp(vR, 0.0, 1.0));
-    fragColor = vec4(c, 0.22 * (1.0 - 0.6 * clamp(vR, 0.0, 1.0)));
+    fragColor = vec4(c, 0.22 * (1.0 - 0.6 * clamp(vR, 0.0, 1.0)) * u_opacity);
 }
 )";
 
@@ -115,6 +116,7 @@ void HeliosphereView::render(const glm::mat4& view, const glm::mat4& projection)
     glUniformMatrix4fv(glGetUniformLocation(shader_, "u_view"), 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(glGetUniformLocation(shader_, "u_projection"), 1, GL_FALSE, glm::value_ptr(projection));
     glUniformMatrix3fv(glGetUniformLocation(shader_, "u_rot"), 1, GL_FALSE, glm::value_ptr(rot_));
+    glUniform1f(glGetUniformLocation(shader_, "u_opacity"), opacity_);
     glBindVertexArray(vao_);
     glDrawArrays(GL_LINES, 0, vertexCount_);
     glBindVertexArray(0);

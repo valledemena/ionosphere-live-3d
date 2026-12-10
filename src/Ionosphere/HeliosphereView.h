@@ -16,6 +16,7 @@ public:
 
     void init();
     void setSunDirection(const glm::vec3& sunWorld);
+    void setOpacity(float o) { opacity_ = o; }   // multiplicador visual (1 = nominal)
     void render(const glm::mat4& view, const glm::mat4& projection);
     void destroy();
 
@@ -28,4 +29,5 @@ private:
     GLuint vao_ = 0, vbo_ = 0, shader_ = 0;
     int vertexCount_ = 0;
     glm::mat3 rot_ = glm::mat3(1.0f);
+    float opacity_ = 1.0f;
 };

@@ -336,6 +336,7 @@ struct App::Impl {
     bool toiEnabled = false;
     HeliosphereView helio;             // DW.33 V11a: flag OFF por defecto
     bool heliosphereView = false;
+    float helioOpacity = 1.0f;   // multiplicador visual de la espiral (0..4)
     HeliosphereProbes helioProbes;     // DW.34 V11b: flags OFF por defecto
     bool probeMarkersEnabled = false;
     bool moonCrossingEnabled = false;

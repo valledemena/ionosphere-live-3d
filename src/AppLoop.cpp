@@ -233,7 +233,9 @@ void App::processInput() {
     if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS && !io.WantCaptureMouse) {
         float dx = (float)(xpos - lastMouseX);
         float dy = (float)(ypos - lastMouseY);
-        impl->camera.rotateY += dx * 0.005f;
+        // Este-oeste invertido (pedido del usuario): arrastrar a la derecha
+        // gira el globo a la izquierda, como "agarrandolo". Norte-sur igual.
+        impl->camera.rotateY -= dx * 0.005f;
         impl->camera.rotateX += dy * 0.005f;
         impl->camera.rotateX = glm::clamp(impl->camera.rotateX, -1.5f, 1.5f);
     }

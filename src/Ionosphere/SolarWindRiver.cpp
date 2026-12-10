@@ -829,10 +829,13 @@ void SolarWindRiver::render(const glm::mat4& view, const glm::mat4& projection, 
         return;
     }
 
-    if (tf_ && tfRenderPoints_ && tfRenderInst_ && tfRenderVao_[tfCur_]) {
+    if (tf_ && tfRenderPoints_ && tfRenderVao_[tfCur_]) {
         // DW.24: misma primitiva/tamaños/alfa que el path CPU, pero leyendo
         // el buffer TF actual y rotando a mundo en el vertex shader.
-        const bool inst = instanced_;
+        // Fix: TF dibuja siempre GL_POINTS. La variante instanciada usaba
+        // tfRenderVao_ sin divisores por instancia: cada instancia leia 4
+        // vertices consecutivos y generaba triangulos basura (formas blancas).
+        const bool inst = false;
         GLuint prog = inst ? tfRenderInst_ : tfRenderPoints_;
         glUseProgram(prog);
         glUniformMatrix4fv(glGetUniformLocation(prog, "u_view"), 1, GL_FALSE, glm::value_ptr(view));
