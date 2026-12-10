@@ -779,7 +779,10 @@ void App::update(float dt) {
             // TX = override del dropdown o estacion pineada o DB049 (default
             // demo); RX = override (dropdown/pick) o EG931 (plan 11.4, P0).
             HFTraceLayer::Input hfIn;
-            hfIn.noData = !impl->hfCircuitFresh;   // DW.16: ruta gris sin dato
+            // DW.16: ruta gris sin dato. Durante el tour se muestran los
+            // colores calculados (MODELO rotulado en el panel), a peticion
+            // del usuario: el tour es una demo, no una medida.
+            hfIn.noData = !impl->hfCircuitFresh && !impl->tourOn;
             std::string hfWantTx = impl->hfTxCode;
             if (hfWantTx.empty()) hfWantTx = impl->pinnedCode;
             if (hfWantTx.empty()) hfWantTx = "DB049";

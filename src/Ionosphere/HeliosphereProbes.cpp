@@ -1,6 +1,7 @@
 #include "HeliosphereProbes.h"
 
 #include <glm/gtc/matrix_transform.hpp>
+#include <stb_image.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <vector>
 #include <cmath>
@@ -45,11 +46,16 @@ void main() {
 static const char* moonVert = R"(
 #version 400 core
 layout(location=0) in vec3 aPos;
+layout(location=1) in vec2 aUV;
 uniform mat4 u_view, u_projection;
 uniform float u_angle, u_orbit;
+out vec2 vUV;
+out vec3 vNormal;
 void main() {
     // Esfera pequena trasladada a la orbita (antes: esfera de 60 R_E centrada
     // en el origen, que envolvia la camara).
+    vUV = aUV;
+    vNormal = aPos;
     vec3 p = aPos + vec3(cos(u_angle) * u_orbit, 0.0, sin(u_angle) * u_orbit);
     gl_Position = u_projection * u_view * vec4(p, 1.0);
 }
@@ -57,8 +63,21 @@ void main() {
 
 static const char* moonFrag = R"(
 #version 400 core
+in vec2 vUV;
+in vec3 vNormal;
+uniform sampler2D u_tex;
+uniform int u_hasTex;
+uniform vec3 u_sunDir;
 out vec4 fragColor;
-void main() { fragColor = vec4(0.65, 0.67, 0.70, 1.0); }
+void main() {
+    // Albedo real si hay textura; si no, el color plano declarado.
+    vec3 base = (u_hasTex == 1) ? texture(u_tex, vUV).rgb : vec3(0.65, 0.67, 0.70);
+    // Iluminacion solar simple (modelo): terminador lunar coherente.
+    vec3 n = normalize(vNormal);
+    float light = clamp(dot(n, normalize(u_sunDir)), 0.0, 1.0);
+    float lum = 0.05 + 0.95 * light;   // suelo ambiental declarado
+    fragColor = vec4(base * lum, 1.0);
+}
 )";
 
 static GLuint makeProgram(const char* vs, const char* fs) {
@@ -94,6 +113,9 @@ void HeliosphereProbes::init() {
             v.push_back(kMoonRadiusRe * std::sin(p) * std::cos(t));
             v.push_back(kMoonRadiusRe * std::cos(p));
             v.push_back(kMoonRadiusRe * std::sin(p) * std::sin(t));
+            // UV equirectangular: u = longitud, v = latitud (0 = polo norte).
+            v.push_back((float)i / (float)NU);
+            v.push_back((float)j / (float)NV);
         }
     }
     for (int j = 0; j < NV; ++j)
@@ -108,9 +130,33 @@ void HeliosphereProbes::init() {
     glBufferData(GL_ARRAY_BUFFER, v.size() * sizeof(float), v.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, moonEbo_);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, idx.size() * sizeof(unsigned int), idx.data(), GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float),
+                          (void*)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
     glBindVertexArray(0);
+
+    // Textura de albedo lunar (NASA LRO). Si el asset no esta, se mantiene el
+    // color plano declarado: nunca se inventa una textura.
+    {
+        int tw = 0, th = 0, tch = 0;
+        unsigned char* px = stbi_load("textures/moon-1k.jpg", &tw, &th, &tch, 3);
+        if (px) {
+            glGenTextures(1, &moonTex_);
+            glBindTexture(GL_TEXTURE_2D, moonTex_);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB, GL_UNSIGNED_BYTE, px);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            stbi_image_free(px);
+            fprintf(stderr, "[HeliosphereProbes] moon texture %dx%d\n", tw, th);
+        } else {
+            fprintf(stderr, "[HeliosphereProbes] moon texture ausente: color plano declarado\n");
+        }
+    }
     fprintf(stderr, "[HeliosphereProbes] probes=60/75 R_E (illustrative) moon=60 R_E "
             "(model-only) draws=%d\n", kNewDrawsPerFrame);
 }
@@ -147,16 +193,25 @@ void HeliosphereProbes::renderProbes(const glm::mat4& view, const glm::mat4& pro
     glBindVertexArray(0);
 }
 
-void HeliosphereProbes::renderMoon(const glm::mat4& view, const glm::mat4& projection) {
+void HeliosphereProbes::renderMoon(const glm::mat4& view, const glm::mat4& projection,
+                                  const glm::vec3& sunDir) {
     if (!moonShader_ || moonVao_ == 0) return;
     glUseProgram(moonShader_);
     glUniformMatrix4fv(glGetUniformLocation(moonShader_, "u_view"), 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(glGetUniformLocation(moonShader_, "u_projection"), 1, GL_FALSE, glm::value_ptr(projection));
     glUniform1f(glGetUniformLocation(moonShader_, "u_angle"), moonAngle_);
     glUniform1f(glGetUniformLocation(moonShader_, "u_orbit"), kMoonOrbitRe);
+    glUniform3fv(glGetUniformLocation(moonShader_, "u_sunDir"), 1, glm::value_ptr(sunDir));
+    glUniform1i(glGetUniformLocation(moonShader_, "u_hasTex"), moonTex_ ? 1 : 0);
+    if (moonTex_) {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, moonTex_);
+        glUniform1i(glGetUniformLocation(moonShader_, "u_tex"), 0);
+    }
     glBindVertexArray(moonVao_);
     glDrawElements(GL_TRIANGLES, moonVerts_, GL_UNSIGNED_INT, (void*)0);
     glBindVertexArray(0);
+    if (moonTex_) glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 void HeliosphereProbes::destroy() {
@@ -167,6 +222,8 @@ void HeliosphereProbes::destroy() {
     if (moonEbo_) glDeleteBuffers(1, &moonEbo_);
     if (moonVao_) glDeleteVertexArrays(1, &moonVao_);
     if (moonShader_) glDeleteProgram(moonShader_);
+    if (moonTex_) glDeleteTextures(1, &moonTex_);
     probeVbo_ = probeVao_ = probeShader_ = moonVbo_ = moonEbo_ = moonVao_ = moonShader_ = 0;
+    moonTex_ = 0;
     probeCount_ = moonVerts_ = 0;
 }
