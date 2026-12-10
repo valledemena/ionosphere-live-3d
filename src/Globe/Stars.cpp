@@ -10,7 +10,7 @@
 void Stars::init() {
     srand(42);
     std::vector<float> data;
-    const int N = 1600;
+    const int N = 4000;
     count = N;
 
     // Galactic plane normal (tilted for a natural band across the sky).
@@ -33,7 +33,8 @@ void Stars::init() {
         float accept = 0.12f + 0.88f * expf(-powf(b / 0.28f, 2.0f));
         if (rnd01() > accept) continue;
         // Magnitude skewed dim + slight band brightening.
-        float mag = powf(rnd01(), 1.5f) * 6.5f - 0.4f * expf(-powf(b / 0.2f, 2.0f));
+        // Ley de potencias mas dura: muchas debiles, pocas brillantes.
+        float mag = powf(rnd01(), 2.2f) * 6.5f - 0.4f * expf(-powf(b / 0.2f, 2.0f));
         if (mag < 0.0f) mag = 0.0f;
         // Temperature tint: warm <-> white <-> cool blue.
         float t = rnd01();

@@ -25,7 +25,7 @@ static void check_bool(const char* what, bool cond) {
 }
 
 int main() {
-    check_bool("23 paradas", tour::count() == 23);
+    check_bool("25 paradas", tour::count() == 25);
     check_bool("~2 min en total (100-130 s)",
                tour::total() >= 100.0f && tour::total() <= 130.0f);
     {
@@ -37,9 +37,17 @@ int main() {
                    reset.find("magnetosphereFieldLineV2 0") != std::string::npos);
         check_bool("splitLines parte el reset", tour::splitLines(tour::initialReset()).size() > 30);
     }
-    check_bool("HF justo tras las cortinas",
-               std::string(tour::stop(1).id) == "curtains" &&
-               std::string(tour::stop(2).id) == "hf");
+    {
+        // La secuencia de aurora (N, S, cortinas, ambas) va antes de HF.
+        int hf = -1, lastAurora = -1;
+        for (int i = 0; i < tour::count(); i++) {
+            const std::string id = tour::stop(i).id;
+            if (id == "hf") hf = i;
+            if (id.rfind("aurora", 0) == 0 || id == "curtains") lastAurora = i;
+        }
+        check_bool("HF despues de la secuencia de auroras",
+                   hf > lastAurora && lastAurora >= 0);
+    }
     {
         int rf = -1, va = -1;
         for (int i = 0; i < tour::count(); i++) {

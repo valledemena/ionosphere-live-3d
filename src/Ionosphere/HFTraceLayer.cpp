@@ -49,8 +49,14 @@ in float vT;
 in float vViable;
 in float vSide;              // M9c: -1..+1 del borde geometrico (perfil del tubo)
 uniform float u_time;
+uniform float u_tourPhase;   // 0 off, 1 color unico cambiante, 2 por tramo
 uniform float u_noData;
 uniform vec3 u_noDataColor;
+vec3 hsv2rgb(vec3 c) {
+    vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
 out vec4 fragColor;
 void main() {
     // M9e (veredicto DAVID de M9d: "el cursor es blanco y en la demo es
@@ -119,8 +125,14 @@ void main() {
     // lee LARGO y con fuerza como el gloom de la demo ("manda lo que se
     // ve"). En reposo env=0 => spill=0 (arco puro multiplicativo M9d).
     float spill = 0.35 * env * (1.0 - s) * (1.0 - nd);
-    fragColor = vec4(col * ((0.55 + pulse) * prof + spill) + add,
-                     mix(0.9, 0.65, nd) * prof + spill);
+    vec3 outCol = col * ((0.55 + pulse) * prof + spill) + add;
+    // Tour v2: arcoiris animado - primero toda la ruta con un color, luego un
+    // color por tramo (vT). Solo estetico, solo durante el tour.
+    if (u_tourPhase > 0.5) {
+        float hue = fract(u_time * 0.25 + (u_tourPhase > 1.5 ? vT * 2.0 : 0.0));
+        outCol = hsv2rgb(vec3(hue, 0.85, 1.0)) * (prof + 0.2);
+    }
+    fragColor = vec4(outCol, mix(0.9, 0.65, nd) * prof + spill);
 }
 )";
 
@@ -362,6 +374,7 @@ void HFTraceLayer::render(const glm::mat4& view, const glm::mat4& projection,
     shader_.setMat4("u_projection", projection);
     shader_.setVec3("u_camPos", camPos);
     shader_.setFloat("u_time", timeSec);
+    shader_.setFloat("u_tourPhase", tourPhase_);
     shader_.setFloat("u_noData", noData_ ? 1.0f : 0.0f);
     shader_.setVec3("u_noDataColor", hfc::traceColorNoData());
     // M9c: semiancho GEOmetrico — nucleo demo 0.0075 (M9b intacto) x span
