@@ -1172,6 +1172,10 @@ void App::render() {
     if (ImGui::Checkbox("Path slice", &impl->sliceOn)) {
         impl->sliceLayer.setVisible(impl->sliceOn);
         if (!impl->sliceOn) { impl->sliceA.clear(); impl->sliceB.clear(); }
+        else if (impl->sliceSrc == 0 && impl->pinnedCode.empty())
+            // Sin estacion fijada no hay A/B: punto fijo +-2 grados para que
+            // la cortina sea visible al activarla (se puede cambiar a Pin+Hover).
+            impl->sliceSrc = 2;
     }
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Vertical Ne(h) curtain with viridis scale. Source below; rebuilt with the volume.");
     const char* sliceSrcs[] = { "Pin+Hover", "Manual A/B", "Fixed point" };
