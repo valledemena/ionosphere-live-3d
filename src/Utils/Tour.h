@@ -33,6 +33,7 @@ struct Stop {
     bool replay;         // activa replay temporal
     bool capture;        // captura PNG de evidencia
     int explodeMode = 0; // 0=nada, 1=rampa 1..5, 2=oscila 1..5 y acaba en 5
+    bool spin = false;   // gira el globo mientras se muestra la capa
 };
 
 // Apagado de todas las capas del recorrido (inicio y cierre).
@@ -69,27 +70,38 @@ inline std::vector<std::string> splitLines(const char* text) {
     return out;
 }
 
-inline int count() { return 23; }
+inline int count() { return 25; }
 
 inline const Stop& stop(int i) {
-    static const Stop k[23] = {
-        // 0. Aurora: arranca aqui (atmosfera/terminador/estrellas/greyline ya
-        //    encendidos como contexto barato).
-        {"aurora", "Ovalo auroral",
-         "Auroral oval",
+    static const Stop k[25] = {
+        // 0. Aurora polo NORTE (contexto barato ya encendido).
+        {"aurora_n", "Aurora, polo norte",
+         "Aurora, north pole",
          "Contexto minimo (atmosfera, terminador, estrellas, greyline) y el "
-         "ovalo auroral, que se aviva con Kp alto y Bz sur (Ovation real).",
+         "ovalo auroral visto sobre el polo norte (Ovation real).",
          "Minimal context (atmosphere, terminator, stars, greyline) and the "
-         "auroral oval, which brightens with high Kp and southward Bz (real Ovation).",
-         5.0f, 1.20f, 0.0f, 3.0f,
+         "auroral oval seen over the north pole (real Ovation).",
+         4.5f, 1.25f, 0.2f, 2.6f,
          "showAtmosphere 1\nshowTerminator 1\nshowStars 1\ngreylineVisible 1\n"
          "auroraVisible 1", false, true},
-        // 1. Cortinas.
+        // 1. Aurora polo SUR.
+        {"aurora_s", "Aurora, polo sur",
+         "Aurora, south pole",
+         "El mismo ovalo desde el polo sur: la aurora es simetrica en ambos hemisferios.",
+         "The same oval from the south pole: aurora is symmetric in both hemispheres.",
+         4.0f, -1.25f, 0.6f, 2.6f, "auroraVisible 1", false, true},
+        // 2. Cortinas (ambos polos).
         {"curtains", "Cortinas de aurora",
          "Aurora curtains",
          "Geometria 3D del ovalo; se limpia si el dato es invalido.",
          "3D geometry of the oval; cleared when the data is invalid.",
-         5.0f, 1.20f, 0.3f, 3.5f, "auroraCurtainsEnabled 1", false, true},
+         4.5f, 0.35f, 1.0f, 3.5f, "auroraCurtainsEnabled 1", false, true},
+        // 3. Ambas auroras tras las cortinas (polo norte + sur a la vez).
+        {"aurora_both", "Aurora, ambos polos",
+         "Aurora, both poles",
+         "Los dos ovalos a la vez, despues de las cortinas.",
+         "Both ovals at once, after the curtains.",
+         4.0f, 0.70f, 1.4f, 4.0f, "auroraVisible 1", false, true},
         // 2. Ruta HF (justo tras las cortinas del ovalo).
         {"hf", "Ruta HF",
          "HF path",
@@ -97,13 +109,15 @@ inline const Stop& stop(int i) {
          "Multi-hop HF propagation path (real MUF/LUF) and D layer.",
          5.0f, 0.20f, 0.6f, 5.0f,
          "hfTraceVisible 1\ndLayerEnabled 1\nhfTx EB040\nhfRx CB53N",
-         false, true, 1},
+         false, true, 1, true},
         // 3. Concha TEC.
         {"tec", "Concha TEC",
          "TEC shell",
          "Contenido total de electrones (GloTEC real) sobre el globo.",
          "Total electron content (real GloTEC) over the globe.",
-         5.0f, 0.30f, 0.9f, 4.5f, "tecVisible 1", false, true, 2},
+         5.0f, 0.30f, 0.9f, 4.5f,
+         "tecVisible 1\nouterShell 1\nstormSwell 1\nreliefOn 1\nreliefAmp 0.10",
+         false, true, 2, true},
         // 4. Densidad volumetrica.
         {"volume", "Densidad volumetrica",
          "Volumetric density",
@@ -115,13 +129,13 @@ inline const Stop& stop(int i) {
          "Iso bands",
          "Bandas de nivel sobre el volumen: contornos en vez de nube.",
          "Level bands over the volume: contours instead of a cloud.",
-         5.0f, 0.30f, 1.5f, 4.0f, "isoBands 1", false, true},
+         5.0f, 0.30f, 1.5f, 4.0f, "isoBands 1", false, true, 2, true},
         // 6. Columna y corte.
         {"tecslice", "Columna TEC y corte",
          "TEC column and slice",
          "Columna y corte vertical del mismo dato, para leer alturas.",
          "Column and vertical slice of the same data, to read altitudes.",
-         5.0f, 0.05f, 1.8f, 1.9f, "tecColVisible 1\nsliceOn 1", false, true},
+         5.0f, 0.55f, -0.35f, 2.2f, "tecColVisible 1\nsliceOn 1", false, true},
         // 7. GIRO.
         {"giro", "Ionosondas GIRO",
          "GIRO ionosondes",
@@ -226,7 +240,7 @@ inline const Stop& stop(int i) {
          "Tour layers are switched off. The camera is yours.",
          4.0f, 0.25f, 1.6f, 3.2f, TOUR_ALL_OFF, false, true},
     };
-    return k[i < 0 ? 0 : (i >= 23 ? 22 : i)];
+    return k[i < 0 ? 0 : (i >= 25 ? 24 : i)];
 }
 
 inline float total() {

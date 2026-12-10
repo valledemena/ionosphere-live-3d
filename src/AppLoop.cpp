@@ -184,11 +184,11 @@ void App::processInput() {
                 }
                 if (s.replay) impl->replayMode = true;
             }
-            impl->camera.rotateX = st.rx;
-            impl->camera.rotateY = st.ry;
-            impl->camera.distance = st.dist;
-
             const tour::Stop& cs = tour::stop(st.index);
+            impl->camera.rotateX = st.rx;
+            // Las paradas con `spin` giran el globo mientras se muestra la capa.
+            impl->camera.rotateY = st.ry + (cs.spin ? 0.6f * st.localT : 0.0f);
+            impl->camera.distance = st.dist;
             // Animacion declarada de explode (solo paradas que la piden):
             // demuestra que la vista es exploded sin cambiar el estado final.
             if (cs.explodeMode != 0) {
@@ -203,6 +203,13 @@ void App::processInput() {
                 impl->explodeFactor = e;
                 impl->volumeLayer.setExplode(e);
                 impl->refShells.setExplode(e);
+            }
+            // HF en el tour: primero toda la ruta con un color cambiante, luego
+            // cada tramo con su propio color cambiante (fase 1 / fase 2).
+            if (std::string(cs.id) == "hf") {
+                impl->hfTrace.setTourPhase(st.localT < cs.dur * 0.5f ? 1.0f : 2.0f);
+            } else {
+                impl->hfTrace.setTourPhase(0.0f);
             }
 
             // Captura de evidencia al final de la parada (pose alcanzada).

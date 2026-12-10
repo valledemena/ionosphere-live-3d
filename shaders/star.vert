@@ -10,7 +10,12 @@ out float vAlpha;
 out vec3 vColor;
 
 void main() {
-    gl_Position = u_projection * u_view * vec4(aPos * 20.0, 1.0);
+    // Fondo real: se ignora la traslacion de la camara (solo rotacion) y se
+    // empuja al far plane. Antes era una esfera de radio 20 que, al alejar la
+    // camara (hasta 200 R_E), quedaba DENTRO de la escena como una bola.
+    vec4 vp = u_view * vec4(aPos, 0.0);
+    gl_Position = u_projection * vp;
+    gl_Position.z = gl_Position.w * 0.9999;
     vAlpha = 0.3 + 0.7 * (1.0 - aMag / 6.0);
     vAlpha *= 0.8 + 0.2 * sin(u_time * 0.5 + aPos.x * 10.0);
     vColor = aColor;

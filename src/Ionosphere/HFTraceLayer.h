@@ -462,6 +462,8 @@ public:
         double fallbackHmF2Km = 0.0;
     };
 
+    // Tour v2: fase de color animado (0 off, 1 color unico, 2 por tramo).
+    void setTourPhase(float phase) { tourPhase_ = phase; }
     void init();    // shader (archivo + fallback inline) + VAO/VBO
     void destroy();
     // P7: recomputa el circuito SOLO si la firma cambia (tx/rx | freq |
@@ -482,6 +484,7 @@ private:
     GLuint vao_ = 0;
     GLuint vbo_ = 0;
     int vertCount_ = 0;
+    float tourPhase_ = 0.0f;   // tour v2: color arcoiris animado
     bool visible_ = false;
     float heightExag_ = 1.0f;                // M9: exag del ultimo rebuild (ancho en render)
     float apexOffset_ = 0.0f;                // M9fix: offset del ultimo rebuild (buildPolyline)
