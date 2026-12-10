@@ -9,7 +9,11 @@
 // Escala comprimida DECLARADA (no es la distencia real).
 static constexpr float kProbe1Re = 60.0f;
 static constexpr float kProbe2Re = 75.0f;
-static constexpr float kMoonRe = 60.0f;
+// Moon fix: la orbita y el RADIO de la esfera son cosas distintas. Antes
+// ambos usaban 60 R_E: la camara quedaba DENTRO de una esfera lunar gigante
+// (niebla blanca). Radio ilustrativo declarado; el real es ~0.27 R_E.
+static constexpr float kMoonOrbitRe = 60.0f;
+static constexpr float kMoonRadiusRe = 1.0f;
 static constexpr float kMoonOmega = 0.02f;  // rad/s, MODELO, no efemérides
 
 static const char* probeVert = R"(
@@ -42,10 +46,11 @@ static const char* moonVert = R"(
 #version 400 core
 layout(location=0) in vec3 aPos;
 uniform mat4 u_view, u_projection;
-uniform float u_angle;
+uniform float u_angle, u_orbit;
 void main() {
-    float c = cos(u_angle), s = sin(u_angle);
-    vec3 p = vec3(aPos.x * c - aPos.z * s, aPos.y, aPos.x * s + aPos.z * c);
+    // Esfera pequena trasladada a la orbita (antes: esfera de 60 R_E centrada
+    // en el origen, que envolvia la camara).
+    vec3 p = aPos + vec3(cos(u_angle) * u_orbit, 0.0, sin(u_angle) * u_orbit);
     gl_Position = u_projection * u_view * vec4(p, 1.0);
 }
 )";
@@ -86,9 +91,9 @@ void HeliosphereProbes::init() {
         const float p = glm::pi<float>() * (float)j / NV;
         for (int i = 0; i <= NU; ++i) {
             const float t = 2.0f * glm::pi<float>() * (float)i / NU;
-            v.push_back(kMoonRe * std::sin(p) * std::cos(t));
-            v.push_back(kMoonRe * std::cos(p));
-            v.push_back(kMoonRe * std::sin(p) * std::sin(t));
+            v.push_back(kMoonRadiusRe * std::sin(p) * std::cos(t));
+            v.push_back(kMoonRadiusRe * std::cos(p));
+            v.push_back(kMoonRadiusRe * std::sin(p) * std::sin(t));
         }
     }
     for (int j = 0; j < NV; ++j)
@@ -146,6 +151,7 @@ void HeliosphereProbes::renderMoon(const glm::mat4& view, const glm::mat4& proje
     glUniformMatrix4fv(glGetUniformLocation(moonShader_, "u_view"), 1, GL_FALSE, glm::value_ptr(view));
     glUniformMatrix4fv(glGetUniformLocation(moonShader_, "u_projection"), 1, GL_FALSE, glm::value_ptr(projection));
     glUniform1f(glGetUniformLocation(moonShader_, "u_angle"), moonAngle_);
+    glUniform1f(glGetUniformLocation(moonShader_, "u_orbit"), kMoonOrbitRe);
     glBindVertexArray(moonVao_);
     glDrawElements(GL_TRIANGLES, moonVerts_, GL_UNSIGNED_INT, (void*)0);
     glBindVertexArray(0);
