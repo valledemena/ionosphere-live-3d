@@ -148,9 +148,15 @@ void App::render() {
             glBlendFunc(GL_ONE, GL_ONE);
             impl->bloomUpShader.use();
             impl->bloomUpShader.setInt("u_texture", 0);
+            // P0-1 fix (matiz GLM): cadena de upsample correcta.
+            // i==2: mip2 -> bloomFBO[1] (resultado final, aditivo sobre V).
+            // i==1: mip1 -> mip0 (intermedio a media res).
+            // i==0: mip0 -> bloomFBO[1] (ultimo nivel, aditivo sobre V).
+            // Antes: i==0 hacia bloomMipFBO[i-1] => bind OOB a bloomMipFBO[-1]
+            // (UB) y el mip0 nunca llegaba a bloomFBO[1] (glow incompleto).
             for (int i = 2; i >= 0; --i) {
-                if (i == 2) impl->bloomFBO[1].bind();
-                else        impl->bloomMipFBO[i - 1].bind();
+                if (i == 1) impl->bloomMipFBO[0].bind();
+                else        impl->bloomFBO[1].bind();  // i==2 e i==0
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D, impl->bloomMipFBO[i].colorTexture);
                 impl->bloomUpShader.setVec2("u_texel",
