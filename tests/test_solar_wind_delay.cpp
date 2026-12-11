@@ -77,6 +77,27 @@ int main() {
     check("DW.20-10: travelSec = kL1Km / v exacto",
           near(d.travelSec, swdelay::kL1Km / 400.0));
 
+    // P2-20 (bug hunt 2026-12-10): contrato de orden ascendente. Con hist
+    // ordenado (la ingesta de SolarWindAdapter ordena por timeUtc, linea
+    // 238), sampleAt devuelve DETERMINISTAMENTE la muestra mas reciente
+    // que ya llego. Pineado con 3 muestras: la de t=2000 gana sobre las
+    // de t=0/1000 (escaneo backward, primera que cumple arrival).
+    {
+        std::vector<SolarWindSample> ord;
+        ord.push_back(mk(0.0, 400.0f, 1.0f));
+        ord.push_back(mk(1000.0, 500.0f, 2.0f));
+        ord.push_back(mk(2000.0, 600.0f, 3.0f));
+        const swdelay::DelayedWind d1 = swdelay::sampleAt(ord, 7000.0);
+        check("P2-20 ordenado: elige la mas reciente llegada (t=2000, v=600)",
+              d1.available && near(d1.sample.timeUtc, 2000.0) &&
+              near(d1.sample.speed, 600.0f));
+        // mismo hist, now distinto: salta a la anterior solo cuando la
+        // reciente aun no llego (600 km/s => 2500 s de viaje).
+        const swdelay::DelayedWind d2 = swdelay::sampleAt(ord, 4000.0);
+        check("P2-20 ordenado: t=2000 aun no llego en now=4000 => t=1000",
+              d2.available && near(d2.sample.timeUtc, 1000.0));
+    }
+
     std::printf("\n[test_solar_wind_delay] %d OK, %d FAIL\n", g_ok, g_fail);
     return g_fail == 0 ? 0 : 1;
 }
