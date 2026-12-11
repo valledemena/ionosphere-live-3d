@@ -1,11 +1,14 @@
 #pragma once
 // =============================================================================
-// FieldLineModel: campo dipolar axial SM + campo uniforme efectivo B_eff*z_SM.
-// DW.87-DF PR1. Puro, sin GL. MODELO ANALITICO DE PRIMER ORDEN DECLARADO:
+// FieldLineModel: campo dipolar axial SM (momento -z, IGRF-14 g10<0) + campo
+// uniforme efectivo B_eff*z_SM.
+// DW.87-DF PR1 + P1-1. Puro, sin GL. MODELO ANALITICO DE PRIMER ORDEN DECLARADO:
 // no dato medido, no Tsyganenko, no corrientes de anillo/cola real.
 // B_eff no es el IMF; representa compresion agregada tipo Chapman-Ferraro.
-// NOTA: B_eff actual es uniforme norte (+z_SM); dry-run 2026-12-04 no produjo
-// lineas openTail en barrido simple. No afirmar apertura polar en PR1.
+// La direccion declarada de B_eff la fija el llamador con C (+1 norte, -1 sur)
+// y se escala con |g10|, independiente del signo del dipolo.
+// NOTA historica: con la configuracion previa (dipolo +z, C=-1) el dry-run
+// 2026-12-04 no produjo lineas openTail. Ver docs/P1-1-PRERREGISTRO-LIGERO.md.
 // =============================================================================
 #include "Data/ShueMath.h"
 #include "Utils/IgrfDipole.h"
@@ -17,7 +20,7 @@
 namespace flmodel {
 
 constexpr double kRE = 6371.0; // km, solo referencia; coords en R_E
-constexpr double kB0nT = 29350.0; // |g10| IGRF-14 2025.0, nT * R_E^3 en forma normalizada
+constexpr double kB0nT = -29350.0; // g10 IGRF-14 2025.0 (signo incluido), nT * R_E^3
 constexpr double kPi = 3.14159265358979323846;
 
 struct TraceResult {
@@ -34,10 +37,13 @@ struct TraceResult {
 inline double bEff_nT(float bzNT, float dpNPa, double C = 1.0) {
     const double r0 = (double)shuemath::r0(bzNT, dpNPa);
     if (!(r0 > 0.1) || !std::isfinite(r0)) return 0.0;
-    return C * kB0nT / (r0 * r0 * r0);
+    // C es la direccion declarada del campo uniforme (+1 norte / -1 sur).
+    // |kB0nT| desacopla C del signo del dipolo (P1-1): C no hereda el signo de g10.
+    return C * std::fabs(kB0nT) / (r0 * r0 * r0);
 }
 
-// Dipolo axial en SM (z=dipolo norte). B en nT, r en R_E.
+// Dipolo axial en SM (eje z; momento -z, g10<0: el campo entra por el polo norte).
+// B en nT, r en R_E.
 // B = (B0/r^5) * (3*x*z, 3*y*z, 2*z^2 - x^2 - y^2)
 inline glm::dvec3 dipoleFieldSm(const glm::dvec3& pSm) {
     const double x = pSm.x, y = pSm.y, z = pSm.z;
