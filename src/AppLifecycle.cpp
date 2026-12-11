@@ -152,26 +152,35 @@ bool App::init(int width, int height, const char* title) {
 
     if (!impl->starShader.load("shaders/star.vert", "shaders/star.frag")) {
         impl->starShader.loadFromSource(
+            // P1-6: MIRRORED de shaders/star.vert (30d1b21): proyeccion
+            // rotation-only al far plane (la esfera aPos*20 quedaba DENTRO
+            // de la escena al alejar) + aColor (location 2) para el tinte.
             "#version 400 core\n"
             "layout(location=0) in vec3 aPos;\n"
             "layout(location=1) in float aMag;\n"
+            "layout(location=2) in vec3 aColor;\n"
             "uniform mat4 u_view, u_projection;\n"
             "uniform float u_time;\n"
             "out float vAlpha;\n"
+            "out vec3 vColor;\n"
             "void main(){\n"
-            "  gl_Position = u_projection * u_view * vec4(aPos * 20.0, 1.0);\n"
+            "  vec4 vp = u_view * vec4(aPos, 0.0);\n"
+            "  gl_Position = u_projection * vp;\n"
+            "  gl_Position.z = gl_Position.w * 0.9999;\n"
             "  vAlpha = 0.3 + 0.7 * (1.0 - aMag / 6.0);\n"
             "  vAlpha *= 0.8 + 0.2 * sin(u_time * 0.5 + aPos.x * 10.0);\n"
+            "  vColor = aColor;\n"
             "  gl_PointSize = max(1.0, (3.0 - aMag) * 1.5);\n"
             "}\n",
             "#version 400 core\n"
             "in float vAlpha;\n"
+            "in vec3 vColor;\n"
             "out vec4 fragColor;\n"
             "void main(){\n"
             "  vec2 c = gl_PointCoord * 2.0 - 1.0;\n"
             "  float d = dot(c, c);\n"
             "  float a = smoothstep(1.0, 0.0, d) * vAlpha;\n"
-            "  fragColor = vec4(1.0, 1.0, 0.95, a);\n"
+            "  fragColor = vec4(vColor, a);\n"
             "}\n"
         );
     }
