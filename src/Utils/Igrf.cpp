@@ -158,6 +158,10 @@ double faradayK() {
 }
 
 Ned fieldNed(double latDeg, double lonDeg, double altKm) {
+    // P2-19: entrada no finita => Ned cero (sin campo calculable); NaN
+    // en lat/lon/alt se propagaba por toda la suma de armaduras.
+    if (!std::isfinite(latDeg) || !std::isfinite(lonDeg) || !std::isfinite(altKm))
+        return Ned{};
     // Clamp declarado [0, 1000] km.
     if (altKm < 0.0) altKm = 0.0;
     if (altKm > 1000.0) altKm = 1000.0;
