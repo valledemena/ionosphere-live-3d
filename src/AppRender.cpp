@@ -2410,15 +2410,16 @@ void App::render() {
         static const char* LEG_NAMES[12] = { "TEC", "foF2", "MUF", "hmF2", "NmF2", "LUF", "FOT", "Spread-F", "IRTAM foF2", "IRTAM hmF2", "IRTAM B0", "IRTAM B1" };
         static const char* LEG_UNITS[12] = { "TECU", "MHz", "MHz", "km", "e/m3", "MHz", "MHz", "%", "MHz", "km", "km", "[]" };
         int li = glm::clamp(impl->mapVariable, 0, 11);
+        // P1-9: reset incondicional (fuera del if showWinLegend): si la
+        // ventana se cierra durante un hover, el solo quedaba congelado
+        // (aislamiento permanente sin forma de deshacer).
+        impl->legendSolo = App::Impl::SoloTarget::None;
         if (impl->showWinLegend) {
         ImGui::SetNextWindowPos(ImVec2(10, (float)winH - 130), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(220, 110), ImGuiCond_FirstUseEver);
         ImGui::Begin("Legend");
         ImGui::Text("%s [%s] (%s)", LEG_NAMES[li], LEG_UNITS[li], impl->tecLayer.getColormapName().c_str());
         if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Active scale of the spherical color layer. It follows the Variable selector and the manual Colormap override.");
-        // Hover-solo: aislar la entrada bajo el cursor (se aplica en el
-        // render 3D del frame siguiente; None = todo normal).
-        impl->legendSolo = App::Impl::SoloTarget::None;
         if (ImGui::IsItemHovered()) impl->legendSolo = App::Impl::SoloTarget::Main;
         if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Hover to isolate this layer (solo).");
         if (impl->peakShell.isVisible()) ImGui::TextDisabled("F2peak [logNe] (plasma)");
