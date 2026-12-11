@@ -16,6 +16,11 @@ struct DelayedWind {
 
 // nowUtc MUST be wall-clock (std::time(nullptr)), never the replay epoch:
 // el retardo se mide contra el reloj real del dato, no contra el cursor.
+// P2-20 (contrato): hist DEBE estar ordenado ascendente por timeUtc. La
+// ingesta de SolarWindAdapter ya lo garantiza (sort tras parse, linea 238);
+// el escaneo backward de sampleAt asume ese orden y devuelve la PRIMERA
+// muestra (desde el final) con timeUtc + travel <= nowUtc. Con hist
+// desordenado el resultado es indefinido (un sample viejo puede ganar).
 inline DelayedWind sampleAt(const std::vector<SolarWindSample>& hist,
                             double nowUtc, double distanceKm = kL1Km) {
     DelayedWind out;
