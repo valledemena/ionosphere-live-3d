@@ -1,4 +1,5 @@
 #include "AppImpl.h"
+#include "Data/TecHistoryPlan.h"  // T-4: plan puro del anillo de historico TEC
 
 // Marcador "(?)" con tooltip de ayuda. Usar tras el item al que documenta.
 // DW.30 V10b: eje dipolar IGRF-14 (marco Tierra), mismo origen que DW.21.
@@ -972,16 +973,17 @@ void App::pushHistoryFrame(const GridData& grid, double ts, bool simulated) {
     double dropTs = 0.0;
     {
         std::lock_guard<std::mutex> lk(impl->tecHistMutex);
-        for (const auto& e : impl->tecHist) {
-            if (fabs(e.timestamp - ts) < 240.0) return;  // dedup ~4 min
-        }
+        // T-4 (bug hunt 2026-12-10): dedup/posicion/cap en una funcion pura
+        // (Data/TecHistoryPlan.h). El estado sigue bajo el mutex y la E/S
+        // fuera, como en DW.38/P0-5.
+        const techist::Plan plan =
+            techist::planHistoryInsert(impl->tecHist, ts, teccache::kCapFrames);
+        if (plan.skip) return;  // dedup ~4 min
         GridData fr = grid;
         fr.timestamp = ts;
-        size_t pos = 0;
-        while (pos < impl->tecHist.size() && impl->tecHist[pos].timestamp < ts) pos++;
-        impl->tecHist.insert(impl->tecHist.begin() + pos, fr);
-        if (impl->tecHist.size() > (std::size_t)teccache::kCapFrames) {
-            dropTs = impl->tecHist.begin()->timestamp;
+        impl->tecHist.insert(impl->tecHist.begin() + plan.insertPos, fr);
+        if (plan.evict) {
+            dropTs = plan.evictTs;
             impl->tecHist.erase(impl->tecHist.begin());
             doRemove = true;
         }   // TEC-ext 034: cap 432 = 72 h @ 10 min
