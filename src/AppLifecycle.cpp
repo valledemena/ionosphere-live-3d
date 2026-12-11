@@ -318,7 +318,10 @@ void main() {
     // no Bruneton/Hillaire completo). Anade luz ambiental azul acorde
     // a la luminancia; con u_lutMode 0/1 la salida es byte-identica.
     if (u_lutMode == 2) {
-        col += vec3(0.06, 0.10, 0.18) * dot(col, vec3(0.2126, 0.7152, 0.0722));
+        // Termino declarado (multi-scatter parametrico); subido de
+        // (0.06,0.10,0.18) porque no se percibia al activarlo (30d1b21).
+        // MIRRORED de shaders/atmosphere.frag:136 (mantener sincronizado).
+        col += vec3(0.11, 0.18, 0.32) * dot(col, vec3(0.2126, 0.7152, 0.0722));
     }
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
     fragColor = vec4(col, lum);   // alpha = luminancia (plan 9.1)
