@@ -72,7 +72,10 @@ inline float modipAt(double latDeg, double lonDeg, double utcSeconds) {
 }
 
 // Peso empirico decreciente con |MODIP| (cresta ecuatorial > altas lat).
+// P2-16: modip NO finito => peso NEUTRAL (1.0): el fondo sigue medible
+// sin el sesgo de asignarle el peso maximo por un fallo de calculo.
 inline float modipWeight(float modipAbsDeg) {
+    if (!std::isfinite(modipAbsDeg)) return 1.0f;
     return 1.0f - 0.4f * std::min(1.0f, std::fabs(modipAbsDeg) / 90.0f);
 }
 
@@ -124,7 +127,9 @@ inline Metrics residualMetrics(const std::vector<StationSample>& samples,
         const float bg = climatologyFoF2(s.latDeg, s.lonDeg, utcSeconds, f107);
         const float e = s.foF2 - bg;
         ++m.n; sum += e; sum2 += e * e;
-        if (std::fabs(modipAt(s.latDeg, s.lonDeg, utcSeconds)) < 45.0f) {
+        // P2-16: modip NaN (fallo) no entra en ningun estrato.
+        const float modipS = modipAt(s.latDeg, s.lonDeg, utcSeconds);
+        if (std::isfinite(modipS) && std::fabs(modipS) < 45.0f) {
             lo += e; lo2 += e * e; ++loN;
         } else {
             hi += e; hi2 += e * e; ++hiN;
