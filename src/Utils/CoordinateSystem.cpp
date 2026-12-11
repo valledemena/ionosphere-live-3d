@@ -21,6 +21,10 @@ glm::vec3 latLonAltToPos(float lat, float lon, float altKm) {
 }
 
 glm::vec2 posToLatLon(const glm::vec3& pos) {
+    // P2-28: pos == 0 => normalize(0) = NaN => asinf(NaN) = NaN. Guard:
+    // sin direccion devolvemos (0, 0) (ecuador/Greenwich) con el namespace
+    // DEPRECATED marcado en el header; sin usos en produccion hoy.
+    if (glm::dot(pos, pos) < 1e-24f) return glm::vec2(0.0f, 0.0f);
     glm::vec3 n = glm::normalize(pos);
     float lat = asinf(n.y) * RAD2DEG;
     float lon = atan2f(-n.z, n.x) * RAD2DEG;
