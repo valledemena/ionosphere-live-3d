@@ -35,14 +35,23 @@ inline double topsideNe(double hKm, double foF2MHz, double hmF2Km,
 }
 
 // Integra Ne desde hStartKm hasta hTopKm (step trapezoidal, km -> m).
+// P2-15: el resto parcial (hTop - hStart no multiple de stepKm) se integra
+// con un trapecio final; antes se descartaba (y si el rango total era
+// menor que stepKm, devolvia 0 entero).
 inline double topsideTecSegment(double NmF2, double hmF2Km, double hStartKm,
                                 double hTopKm, double stepKm = 20.0,
                                 double H0 = kH0) {
     if (!(NmF2 > 0.0) || !(hmF2Km > 0.0) || !(stepKm > 0.0) ||
         !(hTopKm > hStartKm) || !(hStartKm >= hmF2Km))
         return 0.0;
-    const int n = (int)std::floor((hTopKm - hStartKm) / stepKm);
-    if (n < 1) return 0.0;
+    const double span = hTopKm - hStartKm;
+    const int n = (int)std::floor(span / stepKm);
+    if (n < 1) {
+        // P2-15: rango menor que un paso: un unico trapecio completo.
+        const double n0 = topsideNeFromNm(NmF2, hStartKm - hmF2Km, H0);
+        const double n1 = topsideNeFromNm(NmF2, hTopKm - hmF2Km, H0);
+        return 0.5 * (n0 + n1) * span * 1000.0 / kTecu;
+    }
     double sum = 0.0, hPrev = hStartKm;
     double nPrev = topsideNeFromNm(NmF2, hPrev - hmF2Km, H0);
     for (int i = 1; i <= n; ++i) {
@@ -50,6 +59,11 @@ inline double topsideTecSegment(double NmF2, double hmF2Km, double hStartKm,
         const double nv = topsideNeFromNm(NmF2, h - hmF2Km, H0);
         sum += 0.5 * (nPrev + nv) * (h - hPrev) * 1000.0;
         hPrev = h; nPrev = nv;
+    }
+    // P2-15: resto parcial [hStart + n*step, hTop] con trapecio final.
+    if (hPrev < hTopKm) {
+        const double nv = topsideNeFromNm(NmF2, hTopKm - hmF2Km, H0);
+        sum += 0.5 * (nPrev + nv) * (hTopKm - hPrev) * 1000.0;
     }
     return sum / kTecu;
 }

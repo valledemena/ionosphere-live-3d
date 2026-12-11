@@ -84,6 +84,29 @@ int main(int argc, char** argv) {
     auto bn = topside::biasRmseMap(m, o);
     check(bn.n == 0 && std::isnan(bn.rmse), "sin dato = NO MEDIBLE (NaN)");
 
+    // P2-15 (bug hunt 2026-12-10): el resto parcial se integra con
+    // trapecio final (antes se descartaba; rango < step devolvia 0).
+    {
+        const double nm = topside::nmF2(7.0);
+        // Caso A: rango menor que un paso (antes devolvia 0 entero).
+        const double a = topside::topsideTecSegment(nm, 300.0, 300.0, 310.0, 20.0);
+        check(a > 0.0, "P2-15 rango < step: TEC > 0 (antes 0)");
+        // monotonia: 10 km < 50 km < 200 km de rango
+        const double b = topside::topsideTecSegment(nm, 300.0, 300.0, 350.0, 20.0);
+        const double c = topside::topsideTecSegment(nm, 300.0, 300.0, 500.0, 20.0);
+        check(a < b && b < c, "P2-15 monotonia por rango");
+        // convergencia: step fino vs step grueso con resto parcial
+        // difieren poco (el trapecio del resto no rompe la convergencia)
+        const double coarse = topside::topsideTecSegment(nm, 300.0, 300.0, 1005.0, 100.0);
+        const double fine = topside::topsideTecSegment(nm, 300.0, 300.0, 1005.0, 20.0);
+        check(std::fabs(coarse - fine) / fine < 0.05,
+              "P2-15 step grueso vs fino difieren < 5% (con resto 5 km)");
+        // defaults con resto (19650/20 => resto 10): rango oro sigue en banda
+        const double tec = topside::topsideTec(foGold, hmGold, topside::kTopKm);
+        check(std::isfinite(tec) && tec >= 11.0 && tec <= 17.0,
+              "P2-15 defaults con resto 10 km: oro sigue en [11,17]");
+    }
+
     std::printf("F5 topside: failures=%d tec=%.3f TECU bias=%.3f rmse=%.3f\n",
                 failures, tec, b2.bias, b2.rmse);
     return failures == 0 ? 0 : 1;
