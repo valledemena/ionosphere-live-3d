@@ -113,11 +113,12 @@ static GridData radioInterpGrid(const std::vector<StationSample>& samples, int v
             float lonG = (float)gridcoords::gridLon(lonIdx, w);
             double wSum = wBg, vSum = (double)wBg * med;
             for (const auto& p : pts) {
-                float dlat = p.latDeg - latG;
-                float dlon = p.lonDeg - lonG;
-                if (dlon > 180.0f) dlon -= 360.0f;
-                if (dlon < -180.0f) dlon += 360.0f;
-                float d = sqrtf(dlat * dlat + dlon * dlon);
+                // P1-3: distancia gran circulo (gridDistanceDeg), como
+                // giroInterpGrid (:58) e interpLayerProfiles (M5). La plana
+                // subestimaba cerca de los polos (dlon sin cos phi) y
+                // admitia/ponderaba mal estaciones a >50 deg reales.
+                const float d = (float)geo::gridDistanceDeg(
+                    latG, lonG, (double)p.latDeg, (double)p.lonDeg);
                 if (d > maxDist) continue;
                 float val = RadioPropagationAdapter::stationValue(p, var, utc, kpProxy, xrayFlux);
                 if (val <= 0.0f) continue;
