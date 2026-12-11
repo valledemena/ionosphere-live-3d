@@ -20,6 +20,7 @@
 #include "Data/RadioPropagationAdapter.h"
 
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -103,6 +104,27 @@ int main() {
         expectTrue("sin grid + nmF2 -> rung 1 y Nm*2e5", rung == 1 && tec == 1e12f * 2e5f);
         tec = RadioPropagationAdapter::resolveTecSI(false, 0.0f, false, 0.0f, rung);
         expectTrue("nada -> rung 2 mock 15e16", rung == 2 && tec == 15.0f * 1e16f);
+    }
+
+    // P2-19 (bug hunt 2026-12-10): entrada no finita => Ned cero (sin
+    // propagación de NaN por la suma de armaduras).
+    {
+        const igrf::Ned qnan = igrf::fieldNed(std::numeric_limits<double>::quiet_NaN(),
+                                        0.0, 300.0);
+        expectTrue("fieldNed lat NaN => Ned cero",
+                   qnan.n == 0.0f && qnan.e == 0.0f && qnan.d == 0.0f);
+        const igrf::Ned inf = igrf::fieldNed(45.0,
+                                       std::numeric_limits<double>::infinity(),
+                                       300.0);
+        expectTrue("fieldNed lon inf => Ned cero",
+                   inf.n == 0.0f && inf.e == 0.0f && inf.d == 0.0f);
+        const igrf::Ned nanAlt = igrf::fieldNed(45.0, 0.0,
+                                          std::numeric_limits<double>::quiet_NaN());
+        expectTrue("fieldNed alt NaN => Ned cero",
+                   nanAlt.n == 0.0f && nanAlt.e == 0.0f && nanAlt.d == 0.0f);
+        // dipDeg/modNed con Ned cero: 0 (camino ya existente, sin NaN)
+        expectTrue("dipDeg(Ned cero) == 0", igrf::dipDeg(qnan) == 0.0f);
+        expectTrue("modNed(Ned cero) == 0", igrf::modNed(qnan) == 0.0f);
     }
 
     if (g_failures == 0) {
