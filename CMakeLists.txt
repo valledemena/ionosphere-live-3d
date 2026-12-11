@@ -596,6 +596,16 @@ add_executable(test_ebro_parse tests/test_ebro_parse.cpp src/Data/EbroAdapter.cp
 target_include_directories(test_ebro_parse PRIVATE src)
 target_link_libraries(test_ebro_parse PRIVATE CURL::libcurl)
 add_test(NAME ebro_parse COMMAND test_ebro_parse)
+# T-1 (bug hunt 2026-12-10): los dos TU de seam Ebro existian pero NUNCA
+# se compilaban (sin add_executable/add_test) => seams sin guardia en CI.
+add_executable(test_ebro_fetch_seam tests/test_ebro_fetch_seam.cpp src/Data/EbroAdapter.cpp)
+target_include_directories(test_ebro_fetch_seam PRIVATE src)
+target_link_libraries(test_ebro_fetch_seam PRIVATE CURL::libcurl)
+add_test(NAME ebro_fetch_seam COMMAND test_ebro_fetch_seam)
+add_executable(test_ebro_retr_seam tests/test_ebro_retr_seam.cpp src/Data/EbroAdapter.cpp)
+target_include_directories(test_ebro_retr_seam PRIVATE src)
+target_link_libraries(test_ebro_retr_seam PRIVATE CURL::libcurl)
+add_test(NAME ebro_retr_seam COMMAND test_ebro_retr_seam)
 set_property(TEST ebro_parse PROPERTY WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 set_property(TEST ebro_parse PROPERTY SKIP_RETURN_CODE 77)
 
