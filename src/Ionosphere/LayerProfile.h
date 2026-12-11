@@ -145,7 +145,7 @@ inline float evalNeTotal(const LayerProfile& p, float hKm, float cosChi, float f
                                                   (double)(hKm - p.hmF2),
                                                   topside::kH0);
         }
-        if (NeF2 > best) { best = NeF2; if (hKm > f2FloorKm(p)) win = 3; }   // estricto: E gana su propio voxel pico
+        if (NeF2 > best) { best = NeF2; win = 3; }   // P1-4: label del max de densidad (antes: bajo floor quedaba el label previo)
     }
     if (winner) *winner = win;
     return best;
@@ -190,7 +190,7 @@ inline float evalNeTotalWithFloor(const LayerProfile& p, float hKm, float cosChi
                                                   (double)(hKm - p.hmF2),
                                                   topside::kH0);
         }
-        if (NeF2 > best) { best = NeF2; if (hKm > floorKm) win = 3; }   // estricto: E gana su propio voxel pico
+        if (NeF2 > best) { best = NeF2; win = 3; }   // P1-4: label del max de densidad (antes: bajo floor quedaba el label previo)
     }
     if (winner) *winner = win;
     return best;
