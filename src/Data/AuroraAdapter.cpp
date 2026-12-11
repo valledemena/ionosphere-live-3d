@@ -1,4 +1,5 @@
 #include "AuroraAdapter.h"
+#include "AuroraParse.h"        // T-3: parseOvation puro (declaracion compartida)
 #include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <algorithm>
@@ -93,17 +94,25 @@ bool AuroraAdapter::fetchURL(const std::string& url, std::string& response) {
     return true;
 }
 
-bool AuroraAdapter::parseOvation(const std::string& json, double utc) {
-    // Dimensiones aqui (no solo en init): el worker usa instancias sin init().
-    grid_.width = gridW_;
-    grid_.height = gridH_;
-    grid_.values.assign(gridW_ * gridH_, 0.0f);
-    grid_.valid = false;
-    grid_.timestamp = 0.0;
-    std::vector<int> hits(gridW_ * gridH_, 0);
+// T-3 (bug hunt 2026-12-10): parseOvation extraido a funcion libre PURE
+// (sin estado de instancia): testable sin red/curl. El metodo de la clase
+// delega. Mismo cuerpo, con W/H/ GridData& explicitos.
+// NOTA del parser (fragilidad conocida del informe): el timestamp busca
+// "Forecast Time" + offset fijo de 15 chars; un feed con campos extra o key
+// renombrada cae a ts=0 y el grid usa el utc del fetch (fallback ya
+// existente). El test pinea el comportamiento con variantes malformadas.
+namespace auroraparse {
+
+bool parseOvation(const std::string& json, double utc, int gridW, int gridH,
+                               GridData& grid, std::string& err) {
+    grid.width = gridW;
+    grid.height = gridH;
+    grid.values.assign(gridW * gridH, 0.0f);
+    grid.valid = false;
+    grid.timestamp = 0.0;
 
     size_t coordPos = json.find("\"coordinates\"");
-    if (coordPos == std::string::npos) { error_ = "sin coordinates"; return false; }
+    if (coordPos == std::string::npos) { err = "sin coordinates"; return false; }
 
     // Timestamp del pronostico ("Forecast Time":"...Z").
     double ts = 0.0;
@@ -145,19 +154,25 @@ bool AuroraAdapter::parseOvation(const std::string& json, double utc) {
         const double lonE = (lon > 180.0) ? lon - 360.0 : lon;  // 0..360 -> -180..180
         int lonIdx = (int)floor((lonE + 180.0) / 5.0);
         int latIdx = (int)floor((lat + 90.0) / 2.5);
-        lonIdx = std::max(0, std::min(gridW_ - 1, lonIdx));
-        latIdx = std::max(0, std::min(gridH_ - 1, latIdx));
-        const int idx = latIdx * gridW_ + lonIdx;
-        if ((float)val > grid_.values[idx]) grid_.values[idx] = (float)val;  // max: borde nitido
-        hits[idx]++;
+        lonIdx = std::max(0, std::min(gridW - 1, lonIdx));
+        latIdx = std::max(0, std::min(gridH - 1, latIdx));
+        const int idx = latIdx * gridW + lonIdx;
+        if ((float)val > grid.values[idx]) grid.values[idx] = (float)val;  // max: borde nitido
         n++;
     }
-    if (n == 0) { error_ = "sin tripletes"; return false; }
+    if (n == 0) { err = "sin tripletes"; return false; }
 
     const double tsSafe = (std::isfinite(ts) && ts > 0.0) ? ts : ((std::isfinite(utc) && utc > 0.0) ? utc : 0.0);
-    grid_.timestamp = tsSafe;
-    grid_.valid = true;
+    grid.timestamp = tsSafe;
+    grid.valid = true;
     return true;
+}
+
+}  // namespace auroraparse
+
+bool AuroraAdapter::parseOvation(const std::string& json, double utc) {
+    // Delega en la funcion libre pura (T-3): mismo cuerpo, sin estado.
+    return auroraparse::parseOvation(json, utc, gridW_, gridH_, grid_, error_);
 }
 
 bool AuroraAdapter::fetchAurora(double utc) {
