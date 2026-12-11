@@ -200,6 +200,48 @@ int main() {
                    sp.maxValue == 77.0f && sp.minValue == 0.0f);
     }
 
+    // --- 9. P3-4: isoToEpoch valida calendario y rechaza S == 60 ---
+    {
+        // Pin de epoch, el mismo de la seccion 1: 2026-12-10 23:00:00Z.
+        const double expect = 20797.0 * 86400.0 + 23.0 * 3600.0;
+        expectTrue("P3-4 isoToEpoch: fecha valida con 'T'",
+                   auroraparse::isoToEpoch("2026-12-10T23:00:00Z") == expect);
+        expectTrue("P3-4 isoToEpoch: fecha valida con espacio (SWPC)",
+                   auroraparse::isoToEpoch("2026-12-10 23:00:00Z") == expect);
+        expectTrue("P3-4 isoToEpoch: 2024-02-29 (bisiesto 4) valido",
+                   auroraparse::isoToEpoch("2024-02-29T00:00:00Z") > 0.0);
+        expectTrue("P3-4 isoToEpoch: 2000-02-29 (bisiesto 400) valido",
+                   auroraparse::isoToEpoch("2000-02-29T00:00:00Z") > 0.0);
+        expectTrue("P3-4 isoToEpoch: 1900-02-29 (siglo no bisiesto) rechazado",
+                   auroraparse::isoToEpoch("1900-02-29T00:00:00Z") == 0.0);
+        expectTrue("P3-4 isoToEpoch: 2025-02-29 (no bisiesto) rechazado",
+                   auroraparse::isoToEpoch("2025-02-29T00:00:00Z") == 0.0);
+        expectTrue("P3-4 isoToEpoch: 2026-04-31 (abril 30 dias) rechazado",
+                   auroraparse::isoToEpoch("2026-04-31T00:00:00Z") == 0.0);
+        expectTrue("P3-4 isoToEpoch: 2026-12-31 valido",
+                   auroraparse::isoToEpoch("2026-12-31T00:00:00Z") > 0.0);
+        expectTrue("P3-4 isoToEpoch: S == 60 rechazado",
+                   auroraparse::isoToEpoch("2026-12-10T23:00:60Z") == 0.0);
+        expectTrue("P3-4 isoToEpoch: hora 24 rechazada",
+                   auroraparse::isoToEpoch("2026-12-10T24:00:00Z") == 0.0);
+        expectTrue("P3-4 isoToEpoch: minuto 60 rechazado",
+                   auroraparse::isoToEpoch("2026-12-10T23:60:00Z") == 0.0);
+        expectTrue("P3-4 isoToEpoch: mes 13 rechazado",
+                   auroraparse::isoToEpoch("2026-13-10T00:00:00Z") == 0.0);
+        expectTrue("P3-4 isoToEpoch: texto corto rechazado",
+                   auroraparse::isoToEpoch("2026-12-10") == 0.0);
+
+        // Gating de frescura: un Forecast Time inexistente cae al utc del
+        // fetch, igual que un timestamp malformado.
+        GridData g;
+        std::string err;
+        const bool ok = auroraparse::parseOvation(
+            "{\"Forecast Time\":\"2025-02-29T00:00:00Z\",\"coordinates\":[[0,0,5]]}",
+            4321.0, W, H, g, err);
+        expectTrue("P3-4 gating: fecha inexistente => timestamp = utc del fetch",
+                   ok && g.valid && std::fabs(g.timestamp - 4321.0) < 1e-6);
+    }
+
     std::printf("%d checks, %d fallos\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

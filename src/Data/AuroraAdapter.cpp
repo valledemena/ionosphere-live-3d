@@ -29,7 +29,17 @@ static bool readNumber(const std::string& s, size_t& i, double& out) {
     return true;
 }
 
-static double isoToEpoch(const std::string& t) {
+// P3-4 (bug hunt 2026-12-10): dias del mes, febrero bisiesto gregoriano
+// (divisible por 4, salvo siglo no divisible por 400).
+static int daysInMonth(int y, int m) {
+    static const int kDays[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (m == 2 && ((y % 4 == 0 && y % 100 != 0) || (y % 400 == 0))) return 29;
+    return kDays[m - 1];
+}
+
+namespace auroraparse {
+
+double isoToEpoch(const std::string& t) {
     if (t.size() < 19) return 0.0;
     auto isNum = [&](size_t pos, size_t n) {
         if (pos + n > t.size()) return false;
@@ -45,7 +55,12 @@ static double isoToEpoch(const std::string& t) {
     const int H  = std::atoi(t.substr(11, 2).c_str());
     const int Mi = std::atoi(t.substr(14, 2).c_str());
     const int S  = std::atoi(t.substr(17, 2).c_str());
-    if (Mo < 1 || Mo > 12 || D < 1 || D > 31 || H < 0 || H > 23 || Mi < 0 || Mi > 59 || S < 0 || S > 60)
+    // P3-4: el dia se valida contra el mes (antes D > 31 dejaba pasar
+    // 2026-04-31 y 2025-02-29, que daysFromCivil convertia en rollover
+    // silencioso) y S == 60 (segundo bisiesto) se rechaza: sumaba 60 s y
+    // desplazaba el timestamp un minuto.
+    if (Mo < 1 || Mo > 12 || D < 1 || D > daysInMonth(Y, Mo) || H < 0 || H > 23 ||
+        Mi < 0 || Mi > 59 || S < 0 || S > 59)
         return 0.0;
     auto daysFromCivil = [](int y, int m, int d) -> long long {
         y -= m <= 2;
@@ -57,6 +72,8 @@ static double isoToEpoch(const std::string& t) {
     };
     return (double)daysFromCivil(Y, Mo, D) * 86400.0 + H * 3600.0 + Mi * 60.0 + S;
 }
+
+}  // namespace auroraparse
 
 AuroraAdapter::AuroraAdapter() = default;
 
