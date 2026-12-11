@@ -11,11 +11,16 @@
 // Layout: data[(altIdx*latRes + latIdx)*lonRes + lonIdx],
 //   lonIdx 0 = lon -180, latIdx 0 = sur (lat -90) -- igual que GridData,
 //   altIdx 0 = altMinKm (abajo). Se guarda log10(Ne) normalizado 0..1.
+// P1-2: floorMask[i] = 1 si Ne real del voxel era < 1e8 (piso del rango
+// log): el voxel se guarda 0 en data[] para el render, pero integrateTEC
+// NO debe tratarlo como 1e8 m^-3 exactos (eso metia ~4.4 TECU espurios de
+// noche). Sin mask, el piso reintroducia el Ne clipeado al des-normalizar.
 struct DensityVolume {
     int lonRes = 72, latRes = 72, altRes = 48;
     float altMinKm = 60.0f, altMaxKm = 500.0f;
     std::vector<float> data;
     std::vector<unsigned char> layer;  // rama ganadora por muestra (0=D,1=E,2=F1,3=F2)
+    std::vector<unsigned char> floorMask;  // P1-2: 1 = Ne real < 1e8 (bajo el piso log)
     double timestamp = 0.0;
     bool valid = false;
 };
@@ -128,16 +133,24 @@ inline PeakGrids extractPeakGrids(const DensityVolume& v) {
 // TEC[TECU] = (1/1e16) * integral trapezoidal de Ne[m^-3] dh[m].
 // Des-normaliza (el volumen guarda log10 0..1) y usa el Δh real por tramo
 // (alturas en ^1.5, NO uniformes).
+// P1-2: los voxels con floorMask=1 (Ne real < 1e8, clipeados a 0 para el
+// render) NO se des-normalizan a 1e8: cuentan como ~0 (fondo limpio de
+// noche). Con mask vacia (compatibilidad: volumenes construidos antes del
+// fix o por otra via) el comportamiento es el historico.
 inline float integrateTEC(const DensityVolume& v, int latIdx, int lonIdx) {
     if (!v.valid || v.data.empty()) return 0.0f;
     const int W = v.lonRes, H = v.latRes, A = v.altRes;
     if (latIdx < 0 || latIdx >= H || lonIdx < 0 || lonIdx >= W || A < 2) return 0.0f;
+    const bool hasMask = (v.floorMask.size() == v.data.size());
     double tec = 0.0;
     for (int a = 0; a + 1 < A; a++) {
         float n0 = v.data[((size_t)a * H + latIdx) * W + lonIdx];
         float n1 = v.data[((size_t)(a + 1) * H + latIdx) * W + lonIdx];
-        double Ne0 = pow(10.0, 8.0 + 4.5 * n0);
-        double Ne1 = pow(10.0, 8.0 + 4.5 * n1);
+        const size_t i0 = ((size_t)a * H + latIdx) * W + lonIdx;
+        const size_t i1 = ((size_t)(a + 1) * H + latIdx) * W + lonIdx;
+        // P1-2: voxel bajo el piso => contribute ~0 (no 1e8 exactos).
+        double Ne0 = (hasMask && v.floorMask[i0]) ? 0.0 : pow(10.0, 8.0 + 4.5 * n0);
+        double Ne1 = (hasMask && v.floorMask[i1]) ? 0.0 : pow(10.0, 8.0 + 4.5 * n1);
         double dh = (volumeAltKm(a + 1, A, v.altMinKm, v.altMaxKm) -
                      volumeAltKm(a, A, v.altMinKm, v.altMaxKm)) * 1000.0;
         tec += 0.5 * (Ne0 + Ne1) * dh;
@@ -189,6 +202,7 @@ inline DensityVolume buildDensityVolume(const std::vector<LayerProfile>& profile
     vol.altMaxKm = altMaxKm;
     vol.data.assign((size_t)lonRes * latRes * altRes, 0.0f);
     vol.layer.assign((size_t)lonRes * latRes * altRes, 0);
+    vol.floorMask.assign((size_t)lonRes * latRes * altRes, 0);
     vol.valid = false;
     if ((int)profiles.size() != lonRes * latRes) return vol;
 
@@ -224,9 +238,15 @@ inline DensityVolume buildDensityVolume(const std::vector<LayerProfile>& profile
                 if (w > 3) w = 3;
                 float l10 = (ne > 0.0f) ? log10f(ne) : 0.0f;
                 float n = (l10 - 8.0f) / (12.5f - 8.0f);
+                // P1-2: Ne real bajo el piso log (1e8) => voxel clipeado a 0.
+                // floorMask=1 para que integrateTEC lo trate como ~0, no como
+                // 1e8 exactos (el piso reintroducia ~4.4 TECU espurios de noche).
+                const bool belowFloor = (ne < 1.0e8f);
                 n = std::max(0.0f, std::min(1.0f, n));
                 vol.data[((size_t)a * latRes + latIdx) * lonRes + lonIdx] = n;
                 vol.layer[((size_t)a * latRes + latIdx) * lonRes + lonIdx] = (unsigned char)w;
+                vol.floorMask[((size_t)a * latRes + latIdx) * lonRes + lonIdx] =
+                    belowFloor ? 1 : 0;
             }
         }
     }
