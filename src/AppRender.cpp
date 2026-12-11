@@ -971,9 +971,10 @@ void App::render() {
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Starfield background. Decorative only.");
     ImGui::Checkbox("Terminator", &impl->terminatorVisible);
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("Thin ring on the day/night boundary (follows the real sun). Turn off if you prefer a clean globe.");
-    bool sunWas = impl->sunVisible;
-    ImGui::Checkbox("Sun", &impl->sunVisible);  // M11 (N2: abrir patea)
-    if (impl->sunVisible && !sunWas) impl->sdoKick.store(true);
+    bool sunWas = impl->sunVisible.load();
+    bool sunTmp = sunWas;
+    if (ImGui::Checkbox("Sun", &sunTmp)) impl->sunVisible.store(sunTmp);  // M11 (N2: abrir patea) [P0-5: atomico]
+    if (impl->sunVisible.load() && !sunWas) impl->sdoKick.store(true);
     if (ImGui::IsItemHovered()) ImGui::SetItemTooltip("SDO solar disk (HMI/AIA-304) with active regions. Downloads only while open (1 JPG/15 min).");
 
     // (Release-prep: cartoon solar retirado — 6 manchas fijas simuladas;
@@ -2112,9 +2113,11 @@ void App::render() {
             ImGui::MenuItem("Timeline", nullptr, &impl->showWinTime);
             {
                 // M11 kick-on-open preservado al conmutar Sun desde el menu.
-                bool sunWasM = impl->sunVisible;
-                if (ImGui::MenuItem("Sun", nullptr, &impl->sunVisible))
-                    if (impl->sunVisible && !sunWasM) impl->sdoKick.store(true);
+                bool sunWasM = impl->sunVisible.load();
+                bool sunTmpM = sunWasM;
+                if (ImGui::MenuItem("Sun", nullptr, &sunTmpM))
+                    impl->sunVisible.store(sunTmpM);  // [P0-5: atomico]
+                if (impl->sunVisible.load() && !sunWasM) impl->sdoKick.store(true);
             }
             // Lote 3: resumen de WSPR / ENLIL / NWS (no enciende las capas).
             ImGui::MenuItem("Geospace", nullptr, &impl->geoPanelOpen);

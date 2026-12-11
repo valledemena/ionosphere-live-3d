@@ -338,9 +338,10 @@ void App::fetchWorker() {
     double lastDataPassUtc = -1e18;  // M12/N1: ultimo pase de datos completo
     // M12: carril SDO (N1/D2/D4/N5 + fix2). Publica cambios; silent en steady.
     auto runSdo = [&](double ep) {
-        sdo.setVisible(impl->sunVisible);
-        const SdoProduct want = impl->sunProduct == 1 ? SdoProduct::A304 : SdoProduct::HMIIF;
-        const SdoProduct other = impl->sunProduct == 1 ? SdoProduct::HMIIF : SdoProduct::A304;
+        sdo.setVisible(impl->sunVisible.load(std::memory_order_relaxed));   // [P0-5: atomico]
+        const int sunProd = impl->sunProduct.load(std::memory_order_relaxed);  // [P0-5: atomico]
+        const SdoProduct want = sunProd == 1 ? SdoProduct::A304 : SdoProduct::HMIIF;
+        const SdoProduct other = sunProd == 1 ? SdoProduct::HMIIF : SdoProduct::A304;
         const bool switched = (int)want != sdoLastWant;
         sdoLastWant = (int)want;
         if (switched) {
@@ -379,15 +380,6 @@ void App::fetchWorker() {
     };
     while (!impl->shutdownRequested.load()) {
         double epoch = (double)std::time(nullptr);
-        // E3: autosave si la GUI cambio (antes solo se guardaba al salir y un
-        // crash perdia los cambios). Como mucho una comprobacion cada 10 s.
-        {
-            static double lastSettingsCheck = 0.0;
-            if (epoch - lastSettingsCheck >= 10.0) {
-                lastSettingsCheck = epoch;
-                if (serializeSettings() != impl->lastSavedSettings) saveSettings();
-            }
-        }
         const bool kicked = impl->sdoKick.exchange(false);  // M12/N1
         // N1: kick con datos frescos (<60 s) salta 1-6; primer pase siempre full.
         const bool sdoLane = kicked && !firstPass && (epoch - lastDataPassUtc < 60.0);
@@ -886,7 +878,7 @@ void App::rebuildSlice(bool force) {
 // Solo dato real (el writer jamas cachea simulated); >maxAge puebla
 // replay pero no current. Badge "cache" hasta que llegue live.
 void App::restoreTecCache() {
-    if (!impl->tecCacheEnabled) return;
+    if (!impl->tecCacheEnabled.load(std::memory_order_relaxed)) return;   // [P0-5]
     teccache::ScanResult scan = teccache::loadCached(paths::cacheRootString());
     if (scan.frames.empty()) return;
     {
@@ -975,7 +967,7 @@ void App::pushHistoryFrame(const GridData& grid, double ts, bool simulated) {
     // frame y el hilo de render se bloqueaba en consumeBundles(). Ahora el
     // mutex solo Cubre la memoria; save/remove se hacen fuera.
     bool doSave = teccache::shouldCacheFrame(grid.valid, simulated,
-                                             impl->tecCacheEnabled);
+                                             impl->tecCacheEnabled.load(std::memory_order_relaxed));  // [P0-5]
     bool doRemove = false;
     double dropTs = 0.0;
     {
@@ -1027,17 +1019,21 @@ void App::uploadSunTexture(const SdoImage& im) {
 
 // M11: ventana Sun (disco SDO + ARs). Primera imagen en la UI del motor.
 void App::drawSunPanel() {
-    if (!impl->sunVisible) return;
+    if (!impl->sunVisible.load(std::memory_order_relaxed)) return;
     SunPanelInput in;
-    const int dp = impl->sunProduct >= 0 && impl->sunProduct <= 1 ? impl->sunProduct : 0;
+    // P0-5: staging locales (hilo main) para los punteros crudos de ImGui;
+    // se sincronizan con los atomicos antes/después del draw.
+    int sunProductStaging = impl->sunProduct.load(std::memory_order_relaxed);
+    bool sunVisibleStaging = impl->sunVisible.load(std::memory_order_relaxed);
+    const int dp = sunProductStaging >= 0 && sunProductStaging <= 1 ? sunProductStaging : 0;
     in.texId = impl->sunTex[dp];
     auto ix = impl->getIndices();
     in.spots = ix ? &ix->spots : nullptr;
     in.utc = (double)std::time(nullptr);
-    in.pProduct = &impl->sunProduct;
+    in.pProduct = &sunProductStaging;
     in.pKick = &impl->sdoKick;
-    in.pVisible = &impl->sunVisible;
-    const bool a304 = impl->sunProduct == 1;
+    in.pVisible = &sunVisibleStaging;
+    const bool a304 = sunProductStaging == 1;
     in.prodName = a304 ? "SDO - AIA 304 (cromosfera)" : "SDO - HMI (fotosfera)";
     in.prodTag = a304 ? "A304" : "HMIIF";
     char tbuf[16] = "--:--";
@@ -1058,6 +1054,10 @@ void App::drawSunPanel() {
         snprintf(xbuf, sizeof(xbuf), "%c%.1f", xB->latest.fclass, (double)xB->latest.fsub);
     in.xrayText = xbuf;
     impl->sunPanel.draw(in, impl->sunGeom);
+    // P0-5: publicar cambios de staging (X de ventana / click producto) al
+    // atomico backing compartido con fetchWorker.
+    impl->sunVisible.store(sunVisibleStaging, std::memory_order_relaxed);
+    impl->sunProduct.store(sunProductStaging, std::memory_order_relaxed);
 }
 
 // Lote 3: panel Geospace. Reune los snapshots reales de las tres capas

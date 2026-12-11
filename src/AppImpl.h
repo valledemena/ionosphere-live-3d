@@ -599,8 +599,10 @@ struct App::Impl {
     std::shared_ptr<const XrayBundle> lastXray;
     std::shared_ptr<const SdoBundle> lastSdo;  // M11
     // M11: Sun (disco SDO + ARs).
-    int sunProduct = 0;             // 0=HMIIF 1=A304 (click alterna)
-    bool sunVisible = true;         // toggle Globe + gate de trafico
+    // P0-5(a): compartidos con fetchWorker (App.cpp runSdo los lee) y UI
+    // main (checkbox/menu/SunPanel). Atomicos: torn values imposibles.
+    std::atomic<int> sunProduct{0};             // 0=HMIIF 1=A304 (click alterna)
+    std::atomic<bool> sunVisible{true};         // toggle Globe + gate de trafico
     GLuint sunTex[2] = {0, 0};      // D1: una por producto (toggle = 1 frame)
     int sunTexW[2] = {0, 0}, sunTexH[2] = {0, 0};
     double sunUpTime[2] = {-1.0, -1.0};  // ultimo subido por producto (hilo main)
@@ -668,7 +670,9 @@ struct App::Impl {
     // El worker la activa al publicar el primer TEC real (no mock).
     std::atomic<bool> liveTecArrived{false};
     // M10 (cache TEC en disco): settings + estado de restore.
-    bool tecCacheEnabled = true;
+    // P0-5(c): leido por pushHistoryFrame (histPreloadThread y main) y
+    // escrito en loadSettings (main). Atomico: torn values imposibles.
+    std::atomic<bool> tecCacheEnabled{true};
     double tecCacheMaxAgeH = 72.0;   // >maxAge puebla replay, no current
     // C1b: 36/144/432 = 6/24/72 h de backfill. atomic: la UI lo escribe y el
     // hilo de precarga lo lee cuando arranca cada pasada (precarga inicial y
