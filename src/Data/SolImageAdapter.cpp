@@ -99,6 +99,13 @@ const char* SolImageAdapter::sourceTag(const SolImage& img) {
     return img.fromCache ? "cached" : "live";
 }
 
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int SolImageAdapter::xferCallback(void* clientp, long long, long long,
+                                  long long, long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t SolImageAdapter::writeCallback(char* ptr, size_t size, size_t nmemb,
                                       void* userdata) {
     Sink* sink = static_cast<Sink*>(userdata);
@@ -133,6 +140,10 @@ bool SolImageAdapter::download(const std::string& url, std::vector<unsigned char
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)kMaxBodyBytes);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &SolImageAdapter::writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
     const CURLcode res = curl_easy_perform(curl);
     long http = 0;
@@ -333,10 +344,14 @@ bool SolImageAdapter::fetch(double utc) {
 
 void SolImageAdapter::fetchAsync(double utc) {
     if (fetching_.exchange(true)) return;  // ya hay una en curso
-    std::thread([this, utc]() {
+    // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
+    // el join es formal (nunca deberia bloquear aqui).
+    if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
+    worker_ = std::thread([this, utc]() {
         fetch(utc);
         fetching_.store(false);
-    }).detach();
+    });
 }
 
 SolImage SolImageAdapter::getImage(SolProduct product) const {

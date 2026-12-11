@@ -4,6 +4,7 @@
 #include <map>
 #include <mutex>
 #include <atomic>
+#include <thread>
 
 // Un punto de la serie temporal de una estacion (fila de scaled.php).
 struct GiroHistoryPoint {
@@ -72,6 +73,12 @@ class GiroAdapter {
 public:
     GiroAdapter();
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso = ronda getbest (12 s por estacion, secuencial; la cancelacion aplica por request).
+    ~GiroAdapter() {
+        cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+        if (worker_.joinable()) worker_.join();
+    }
     // Descarga el catalogo de estaciones (code,name,lat,lon). Bloquea ~1s.
     bool fetchCatalog();
     // Lanza un hilo en background que consulta cada estacion del catalogo y
@@ -124,6 +131,8 @@ public:
     bool isPolled(const std::string& code) const;
 
 private:
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     bool fetchURL(const std::string& url, std::string& response);
     // M4 (7.1): GET getbest por estacion (UA propio, timeout 12 s).
@@ -143,6 +152,8 @@ private:
     std::vector<StationSample> samples_;
     std::map<std::string, FetchState> fetchState_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     std::atomic<int> progress_{0};
     // M4R-A: conteo vivo de la ronda (lo publica getNetStatus).
     std::atomic<int> roundAttempts_{0};
