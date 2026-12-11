@@ -179,6 +179,28 @@ int main() {
         check("P2 OFF SHA256 == ON SHA256 (byte-id)", hA==hB);
     }
 
+    // P2-1 (bug hunt 2026-12-10): caso degenerado — eje dipolar y sol
+    // ~paralelos a ±Z_Tierra: el fallback viejo normalize(cross(z, Z))
+    // producía NaN (cross ~ 0). Con el esquema multi-candidato (A-F6)
+    // el marco es finito y ortonormal.
+    {
+        const glm::dvec3 axisZ(0.0, 0.0, 1.0);
+        const glm::dvec3 sunZ(0.0, 0.0, 1.0);
+        const swt::Frame f = swt::smFrameTierra(axisZ, sunZ);
+        const double nx = glm::length(f.x), ny = glm::length(f.y), nz = glm::length(f.z);
+        check("P2-1 eje||sol ~Z: marco finito (sin NaN)",
+              std::isfinite(nx) && std::isfinite(ny) && std::isfinite(nz));
+        check("P2-1 eje||sol ~Z: ortonormal (x,y,z unitarios)",
+              std::fabs(nx - 1.0) < 1e-9 && std::fabs(ny - 1.0) < 1e-9 &&
+              std::fabs(nz - 1.0) < 1e-9);
+        const double ortho = glm::dot(f.x, f.z);
+        check("P2-1 eje||sol ~Z: x perp z", std::fabs(ortho) < 1e-9);
+        // variante -Z: mismo caso espejado
+        const swt::Frame g = swt::smFrameTierra(glm::dvec3(0.0, 0.0, -1.0), sunZ);
+        check("P2-1 eje -Z: marco finito",
+              std::isfinite(glm::length(g.x)) && std::isfinite(glm::length(g.y)));
+    }
+
     std::printf("\n%d fallos\n", fail);
     return fail == 0 ? 0 : 1;
 }
