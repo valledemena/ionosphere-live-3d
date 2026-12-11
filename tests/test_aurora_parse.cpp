@@ -164,6 +164,42 @@ int main() {
         expectTrue("delegacion: firma libre compila y es callable", true);
     }
 
+    // --- 8. P3-3: gridStats (resumen puro / cobertura) ---
+    {
+        GridData zero;
+        zero.width = 3;
+        zero.height = 2;
+        zero.values.assign(6, 0.0f);
+        const auroraparse::GridStats z = auroraparse::gridStats(zero);
+        expectTrue("P3-3 gridStats: grid a cero => min 0 max 0",
+                   z.minValue == 0.0f && z.maxValue == 0.0f);
+        expectTrue("P3-3 gridStats: grid a cero => cobertura 0/6",
+                   z.nonZeroCells == 0 && z.cells == 6);
+
+        GridData g2;
+        g2.width = 2;
+        g2.height = 2;
+        g2.values = {0.0f, 1.5f, 3.0f, 0.0f};
+        const auroraparse::GridStats s2 = auroraparse::gridStats(g2);
+        expectTrue("P3-3 gridStats: min/max exactos (0, 3)",
+                   s2.minValue == 0.0f && s2.maxValue == 3.0f);
+        expectTrue("P3-3 gridStats: cobertura = celdas > 0 (2/4)",
+                   s2.nonZeroCells == 2 && s2.cells == 4);
+
+        // Produccion: payload con 3 tripletes en celdas distintas.
+        // (36,60) lon 0 lat 60; (71,18) lon 180 lat -45; (45,54) lon 45 lat 45.
+        GridData gp;
+        std::string ep;
+        const bool okp = auroraparse::parseOvation(
+            "{\"coordinates\":[[0,60,33],[180,-45,77],[45,45,12]]}",
+            1000.0, W, H, gp, ep);
+        const auroraparse::GridStats sp = auroraparse::gridStats(gp);
+        expectTrue("P3-3 gridStats: payload real => cobertura 3/5184",
+                   okp && sp.nonZeroCells == 3 && sp.cells == W * H);
+        expectTrue("P3-3 gridStats: payload real => max 77 min 0",
+                   sp.maxValue == 77.0f && sp.minValue == 0.0f);
+    }
+
     std::printf("%d checks, %d fallos\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

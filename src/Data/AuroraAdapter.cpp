@@ -168,6 +168,22 @@ bool parseOvation(const std::string& json, double utc, int gridW, int gridH,
     return true;
 }
 
+// P3-3: una sola pasada, sin allocaciones. Cobertura = celdas con valor > 0
+// (el parser nunca escribe negativos; el clamp de val < 0 ya existe).
+GridStats gridStats(const GridData& grid) {
+    GridStats st;
+    st.cells = (int)grid.values.size();
+    if (grid.values.empty()) return st;
+    st.minValue = grid.values[0];
+    st.maxValue = grid.values[0];
+    for (float v : grid.values) {
+        st.minValue = fminf(st.minValue, v);
+        st.maxValue = fmaxf(st.maxValue, v);
+        if (v > 0.0f) st.nonZeroCells++;
+    }
+    return st;
+}
+
 }  // namespace auroraparse
 
 bool AuroraAdapter::parseOvation(const std::string& json, double utc) {
@@ -191,11 +207,11 @@ bool AuroraAdapter::fetchAurora(double utc) {
         grid_.timestamp = 0.0;
         return false;
     }
-    float minv = 1e9f, maxv = -1e9f;
-    for (float v : grid_.values) { minv = fminf(minv, v); maxv = fmaxf(maxv, v); }
+    const auroraparse::GridStats st = auroraparse::gridStats(grid_);
     lastFetchUtc_ = utc;
     simulated_ = false;
     error_.clear();
-    printf("[AuroraAdapter] Ovation OK (%dx%d): min=%.1f max=%.1f\n", grid_.width, grid_.height, minv, maxv);
+    printf("[AuroraAdapter] Ovation OK (%dx%d): min=%.1f max=%.1f cobertura=%d/%d celdas\n",
+           grid_.width, grid_.height, st.minValue, st.maxValue, st.nonZeroCells, st.cells);
     return true;
 }
