@@ -1,7 +1,12 @@
 # P1-1 — Pre-registro ligero: signo del dipolo en `FieldLineModel` (DW.86/87)
 
-- **Estado**: PRE-REGISTRO (doc-only, sin implementación). Requiere V/A y GO antes de codificar.
+- **Estado**: PRE-REGISTRO (doc-only, sin implementación). V/A recibido; pendiente GO de merge.
 - **Fecha**: 2026-12-11. Autor del pre-registro: OpenCode (DeepSeek V4.1 Flash).
+- **V/A**: GLM, 2026-12-11 — **CONFORME CONDICIONADO** con cinco condiciones (C1–C5),
+  incorporadas en §3 (A3/A4), §5 (pines) y §8 (trazabilidad).
+- **Resultado PR-A**: A1–A3 verdes (`test_fieldline_model_df`, `ALL OK`), A4 con
+  `ctest` 112/112 (1 skipped: `golden_gl` NO MEDIBLE, ver §5) y smoke OFF byte-id;
+  A5 queda como diagnóstico, no gate.
 - **Origen**: hallazgo `P1-1` de `whiteboard/glm_bug_report_20261210.md` (bug hunt 2026-12-10).
 - **Base de evidencia**: `origin/master = 2592394` (merge de #192), árbol limpio en los ficheros citados.
 - **Alcance del pre-registro**: solo el **signo del dipolo** en `src/Utils/FieldLineModel.h` y su
@@ -76,10 +81,13 @@ convenio de Gauss.
   y los contadores iguales. **Si la geometría cambia, H2 es falsa y el cambio se para (NO
   MEDIBLE).**
 
-- **H3 (alternativa que se rechaza sin pre-registro propio)**: corregir solo el dipolo, dejando
-  `B_eff` norte (`C = +1`). Eso **espeja** la topología: el punto neutro de la configuración
-  declarada de PR3 pasaría del eje +z al -z, cambiando el significado declarado de `C`. No se
-  propone aquí.
+- **H3 (variante que se rechaza sin pre-registro propio)**: negar el dipolo y **dejar `B_eff` en
+  sur** (`C = -1` en la convención post-`fabs`). Entonces, en el eje, dipolo y `B_eff` apuntan ambos
+  a `-z`: la cancelación que hoy produce el punto neutro norte desaparece y la topología declarada
+  de PR3 cambia de una forma que **no** es una simple negación del campo. No se propone aquí.
+  (La variante que sí preserva la geometría es negar dipolo y `B_eff` **juntos**, que es el plan de
+  PR-A; y negar solo `kB0nT` sin `fabs` también niega ambos, pero rompe el significado de `C`, ver
+  §5 riesgo 4.)
 
 Consecuencia honesta: el hallazgo P1-1 es real como **inconsistencia de signo/convención**
 (verificable numéricamente), pero **no** implica que el dibujo actual esté en el hemisferio
@@ -105,13 +113,31 @@ Todos se evalúan con tests puros (sin GL, sin red) salvo A4, que es de proceso.
 - **A3 — invariancia acoplada (H2)**. Con dipolo y `B_eff` negados a la vez,
   `flmodel::traceFieldLine` con los seeds pre-registrados
   `(0,0,5)`, `(0,0,15)`, `(3,0,0)`, `(0,3,0)`, `(0.1,0,2.5)`, `(0,0.1,-2.5)`,
-  `TraceOpts{ds=0.05, maxSteps=8000, rMin=1.02, rMax=30, xTail=-60}`:
-  mismo número de puntos, `max |Δp| ≤ 1e-9` por coordenada (comparando el conjunto, orden
-  invertido permitido) y los seis contadores iguales. Si falla: NO MEDIBLE y parar.
+  `TraceOpts{ds=0.05, maxSteps=8000, rMin=1.02, rMax=30, xTail=-60}`.
+
+  **Método de comparación (determinista; C1).** Para cada seed se copian las dos listas
+  `pointsSm` (configuración actual y configuración negada), se **ordenan lexicográficamente por
+  `(x, y, z)`** con `std::sort` y se comparan índice a índice. Criterio:
+  1. mismo tamaño;
+  2. `max |Δp| ≤ 1e-9` por coordenada;
+  3. `ok` y los seis contadores (`closed`, `openTail`, `hitInner`, `hitOuter`, `hitTail`,
+     `hitNeutral`) iguales.
+
+  `Δ = 0` es lo esperado: la negación del campo es exacta en IEEE (`(−a)+(−b) = −(a+b)`,
+  `normalize(−v) = −normalize(v)`) y el paso RK2 se refleja exacto, de modo que la traza nueva es
+  la actual con el orden invertido (y `+B`/`−B` intercambiados). El 1e-9 es la cota declarada, no
+  el valor esperado. No se admite comparación "a ojo" ni el criterio "orden invertido permitido":
+  la ordenación lexicográfica es el criterio.
+
+  Si A3 falla: NO MEDIBLE y parar (H2 falsa).
 
 - **A4 — flags OFF, sin regresión**. `cuspFieldLineMode` y `magnetosphereFieldLineV2` siguen OFF
   por defecto; con OFF no hay draws nuevos ni cambio de SHA/byte-id del baseline declarado. El
-  criterio es de proceso: build + ctest + smoke OFF byte-id.
+  criterio es de proceso: build + ctest + smoke OFF byte-id. **El golden GL no debe cambiar**: el
+  fixture `tests/test_golden_gl.cpp:100-101` fija `setFieldLineV2(false)` y
+  `setMouthFunnel(false)`, y el trazado solo se ejecuta dentro de `if (fieldLineV2_)`
+  (`MagnetosphereLayer.cpp:412-420`), así que el signo no puede alcanzar el golden. Si el golden
+  cambia, se para aunque el resto pase (C3).
 
 - **A5 — barrido dry-run (diagnóstico, NO gate)**. Tabla de contadores por hemisferio
   (closed/openTail/neutral) antes y después, con `B_eff` del default y con el `C` de PR3. Se
@@ -167,6 +193,38 @@ observados. No se admite "PASS por skip".
    significado declarado de `C` (`C = -1` pasaría a producir norte) y deja el modelo expuesto al
    mismo error en el siguiente cambio de signo. Se pre-registra `fabs` + `C = +1` como opción.
 
+**Pines y valores antes/después (obligatorio en PR-A; C2 y C4).** PR-A debe listar **cada** pin
+tocado con la salida literal antes y después (stdout del test, no "esperado"), y justificar el
+cambio como flip de etiqueta o invariancia esperada por H2. Prohibido el re-baseline silencioso.
+
+| Pin | Antes (medido) | Después (medido en PR-A) | Justificación |
+|-----|----------------|--------------------------|---------------|
+| `test_fieldline_model_df` `bEff(-5,2)` / `bEff(-10,4)` | `31.124` / `58.649` nT; monotónico | `31.124` / `58.649` nT; monotónico | `fabs` en `bEff_nT`: `C` conserva su significado; sin cambio numérico |
+| `test_fieldline_model_df` `beS` | `beS = -bEff(...,1)` (sur) | `beN = +bEff(...,1)` (norte) | flip de etiqueta; la geometría es la negación exacta |
+| `rN analytic` | `12.355` | `12.355` | `(2·\|B0\|/\|Be\|)^{1/3}`; `\|B0\|` y `\|Be\|` no cambian |
+| `below` (inner,outer,neutral) | `1,1,0`; `endNear=0.055` | `1,1,0`; `0.055` | traza idéntica salvo orden (H2/A3) |
+| `above` (inner,outer,neutral) | `0,1,0`; `endNear=0.055` | `0,1,0`; `0.055` | ídem |
+| `dipole-only seed(4,0,0)` `n` | `181` | `181` | `bEff=0`: campo negado exacto |
+| `test_dw87_pr2_smoke` hash OFF (×3) | `a1aeaf26cd736994` | `a1aeaf26cd736994` (idéntico) | v2 OFF: el trazado no se ejecuta |
+| `test_dw87_pr2_smoke` hash ON (×3) | `69c0220af60b2428` | `9baafe3e47579bba` (**cambia**) | ver nota debajo: fase de decimación, no topología |
+| `test_dw87_pr2_smoke` `v2Count`/`closed`/`sep` | `14992` / `192` / `32` | `14992` / `192` / `32` (idénticos) | H2: clasificación por línea invariante |
+| `AppRender.cpp:1639` tooltip | `"Sur(-z)=separatriz/cuspide declarada..."` | `"Norte(+z)=separatriz/cuspide declarada..."` | `C` pasa a `+1`; la UI no puede decir lo contrario que el código (C4) |
+| `FieldLineModel.h` comentario | `"B_eff actual es uniforme norte (+z_SM)"` (falso: el call site usaba `C=-1`) | comentario alineado, con nota histórica | el comentario ya contradecía el código; PR-A lo alinea |
+| `MagnetosphereLayer.cpp:419-420` comentario | `"B_eff sur (-z_SM, C=-1)"` | `"B_eff norte (+z_SM, C=+1)"` | cambio declarado (C4) |
+
+**Nota sobre el hash ON del smoke (`69c0220a...` → `9baafe3e...`).** No es un cambio de topología y
+**no se re-basa ningún test** (el smoke no pinea hashes literales). El trazador devuelve el **mismo
+conjunto de puntos** (A3: `max |Δp| = 0.000e+00` en los 6 seeds) pero **en orden inverso**, porque la
+negación intercambia `+B` y `−B`. El render decima con `for (i = 0; i < n; i += step)`
+(`MagnetosphereLayer.cpp:456`), es decir, muestrea desde el índice 0; al invertirse la lista cambia
+la **fase** del muestreo y por tanto los vértices exactos dibujados (cuerdas distintas), aunque la
+línea y la clasificación (`closed=192`, `sep=32`, `v2Count=14992`) son las mismas. El OFF no cambia
+(`a1aeaf26...`). Hacer la decimación invariante al sentido de la traza sería un cambio de render
+aparte, fuera del alcance de PR-A.
+
+Si el conjunto de puntos o los contadores cambian, **no es un pin a actualizar**: es evidencia de H2
+falsa y PR-A se para.
+
 **Rollback**: un solo commit reversible (`kB0nT` y `C`); sin migraciones ni estado persistido.
 
 ---
@@ -206,3 +264,24 @@ dipolo grado1 en eje N, r=2RE: Bz = 2*g10/r^3 = -7337.500 nT
 
 La sonda es temporal y no forma parte del PR; su fuente es de 12 líneas y solo llama a
 `igrf::fieldNed/modNed/dipDeg`.
+
+---
+
+## 8. Veredicto V/A de GLM y trazabilidad de condiciones
+
+GLM, 2026-12-11: **CONFORME CONDICIONADO**. Mapa condición → sitio de este documento:
+
+| # | Condición de GLM | Dónde queda fijada |
+|---|------------------|--------------------|
+| C1 | A3 con método determinista de comparación de conjuntos (ordenar lexicográficamente y comparar; no "orden invertido a ojo"), `max \|Δp\| ≤ 1e-9` y los 6 contadores iguales | §3 A3 (método y criterio completos) |
+| C2 | Listar **cada** pin actualizado con antes/después (`test_fieldline_model_df`, `test_dw87_pr2_smoke`: conteos/hashes) y justificar flip de etiqueta/topología; nunca re-baseline silencioso | §5 "Pines y valores antes/después" (tabla con los valores actuales medidos) |
+| C3 | Flags OFF por defecto; el golden GL no debe cambiar (v2/funnel OFF en el fixture); si cambia, parar | §3 A4 (con referencias al fixture y al `if (fieldLineV2_)`); §5 tabla |
+| C4 | Actualizar comentario/tooltip del call site donde `C` pasa de `-1` (sur) a `+1` (norte) para que la UI no contradiga al código | §5 tabla (tooltip `AppRender.cpp:1639` + comentarios de `MagnetosphereLayer.cpp:419-420` y `FieldLineModel.h:7`) |
+| C5 | Sin PASS físico (modelo declarado); A5 queda diagnóstico, no gate | §3 A5, §4 "NO ES" y §6 |
+
+Consecuencia: con #193 mergeado y CI verde, PR-A (puro) usa A1–A4 como gates; A5 se publica como
+diagnóstico.
+
+Los pre-registros `docs/DW.87-PR3-PRERREGISTRO.md` y `docs/DW.87-PR4-PRERREGISTRO.md` describen el
+estado **previo** (B_eff sur, `C = -1`) y se conservan como históricos; este documento es el que
+rige a partir de P1-1.

@@ -862,6 +862,7 @@ target_include_directories(test_cusp_visual PRIVATE src libs/glad/include libs/g
 add_test(NAME cusp_visual COMMAND test_cusp_visual)
 
 # DW.87-DF PR1: campo dipolo + B_eff uniforme, trazado RK2 (puro, sin GL)
-add_executable(test_fieldline_model_df tests/test_fieldline_model_df.cpp)
+# P1-1: incluye src/Utils/Igrf.cpp para el gate A2 (sentido vs IGRF produccion)
+add_executable(test_fieldline_model_df tests/test_fieldline_model_df.cpp src/Utils/Igrf.cpp)
 target_include_directories(test_fieldline_model_df PRIVATE src libs/glad/include libs/glm)
 add_test(NAME fieldline_model_df COMMAND test_fieldline_model_df)

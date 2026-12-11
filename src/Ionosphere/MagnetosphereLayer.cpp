@@ -416,8 +416,10 @@ void MagnetosphereLayer::rebuild() {
         const glm::dvec3 mD(mTierra.x, mTierra.y, mTierra.z);
         const glm::dvec3 sunD(sun_.x, sun_.y, sun_.z);
         const swt::Frame smF = swt::smFrameTierra(mD, sunD);
-        // DW.87 PR3: B_eff sur (-z_SM, C=-1), separatriz/cuspide declarada por modelo.
-        const double bEff = flmodel::bEff_nT(bzNT_, dp, -1.0); // C=-1 declarado, sur (-z)
+        // DW.87 PR3 + P1-1: B_eff norte (+z_SM, C=+1). Con el dipolo IGRF
+        // (g10<0) la separatriz/cuspide declarada queda en el eje +z, coherente
+        // con docs/P1-1-PRERREGISTRO-LIGERO.md (H2: negacion acoplada).
+        const double bEff = flmodel::bEff_nT(bzNT_, dp, +1.0); // C=+1 declarado, norte (+z)
         flmodel::TraceOpts to; to.ds = 0.08; to.maxSteps = 2500; to.rMin = 1.02; to.rMax = 20.0; to.xTail = -35.0;
         const int NS = 32;
         // C4: reserva para el peor caso v2 (8 lats x 7 radios x 4 meridianos

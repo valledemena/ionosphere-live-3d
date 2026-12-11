@@ -1636,7 +1636,7 @@ void App::render() {
         impl->magnetosphere.setFieldLineV2(magV2);
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetItemTooltip("DW.87 PR3: overlay de lineas de campo modelo (dipolo axial + B_eff*z_SM, 1er orden, no dato medido, B_eff no IMF). OFF por defecto. Sur(-z)=separatriz/cuspide declarada por modelo (clasificacion trazador, no topologia medida). No PASS fisico/visual/global.");
+        ImGui::SetItemTooltip("DW.87 PR3 + P1-1: overlay de lineas de campo modelo (dipolo axial IGRF g10<0 + B_eff*z_SM, 1er orden, no dato medido, B_eff no IMF). OFF por defecto. Norte(+z)=separatriz/cuspide declarada por modelo (clasificacion trazador, no topologia medida). No PASS fisico/visual/global.");
     bool magFunnel = impl->magnetosphereMouthFunnel;
     if (ImGui::Checkbox("Cusp mouth funnel (declared)", &magFunnel)) {
         impl->magnetosphereMouthFunnel = magFunnel;
