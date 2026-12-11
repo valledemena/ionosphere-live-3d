@@ -72,9 +72,11 @@ bool App::sampleIrtamBracketWorker(int pairKind, double epoch,
         irtamstate::pairBracketTovs(idx, pA, pB, epoch);
     if (pb.empty) return false;
     // 2. Endpoints (memo TOV o load+parse+eval). t0==t1: un solo juego.
+    // P0-4 fix: shared_ptr con copia local antes de la siguiente llamada a
+    // store() (la eviccion FIFO ya no invalida endpoints aun sin consumir).
     auto gridFor = [&](const std::string& p,
-                       double tov) -> const std::vector<float>* {
-        if (const auto* hit = tmemo.find(p, tov)) return hit;
+                       double tov) -> std::shared_ptr<const std::vector<float>> {
+        if (auto hit = tmemo.find(p, tov)) return hit;
         std::string path;
         for (const auto& e : memo.entries) {
             if (e.param == p && e.tovEpoch == tov) {
@@ -87,13 +89,12 @@ bool App::sampleIrtamBracketWorker(int pairKind, double epoch,
         const double ryear = irtameval::decimalYearForTov(
             pb.clamped ? pb.t0 : epoch);
         if (!evalTovGrid(tov, path, ryear, v)) return nullptr;
-        tmemo.store(p, tov, std::move(v));
-        return tmemo.find(p, tov);
+        return tmemo.store(p, tov, std::move(v));
     };
-    const std::vector<float>* a0 = gridFor(pA, pb.t0);
-    const std::vector<float>* a1 = gridFor(pA, pb.t1);
-    const std::vector<float>* b0 = gridFor(pB, pb.t0);
-    const std::vector<float>* b1 = gridFor(pB, pb.t1);
+    auto a0 = gridFor(pA, pb.t0);
+    auto a1 = gridFor(pA, pb.t1);
+    auto b0 = gridFor(pB, pb.t0);
+    auto b1 = gridFor(pB, pb.t1);
     if (!a0 || !a1 || !b0 || !b1) return false;
     // 3. Handoff corto.
     std::lock_guard<std::mutex> lk(impl->irtamSampleMutex);

@@ -557,23 +557,31 @@ struct App::Impl {
     IrtamScanMemo irtamScanMemo_;
     // Rejillas por TOV (param,tov) para endpoints compartidos entre brackets
     // consecutivos (FIFO cap 16 ~ 132 KB). Solo-worker.
+    // P0-4 fix: store() devuelve el shared_ptr colocado; gridFor copia fuera
+    // del memo ANTES de re-llamar a store() (una eviccion invalidaria un
+    // puntero crudo aun no consumido). Sin crudo: 0 punteros colgantes.
     struct IrtamTovGridMemo {
-        std::map<std::pair<std::string, double>, std::vector<float>> grids;
+        std::map<std::pair<std::string, double>,
+                 std::shared_ptr<const std::vector<float>>> grids;
         std::vector<std::pair<std::string, double>> order;
         static constexpr std::size_t kCap = 16;
-        const std::vector<float>* find(const std::string& p, double tov) const {
+        std::shared_ptr<const std::vector<float>> find(const std::string& p,
+                                                       double tov) const {
             auto it = grids.find({p, tov});
-            return it == grids.end() ? nullptr : &it->second;
+            return it == grids.end() ? nullptr : it->second;
         }
-        void store(const std::string& p, double tov, std::vector<float>&& v) {
+        std::shared_ptr<const std::vector<float>> store(
+            const std::string& p, double tov, std::vector<float>&& v) {
             const auto k = std::make_pair(p, tov);
-            if (grids.find(k) != grids.end()) return;
+            if (auto hit = find(p, tov)) return hit;
             if (order.size() >= kCap) {
                 grids.erase(order.front());
                 order.erase(order.begin());
             }
-            grids[k] = std::move(v);
+            auto ptr = std::make_shared<const std::vector<float>>(std::move(v));
+            grids[k] = ptr;
             order.push_back(k);
+            return ptr;
         }
     };
     IrtamTovGridMemo irtamTovMemo_;
