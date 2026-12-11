@@ -48,6 +48,10 @@ static GridData giroInterpGrid(const std::vector<StationSample>& samples, int va
         std::sort(mvals.begin(), mvals.end());
         med = mvals[mvals.size() / 2];
     }
+    // P2-14: estaciones presentes pero NINGUN valor > 0 (med=0) => el
+    // grid seria todo-ceros con valid=true y downstream lo trataria como
+    // dato medido. valid=false (sin medicion).
+    if (mvals.empty()) return g;
 
     for (int latIdx = 0; latIdx < H; latIdx++) {
         float latG = (float)gridcoords::gridLat(latIdx, h);
@@ -106,6 +110,10 @@ static GridData radioInterpGrid(const std::vector<StationSample>& samples, int v
         std::sort(mvals.begin(), mvals.end());
         med = mvals[mvals.size() / 2];
     }
+    // P2-14: estaciones presentes pero NINGUN valor > 0 (med=0) => el
+    // grid seria todo-ceros con valid=true y downstream lo trataria como
+    // dato medido. valid=false (sin medicion).
+    if (mvals.empty()) return g;
 
     for (int latIdx = 0; latIdx < H; latIdx++) {
         float latG = (float)gridcoords::gridLat(latIdx, h);
