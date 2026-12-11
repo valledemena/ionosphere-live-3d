@@ -1,4 +1,5 @@
 #include "GiroAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include "Data/LgdcPacing.h"  // M-IRTAM-F2 (P3, C1): registra lanzamientos; pacing M4 intacto
 #include "Data/LgdcTrace.h"  // Ciclo traza: log stderr con timestamp (solo-log)
 #include <curl/curl.h>
@@ -54,7 +55,7 @@ static const std::set<std::string>& prioritySet() {
 GiroAdapter::GiroAdapter() {}
 
 void GiroAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     printf("[OK] GiroAdapter initialized\n");
 }
 

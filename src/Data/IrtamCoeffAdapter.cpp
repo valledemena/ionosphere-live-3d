@@ -1,5 +1,6 @@
 // M-IRTAM-F2 (P4): adaptador gambit-coeffs (implementacion; ver .h).
 #include "Data/IrtamCoeffAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 
 #include "Data/IrtamCoeffCache.h"  // P2: persistencia familia irtamc_
 #include "Data/IrtamCoeffParse.h"  // P1a: validacion estructural
@@ -71,7 +72,7 @@ std::vector<FetchTarget> planMissing(const CacheHave& have, double windowEnd) {
 }
 
 void IrtamCoeffAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     printf("[OK] IrtamCoeffAdapter initialized\n");
 }
 

@@ -1,6 +1,7 @@
 // M11: imagenes SDO (implementacion; ver SdoImageAdapter.h).
 #include "Data/SdoImageAdapter.h"
 #include "Utils/AtomicWrite.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 
 #include <curl/curl.h>
 #include <stb_image.h>
@@ -13,7 +14,7 @@ constexpr double kCacheMaxAgeS = 900.0;  // 15 min por producto (plan §13.1)
 }
 
 void SdoImageAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     printf("[OK] SdoImageAdapter initialized\n");
 }
 

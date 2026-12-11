@@ -1,5 +1,6 @@
 #include "RbeAdapter.h"
 #include "Utils/AtomicWrite.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 
 #include <algorithm>
@@ -248,7 +249,7 @@ bool arrayClose(const std::string& s, size_t open, size_t& close) {
 }  // namespace
 
 void RbeAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     std::lock_guard<std::mutex> lk(mutex_);
     latest_ = RbeSnapshot{};
     error_.clear();

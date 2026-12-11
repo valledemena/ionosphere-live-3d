@@ -2,6 +2,7 @@
 // SolImageAdapter.h para fuentes verificadas y formato del cache).
 #include "Data/SolImageAdapter.h"
 #include "Utils/AtomicWrite.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 
 #include <curl/curl.h>
 
@@ -57,7 +58,7 @@ struct Sink {
 }  // namespace
 
 void SolImageAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     {
         std::lock_guard<std::mutex> lk(mutex_);
         for (int i = 0; i < 2; ++i) {

@@ -5,6 +5,7 @@
 // queda invalido (o con los datos buenos anteriores) y el motivo se declara.
 #include "Data/VoyagerAdapter.h"
 #include "Utils/AtomicWrite.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 
 #include <curl/curl.h>
 
@@ -53,8 +54,6 @@ constexpr double ETA_TX = 0.55;             // eficiencia tipica (declarada)
 constexpr double ETA_RX = 0.65;             // eficiencia tipica (declarada)
 constexpr double C_MS = 299792458.0;
 constexpr double AU_KM = 1.496e8;
-
-std::once_flag gCurlInit;
 
 // Dias desde 1970-01-01 (Howard Hinnant), misma aritmetica que los demas
 // adaptadores del proyecto: evita depender de timegm/_mkgmtime.
@@ -208,7 +207,7 @@ void fillDerived(VoyagerProbe& p) {
 }  // namespace
 
 void VoyagerAdapter::init() {
-    std::call_once(gCurlInit, []() { curl_global_init(CURL_GLOBAL_DEFAULT); });
+    curlglobal::ensureInit();   // P1-10
     VoyagerSnapshot cached;
     bool have = false;
     {
@@ -243,7 +242,7 @@ size_t VoyagerAdapter::writeCallback(void* contents, size_t size, size_t nmemb,
 }
 
 bool VoyagerAdapter::httpPost(const std::string& body, std::string& out, std::string& err) {
-    std::call_once(gCurlInit, []() { curl_global_init(CURL_GLOBAL_DEFAULT); });
+    curlglobal::ensureInit();   // P1-10
     CURL* curl = curl_easy_init();
     if (!curl) {
         err = "curl: init failed";

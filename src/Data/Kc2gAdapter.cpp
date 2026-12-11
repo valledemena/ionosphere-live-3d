@@ -1,5 +1,6 @@
 #include "Kc2gAdapter.h"
 #include "Data/Kc2gCache.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include "Utils/Paths.h"  // cache configurable (Paths.h)
 #include <curl/curl.h>
 #include <cstdio>
@@ -529,7 +530,7 @@ bool Kc2gAdapter::parseStations(const std::string& json, std::vector<Kc2gRow>& o
 Kc2gAdapter::Kc2gAdapter() {}
 
 void Kc2gAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     printf("[OK] Kc2gAdapter initialized (failover-only)\n");
 }
 

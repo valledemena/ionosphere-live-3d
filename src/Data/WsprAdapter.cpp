@@ -1,4 +1,5 @@
 #include "WsprAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <algorithm>
 #include <cctype>
@@ -142,7 +143,7 @@ float parseFloatOr(const std::string& s, float fallback) {
 }  // namespace
 
 void WsprAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     std::lock_guard<std::mutex> lk(mutex_);
     latest_ = WsprSnapshot{};
     latest_.note = "sin spots";
