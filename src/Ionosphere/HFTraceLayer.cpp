@@ -37,7 +37,12 @@ void main() {
     vViable = aViable;
     vSide = aSide;
     vec3 toCam = normalize(u_camPos - aPos);
-    vec3 n = normalize(cross(aTangent, toCam));
+    // P1-8: tangente paralela al rayo de vista => cross ~ 0 => NaN en
+    // normalize (el strip entero cae: las GPUs descartan primitivas con
+    // NaN en clip). Guard: si |cross| ~ 0, eje perpendicular estable.
+    vec3 c = cross(aTangent, toCam);
+    float cl = length(c);
+    vec3 n = (cl > 1e-6) ? c / cl : vec3(0.0, 1.0, 0.0);
     vec3 p = aPos + n * (u_halfWidth * aSide);
     gl_Position = u_projection * u_view * vec4(p, 1.0);
 }
