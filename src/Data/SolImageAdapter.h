@@ -42,6 +42,7 @@
 // al terminar, pero no se une el hilo).
 // =============================================================================
 #include <atomic>
+#include <thread>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -70,6 +71,12 @@ public:
     static constexpr long kTimeoutSec = 15L;
 
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de espera = timeout HTTP de este adapter (kTimeoutSec 15 s).
+    ~SolImageAdapter() {
+        cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+        if (worker_.joinable()) worker_.join();
+    }
     // Descarga LASCO C2 + D-RAP en un hilo detached. No-op si ya hay una en
     // curso (fetching_). No bloquea al hilo de render.
     void fetchAsync(double utc);
@@ -120,6 +127,8 @@ public:
                               double& epoch);
 
 private:
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(char* ptr, size_t size, size_t nmemb, void* userdata);
     bool download(const std::string& url, std::vector<unsigned char>& body,
                   std::string& err) const;
@@ -134,5 +143,7 @@ private:
     double lastFetchUtc_[2] = {0.0, 0.0};
     std::string err_[2];   // motivo por producto ("" = ultimo intento bien)
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     std::string cacheDirOverride_;   // vacio = seguir la raiz global (Paths.h)
 };

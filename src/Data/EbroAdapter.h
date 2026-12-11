@@ -2,6 +2,7 @@
 #include <string>
 #include <mutex>
 #include <atomic>
+#include <thread>
 #include <limits>
 #include <vector>
 
@@ -49,6 +50,12 @@ struct EbroSample {
 class EbroAdapter {
 public:
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de espera = timeout HTTP de este adapter (2 curls de 8 s).
+    ~EbroAdapter() {
+        cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+        if (worker_.joinable()) worker_.join();
+    }
     // Un NLST para ver lo que hay y un RETR del mas nuevo (con 1 fallback
     // al anterior si el parse falla). Bloqueante: NLST + hasta 2 RETR, o sea
     // 3 transferencias de 8 s max (preferir fetchAsync desde la app).
@@ -81,6 +88,8 @@ public:
     static bool parseSAO(const std::string& text, const std::string& fname, EbroSample& out);
 
 private:
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     // Escritura unica de error_, siempre bajo mutex_ (fetch async + UI leen).
     void setError(const std::string& msg);
@@ -94,6 +103,8 @@ protected:
     mutable std::mutex mutex_;
     EbroSample latest_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     double lastFetchUtc_ = 0.0;
     double blockedUntilUtc_ = 0.0;
     std::string error_;

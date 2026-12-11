@@ -334,6 +334,13 @@ void TleAdapter::init() {
            restored ? "restaurado" : "nuevo", dirFallback_ ? ", CWD" : "");
 }
 
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int TleAdapter::xferCallback(void* clientp, long long, long long, long long,
+                             long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t TleAdapter::writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp) {
     const size_t total = size * nmemb;
     userp->append((char*)contents, total);
@@ -379,6 +386,10 @@ TleAdapter::HttpResult TleAdapter::httpGet(const char* url, long timeoutSec, std
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
     curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, headerCallback);
     curl_easy_setopt(curl, CURLOPT_HEADERDATA, &r.retryAfter);
@@ -1283,10 +1294,14 @@ bool TleAdapter::serveSatnogs(double utc, const std::string& why) {
 
 void TleAdapter::fetchAsync(double utc) {
     if (fetching_.exchange(true)) return;   // ya en curso
-    std::thread([this, utc]() {
+    // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
+    // el join es formal (nunca deberia bloquear aqui).
+    if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
+    worker_ = std::thread([this, utc]() {
         fetch(utc);
         fetching_.store(false);
-    }).detach();
+    });
 }
 
 double TleAdapter::nextNetworkUtc(double nowUtc) {

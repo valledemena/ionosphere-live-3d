@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <thread>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -83,6 +84,12 @@ struct FlareSnapshot {
 class FlareAdapter {
 public:
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de espera = timeout HTTP de este adapter (curl CURLOPT_TIMEOUT 20 s).
+    ~FlareAdapter() {
+        cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+        if (worker_.joinable()) worker_.join();
+    }
     // Descarga + parsea en hilo detached. No-op si ya hay una en curso.
     void fetchAsync(double utc);
     bool isFetching() const { return fetching_; }
@@ -101,6 +108,8 @@ public:
     static bool flrRank(const std::string& classType, float& rank);
 
 private:
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     bool fetch(double utc);
     // Cache de disco opcional: respuesta cruda + epoch. Best-effort, nunca
@@ -111,6 +120,8 @@ private:
     mutable std::mutex mutex_;
     FlareSnapshot latest_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     double lastFetchUtc_ = 0.0;
     std::string error_;
 };

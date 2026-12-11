@@ -32,6 +32,13 @@ void EbroAdapter::init() {
 }
 
 static constexpr std::size_t EbroWriteCap = 2u * 1024u * 1024u;
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int EbroAdapter::xferCallback(void* clientp, long long, long long, long long,
+                        long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t EbroAdapter::writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp) {
     std::size_t total = size * nmemb;
     // Tope de cuerpo: un NLST o un SAO no deberian pasar ~ 2 MiB.
@@ -49,6 +56,10 @@ bool EbroAdapter::fetchFile(const std::string& fname, std::string& response) {
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_USERPWD, EBRO_USERPWD);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "IonosphereLive3D/1.0");
@@ -70,6 +81,10 @@ bool EbroAdapter::listFiles(std::vector<std::string>& names) {
     curl_easy_setopt(curl, CURLOPT_USERPWD, EBRO_USERPWD);
     curl_easy_setopt(curl, CURLOPT_DIRLISTONLY, 1L);   // NLST
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "IonosphereLive3D/1.0");
@@ -302,10 +317,14 @@ bool EbroAdapter::fetch(double utc) {
 
 void EbroAdapter::fetchAsync(double utc) {
     if (fetching_.exchange(true)) return;   // ya en curso
-    std::thread([this, utc]() {
+    // P0-3: el gate fetching_ garantiza que el worker anterior ya termino;
+    // el join es formal (nunca deberia bloquear aqui).
+    if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
+    worker_ = std::thread([this, utc]() {
         fetch(utc);
         fetching_.store(false);
-    }).detach();
+    });
 }
 
 EbroSample EbroAdapter::getLatest() const {

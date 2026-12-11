@@ -58,6 +58,13 @@ void GiroAdapter::init() {
     printf("[OK] GiroAdapter initialized\n");
 }
 
+// P0-3: progreso-callback de curl: aborta la transferencia en vuelo cuando
+// el adapter se esta destruyendo (shutdown). Devuelve 1 = abortar.
+int GiroAdapter::xferCallback(void* clientp, long long, long long, long long,
+                              long long) {
+    return reinterpret_cast<std::atomic<bool>*>(clientp)->load() ? 1 : 0;
+}
+
 size_t GiroAdapter::writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp) {
     size_t total = size * nmemb;
     userp->append((char*)contents, total);
@@ -70,6 +77,10 @@ bool GiroAdapter::fetchURL(const std::string& url, std::string& response) {
     response.clear();
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -95,6 +106,10 @@ bool GiroAdapter::getbestGet(const std::string& ursi, std::string& response) {
     response.clear();
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    // P0-3: cancelacion del curl en vuelo (shutdown aborta).
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, xferCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &cancel_);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 12L);   // 7.1: 12 s por estacion
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -398,14 +413,17 @@ bool GiroAdapter::fetchStationsSync(double utc) {
 
 void GiroAdapter::fetchStationsAsync() {
     if (fetching_.exchange(true)) return;   // ya en curso
-    std::thread([this]() {
+    // P0-3: el gate fetching_ garantiza que el worker anterior ya termino.
+    if (worker_.joinable()) worker_.join();
+    cancel_.store(false);   // P0-3: nueva descarga, sin cancelacion
+    worker_ = std::thread([this]() {
         if (copySamples().empty() && !fetchCatalog()) { fetching_.store(false); return; }
         double now = (double)std::time(nullptr);
         int ok = pollRound(now);
         lastFetchUtc_ = now;
         printf("[GiroAdapter] getbest async: %d stations updated\n", ok);
         fetching_.store(false);
-    }).detach();
+    });
 }
 
 std::vector<StationSample> GiroAdapter::copySamples() const {

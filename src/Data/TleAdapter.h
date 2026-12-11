@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <thread>
 #include <chrono>
 #include <filesystem>
 #include <functional>
@@ -123,6 +124,12 @@ public:
     using Transport = std::function<HttpResult(const std::string& url, std::string& body)>;
 
     void init();
+    // P0-3: el adapter no puede destruirse con un fetch detached en vuelo
+    // (use-after-free en shutdown). Espera al fetch en curso: peor caso de espera = loop por grupo (90-120 s por request secuencial; la cancelacion aplica por request).
+    ~TleAdapter() {
+        cancel_.store(true);   // P0-3: aborta el curl en vuelo antes del join
+        if (worker_.joinable()) worker_.join();
+    }
     // Descarga + parsea en hilo detached. No-op si ya hay una en curso.
     // Respeta la puerta de red: con cache joven no toca la red.
     void fetchAsync(double utc);
@@ -254,6 +261,8 @@ private:
     };
     GroupSpec groupSpec(const std::string& key) const;
 
+    static int xferCallback(void* clientp, long long dlt, long long dln,
+                            long long ult, long long uln);
     static size_t writeCallback(void* contents, size_t size, size_t nmemb, std::string* userp);
     static size_t headerCallback(char* buffer, size_t size, size_t nitems, void* userdata);
     HttpResult httpGet(const char* url, long timeoutSec, std::string& body);
@@ -296,6 +305,8 @@ private:
     mutable std::mutex mutex_;
     TleSnapshot latest_;
     std::atomic<bool> fetching_{false};
+    std::thread worker_;   // P0-3: joinable (antes detach)
+    std::atomic<bool> cancel_{false};   // P0-3: aborta el curl en vuelo al destruir
     // Una puerta POR GRUPO: el estado de `weather` no puede pisar el de
     // `active` (antes habia un unico `gate_`).
     // Pausa entre peticiones de red a grupos distintos: 2 s reales por
