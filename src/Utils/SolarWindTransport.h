@@ -91,7 +91,24 @@ inline Frame smFrameTierra(const glm::dvec3& mTierra, const glm::dvec3& sunDirTi
     sun = (sl > 1e-12) ? sun / sl : glm::dvec3(1, 0, 0);
     glm::dvec3 x = sun - glm::dot(sun, f.z) * f.z;
     const double xl = glm::length(x);
-    f.x = (xl > 1e-12) ? x / xl : glm::normalize(glm::cross(f.z, glm::dvec3(0, 0, 1)));
+    if (xl > 1e-12) {
+        f.x = x / xl;
+    } else {
+        // P2-1: cross(f.z, Z) ~ 0 si el eje dipolar es ~ paralelo a
+        // +-Z_Tierra => normalize(0) = NaN. Esquema multi-candidato de
+        // cusp::magneticFrame (A-F6): referencia menos paralela.
+        glm::dvec3 zref(0.0, 0.0, 1.0);
+        glm::dvec3 u = glm::cross(f.z, zref);
+        if (glm::dot(u, u) < 1e-24) {
+            zref = glm::dvec3(1.0, 0.0, 0.0);
+            u = glm::cross(f.z, zref);
+            if (glm::dot(u, u) < 1e-24) {
+                zref = glm::dvec3(0.0, 1.0, 0.0);
+                u = glm::cross(f.z, zref);
+            }
+        }
+        f.x = glm::normalize(u);
+    }
     f.y = glm::cross(f.z, f.x);
     return f;
 }
