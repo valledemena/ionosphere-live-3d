@@ -1,4 +1,5 @@
 #include "CmeAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <algorithm>
 #include <cctype>
@@ -274,7 +275,7 @@ const CmeInput* bestInputOf(const CmeSim& s) {
 }  // namespace
 
 void CmeAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     std::lock_guard<std::mutex> lk(mutex_);
     latest_ = CmeSnapshot{};
     error_.clear();

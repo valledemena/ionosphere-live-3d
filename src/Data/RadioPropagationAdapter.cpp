@@ -1,5 +1,6 @@
 #include "RadioPropagationAdapter.h"
 #include "GiroAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <cstdio>
 #include <cmath>
@@ -15,7 +16,7 @@
 #define RADIO_KP_URL "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json"
 
 void RadioPropagationAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     latest_ = RadioPropSample{};
     printf("[OK] RadioPropagationAdapter initialized\n");
 }

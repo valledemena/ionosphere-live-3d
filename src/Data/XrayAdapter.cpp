@@ -1,4 +1,5 @@
 #include "XrayAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <cstdio>
 #include <cmath>
@@ -27,7 +28,7 @@ float XrayAdapter::flareFactor(float flux) {
 }
 
 void XrayAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     latest_ = XraySample{};
     printf("[OK] XrayAdapter initialized\n");
 }

@@ -1,4 +1,5 @@
 #include "StormAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <cctype>
 #include <cmath>
@@ -244,7 +245,7 @@ bool propIso(const std::string& props, const char* key, double& out) {
 }  // namespace
 
 void StormAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     snapshot_ = StormSnapshot{};
     printf("[OK] StormAdapter initialized (avisos NWS Severe Thunderstorm Warning)\n");
 }

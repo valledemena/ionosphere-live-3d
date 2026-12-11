@@ -1,4 +1,5 @@
 #include "DiasAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <cstdio>
 #include <cmath>
@@ -107,7 +108,7 @@ static float cleanf(double v) {
 DiasAdapter::DiasAdapter() {}
 
 void DiasAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     printf("[OK] DiasAdapter initialized (Ionostream EU)\n");
 }
 

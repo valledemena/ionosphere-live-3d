@@ -1,4 +1,5 @@
 #include "SolarIndicesAdapter.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <cstdio>
 #include <cmath>
@@ -127,7 +128,7 @@ static double isoToEpoch(const std::string& t) {
 }
 
 void SolarIndicesAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     snapshot_ = IndexSnapshot{};
     printf("[OK] SolarIndicesAdapter initialized\n");
 }

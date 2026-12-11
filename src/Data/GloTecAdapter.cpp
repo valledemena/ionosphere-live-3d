@@ -1,6 +1,7 @@
 #include "GloTecAdapter.h"
 #include "Data/GloTecBackfill.h"
 #include "Data/TecCache.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <cstdio>
 #include <cmath>
@@ -75,7 +76,7 @@ static bool objectNumber(const std::string& s, size_t open, size_t close,
 GloTecAdapter::GloTecAdapter() = default;
 
 void GloTecAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
     grid_.width = gridW_;
     grid_.height = gridH_;
     grid_.values.assign(gridW_ * gridH_, 0.0f);

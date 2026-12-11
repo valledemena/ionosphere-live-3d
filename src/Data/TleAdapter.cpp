@@ -17,6 +17,7 @@
 #include <vector>
 #include "Data/FetchState.h"
 #include "Utils/Paths.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 
 // Formato y numeros reales de cada fuente: ver la cabecera de TleAdapter.h.
 
@@ -284,7 +285,7 @@ bool jsonInt(const std::string& obj, const char* key, int& out) {
 }  // namespace
 
 void TleAdapter::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
 
     const std::filesystem::path dir = paths::userDataDir();
     dirFallback_ = paths::userDataDirFallback();

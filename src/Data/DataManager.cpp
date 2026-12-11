@@ -1,5 +1,6 @@
 #include "DataManager.h"
 #include "Utils/AtomicWrite.h"
+#include "Utils/CurlGlobal.h"   // P1-10: init unico thread-safe
 #include <curl/curl.h>
 #include <cstdio>
 #include <cstring>
@@ -15,7 +16,7 @@ DataManager::DataManager() {}
 DataManager::~DataManager() {}
 
 void DataManager::init() {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    curlglobal::ensureInit();   // P1-10 (antes: directo, no thread-safe)
 
     // Create cache directory
     cacheDir_ = "data/cache";
