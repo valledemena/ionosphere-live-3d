@@ -37,7 +37,7 @@ static double isoToEpoch(const std::string& t) {
         return true;
     };
     if (!isNum(0,4) || t[4] != '-' || !isNum(5,2) || t[7] != '-' || !isNum(8,2) ||
-        t[10] != 'T' || !isNum(11,2) || t[13] != ':' || !isNum(14,2) || t[16] != ':' || !isNum(17,2))
+        (t[10] != 'T' && t[10] != ' ') || !isNum(11,2) || t[13] != ':' || !isNum(14,2) || t[16] != ':' || !isNum(17,2))
         return 0.0;
     const int Y  = std::atoi(t.substr(0, 4).c_str());
     const int Mo = std::atoi(t.substr(5, 2).c_str());

@@ -54,12 +54,13 @@ int main() {
         const bool ok = auroraparse::parseOvation(realPayload(), 1000.0, W, H, g, err);
         expectTrue("payload real: parsea OK", ok && g.valid);
         expectTrue("payload real: dims 72x72", g.width == W && g.height == H);
-        // PIN (comportamiento real, hallazgo nuevo documentado): el feed
-        // SWPC trae "Forecast Time":"YYYY-MM-DD HH:MM:SSZ" con ESPACIO, pero
-        // isoToEpoch exige 'T' (ISO estricto) => ts=0 => timestamp = utc del
-        // fetch. La frescura usa la hora de descarga, no la del pronostico.
-        expectTrue("payload real: ts Forecast Time con espacio => fallback utc (PIN)",
-                   std::fabs(g.timestamp - 1000.0) < 1e-6);
+        // GO iso-epoch (2026-12-11): isoToEpoch acepta T Y ESPACIO (formato
+        // SWPC real) => el timestamp AHORA lleva el Forecast Time del feed
+        // (antes caia al utc del fetch por el T estricto). CAMBIO DE GATING:
+        // la frescura se mide desde la emision del pronostico, no desde la
+        // descarga; el pronostico puede ser hasta ~30 min mas viejo.
+        expectTrue("payload real: ts = Forecast Time del feed (formato espacio)",
+                   std::fabs(g.timestamp - (20797.0 * 86400.0 + 23.0 * 3600.0)) < 1.0);
         // lon 0 -> lonIdx 36, lat 60 -> latIdx 60: val 33
         const float vLon0 = g.values[60 * W + 36];
         expectTrue("payload real: celda lon0/lat60 = 33",
