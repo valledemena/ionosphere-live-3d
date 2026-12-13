@@ -63,9 +63,9 @@ python scripts/handoff.py log --tool <opencode|freebuff> \
 
 ### GLM review loop
 
-GLM is the independent reviewer. **GLM is reached through David (the user):**
-David pastes GLM's messages into the chat and saves GLM's files in
-`INTERCAMBIO`. Do not post to GitHub unless David explicitly asks.
+GLM is the independent reviewer. **GLM is reached through the maintainer (the user):**
+the maintainer pastes GLM's messages into the chat and saves GLM's files in
+`INTERCAMBIO`. Do not post to GitHub unless the maintainer explicitly asks.
 
 Whenever a turn changes code or produces evidence GLM must review:
 
@@ -76,11 +76,11 @@ Whenever a turn changes code or produces evidence GLM must review:
 2. Run `python scripts/glm_notify.py` (relay mode). It writes
    `INTERCAMBIO/work/GLM-MESSAGE-<timestamp>.md`, marks the status `relayed`,
    and prints the message.
-3. Include the full message in the final response so David can paste it to GLM.
+3. Include the full message in the final response so the maintainer can paste it to GLM.
    Record the relay file path in `HANDOFF_LOG.md`.
 
 One relay per review gate. `python scripts/glm_notify.py --post` is only for
-when David explicitly asks to also publish it on issue #15. If the working tree
+when the maintainer explicitly asks to also publish it on issue #15. If the working tree
 differs from the PR head, say so explicitly (GLM reviews SHAs).
 
 ### Rules

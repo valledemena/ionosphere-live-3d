@@ -6,7 +6,7 @@ It is NOT yet part of git (untracked).
 ## New repo
 - Name in GitHub: valledemena/ionosphere-live-3d-android
 - URL: https://github.com/valledemena/ionosphere-live-3d-android
-- Roles: David (build/publish), GLM (architecture/review/planning), Beam (local tooling/tests/GitHub ops).
+- Roles: the maintainer (build/publish), GLM (architecture/review/planning), Beam (local tooling/tests/GitHub ops).
 
 ## Architecture starting point
 - web repo is the discovery first source (`ionosphere-live-3d-web`)
@@ -34,9 +34,9 @@ It is NOT yet part of git (untracked).
 
 ## Collaboration style / rhythm
 - Issues/PRs in new repo.
-- Beam proposing scaffolding; GLM reviewers; David builds/run/integration.
+- Beam proposing scaffolding; GLM reviewers; the maintainer builds/run/integration.
 - no direct force-push, check run before merge.
-- Agent can't directly call GLM (local API model token unavailable means David relays), so exchanges happen through GitHub issues + pasted context.
+- Agent can't directly call GLM (local API model token unavailable means the maintainer relays), so exchanges happen through GitHub issues + pasted context.
 
 ## Request to GLM in first round
 1. Propose an Android baseline split into 5-7 implementation slices and owners.

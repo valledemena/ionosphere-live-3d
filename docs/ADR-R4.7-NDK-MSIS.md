@@ -1,6 +1,6 @@
 # ADR R4.7 — Decisión NDK-MSIS
 
-> Estado: **PROPUESTA — pendiente de decisión explícita de David y dictamen de GLM**.
+> Estado: **PROPUESTA — pendiente de decisión explícita del responsable del proyecto y dictamen de GLM**.
 > Fecha: 2026-11-21. Preparado en el repo raiz; destino final una vez aprobado:
 > `docs/r4/ADR-NDK-MSIS.md` en `valledemena/ionosphere-live-3d-android`
 > (PR docs-only, sin código). No se ha publicado ni enviado a GLM.
@@ -56,7 +56,7 @@ cerrados. La tabla de riesgos del plan añade: "NDK-MSIS entra sin licencia
    27,75 fps en el Mi 10 es una diferencia de hierro (Adreno 650), no un
    modelo incompleto. La mitigación existe dentro del puerto
    (`LOW`=16 / `MEDIUM`=32 / `HIGH`=64), es la recomendación (b) del acta
-   `0436` y queda como decisión de producto de David, no como motivo para
+   `0436` y queda como decisión de producto del responsable del proyecto, no como motivo para
    NDK.
 4. **La condición del plan se cumple.** R4.7 dice literalmente: "Si la
    cobertura es suficiente: **NO** se añade NDK; se documenta el descarte".
@@ -76,22 +76,22 @@ cerrados. La tabla de riesgos del plan añade: "NDK-MSIS entra sin licencia
 
 ## 5. Consecuencias
 
-- E7 queda satisfecho con "decisión NO NDK + licencia N/A" once David firme
+- E7 queda satisfecho con "decisión NO NDK + licencia N/A" once el responsable del proyecto firme
   y GLM dicte.
 - R4.8 puede arrancar sin compilers nativos: solo paridad de replay y
   informe de batería de 30 min.
 - Quedan como deudas declaradas, **no como motivos para NDK**:
   (b) valorar `VolumeQuality` / `MEDIUM` por defecto por UX; (d) roll de
   -23,4 grados de la Tierra frente al volumen, divergencia fiel al C++.
-  Ambas exigen GO de David y re-gate; el acta `0436` las declaró no
+  Ambas exigen GO del responsable del proyecto y re-gate; el acta `0436` las declaró no
   bloqueantes para R4.6.5.
 
 ## 6. DoD — comprobación
 
 | Requisito del plan | Estado |
 |---|---|
-| Decisión explícita de David | **Pendiente** |
-| Dictamen de GLM | **Pendiente** (no enviado; David eligió cerrar la relación en R4.6.5) |
+| Decisión explícita del responsable del proyecto | **Pendiente** |
+| Dictamen de GLM | **Pendiente** (no enviado; el responsable del proyecto eligió cerrar la relación en R4.6.5) |
 | Licencia declarada | **N/A — sin dependencia nativa** |
 | Ninguna dependencia nativa entra sin ADR | **Cumplido** (no entra ninguna) |
 | Publicación como PR docs-only con CI 3/3 | **Pendiente de GO para publicar** |

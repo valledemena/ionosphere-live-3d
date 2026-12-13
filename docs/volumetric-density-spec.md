@@ -1,6 +1,6 @@
 # Ionosphere Live 3D — Perfil vertical Ne(h) y render volumétrico real
 
-Guía de implementación para otro LLM (o para David). Cubre y corrige el
+Guía de implementación para otro LLM (o paral responsable del proyecto). Cubre y corrige el
 documento previo de análisis ("Perfil vertical Ne(h) y renderizado
 volumétrico real", de Claude): la física y el diseño general de aquel doc
 son correctos, pero su §4.3 trae una convención esférica que **no es la del

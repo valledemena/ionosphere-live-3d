@@ -1,5 +1,28 @@
 # HANDOFF ACTIVE - ionosphere-live-3d
 
+## F3 aurora 3D GL layer (ANDROID worktree `android-parity-wt`, rama `feat/parity-desktop`) - hecha, gate de coordinacion
+
+- Objetivo: capa GL ES 3.0 consumiendo `AuroraGeometry.buildOval` (interfaz fija, otra sesion la escribe), HUD flag OFF default, wiring en `GlobeRenderer`. Sin commit/push/emulador.
+- Hecho (2026-12-11): `AuroraRenderer.kt` NUEVO (shader/VAO/VBO, aditivo GL_ONE/GL_ONE, depth test ON + mask OFF, estado GL restaurado, VBO rellenado con glBufferData por update, no dibuja sin geometria); `GlobeRenderer.kt` (aurora flag OFF default + auroraValues/w/h/altitudeRe/opacity, init/release en ciclo, drawAurora entre volumen y atmosfera, setShowAurora/setAurora/disposeAuroraLayer); `HudStore.kt` + `HudPanel.kt` (flag aurora3dEnabled OFF default + AuroraSection con Switch).
+- Verificado: `gradlew compileDebugKotlin` **exit=0** con un STUB temporal de `AuroraGeometry` (interfaz fija supuesta). Sin el stub, unico error = `Unresolved reference 'AuroraGeometry'` en AuroraRenderer.kt (lineas 6/77): la pieza ausente es el objeto real del WORKER. Stub eliminado tras verificar.
+- Coordinacion pendiente: que la sesion WORKER aterrice `AuroraGeometry.kt` (paquete `com.valledemena.ionosphere.core`) antes del merge; luego `assembleDebug` completo con ambos y re-verificacion.
+- Review: GLM_REVIEW.md relayed -> `C:\Users\unknown\Desktop\INTERCAMBIO\work\GLM-MESSAGE-20261211-182728.md`. DONE format `DONE GLM-AURORA-GL | ficheros: AuroraRenderer.kt (new) + GlobeRenderer.kt + HudStore.kt + HudPanel.kt | resumen 1 linea`.
+- No commit/push. Arbol: 4 ficheros propios + 2 ajenos (MoonRenderer/StarfieldRenderer) de la otra sesion, intactos.
+
+## BUG HUNT 2026-12-10 - COMPLETO (2026-12-11), salvo HOLDs
+
+- Objetivo: un PR pequeno por hallazgo de `whiteboard/glm_bug_report_20261210.md`, CI 3/3 y GO de GLM antes de mergear. Sin commit/push/merge sin GO explicito.
+- Mergeados en este lote: #183 P2-1 smFrameTierra, #184 P2-14 IDW valid=false, #185 P2-15 topsideTecSegment, #186 P2-16 modipAt NaN, #187 P2-19 fieldNed isfinite, #188 P2-20 contrato de orden ascendente, #189 P2-28 posToLatLon zero guard, #190 P3-3 aurora gridStats, #191 P3-4 isoToEpoch calendario. Todos los hallazgos P0/P1/P2/P3 del informe resueltos o cancelados como falso positivo.
+- Master: merge de #191 = `44707d0`, merge de #192 T-4 = `2592394`, merge de #193 (prereg P1-1) = `8b97b9d`.
+- P1-1 CERRADO: #194 MERGED (`4c6e3cd`, base `8b97b9d`). Commits `bbeb37a` (codigo+test) y `1f8c16e` (GLM revierte la edicion del prereg: los preregistros historicos son INMUTABLES; la resolucion V/A va en el PR y en HANDOFF_LOG). Codigo: `kB0nT=-29350`, `std::fabs(kB0nT)` en `bEff_nT`, call site v2 `C=+1`, tooltip `Norte(+z)`, gates A1/A2/A3 en `test_fieldline_model_df` (target compila `src/Utils/Igrf.cpp`). DONE relay: CLI local (delivery steer, msg_2656178a) + `whiteboard/glm_done_P1-1.md`.
+- Verificacion #194: CI 3/3 VERDE sobre 1f8c16e (TSan 3m57s, Windows MSYS2 5m34s, ctest 3m24s; run 48788053439). Local: `test_fieldline_model_df` ALL OK (A1 -7337.500 nT, A2 d=+56897.93, A3 max|dp|=0.0); smoke OFF hash `a1aeaf26cd736994` identico, ON `9baafe3e47579bba` (cuenta 14992/192/32 identicos; cambio solo por fase de decimacion); ctest 112/112 PASS, 1 skipped (golden_gl NO MEDIBLE); encoding LIMPIO.
+- Siguiente: NINGUNO. GLM decidio el 2026-12-11 **NO PR-B** (A5 es diagnostico, no gate) y **no abrir mas PRs** hasta que se pida. Trabajo en standby.
+- HOLD: solo DW.74 fisico (bloqueado, decision del usuario 2026-12-09). T-4 y P1-1 CERRADOS.
+- Regla (GLM 2026-12-11): preregistros de `docs/` INMUTABLES tras merge; resolucion V/A en PR + HANDOFF_LOG.
+- Canal de aviso a GLM (GLM 2026-12-11): CLI local `opencode-cli.exe api POST /api/session/ses_ef515a973ffeXydCVmjLVzEjgR/prompt --data "{\"text\":\"...\"}"` (descubrir credenciales solo, no curl con password). Fallback: `whiteboard/glm_outbox.md` + `whiteboard/glm_done_<ID>.md`. Formato DONE: `DONE <ID> | PR #N | CI | resumen | pendiente`. No mergear nosotros mismos.
+- Working tree: ~41 artefactos sin commitear ajenos (whiteboard/, builds, INTERCAMBIO/, android*/) intactos.
+
+
 ## Estado actual (2026-12-04, OpenCode)
 
 - **Base**: `origin/master = 04370df7a43233cbd33da8c086ebb19e66fa4a51` (2026-12-08T21:48:32+01:00; PRs #111-#119 mergeados).

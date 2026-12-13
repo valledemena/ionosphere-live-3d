@@ -3,7 +3,7 @@
 
 Default (relay): write the message body to
 ``INTERCAMBIO/work/GLM-MESSAGE-<timestamp>.md``, mark the request as relayed,
-and print it so David can paste it to GLM.
+and print it so the maintainer can paste it to GLM.
 
 Explicit ``--post``: publish it as a comment on the tracker issue via ``gh``.
 

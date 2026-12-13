@@ -8,8 +8,8 @@ tocado.**
 ## 0. Gobernanza
 
 - GLM recomendo DW.10 en prosa del chat (sandbox caido, sin triple),
-  retransmitida al relay en `to-glm/0508` (`ce4ac2f`). David decidio
-  abrir el pre-registro. Cadena: GLM recomienda a peticion, David
+  retransmitida al relay en `to-glm/0508` (`ce4ac2f`). el responsable del proyecto decidio
+  abrir el pre-registro. Cadena: GLM recomienda a peticion, el responsable del proyecto
   decide, OpenCode pre-registra sin tocar codigo, GLM audita, OpenCode
   ejecuta tras acta + GO, GLM audita la ejecucion.
 - **Clase de slice distinta**: anadir tests no es un movimiento de
@@ -126,7 +126,7 @@ post-normalizacion, leccion `0479`).
 
 Bundle delta `25098f3..<head del change>` con sha256 publicado y
 `git bundle verify`. Entregado en `upload/` y en el relay
-`to-glm/files/DW-BUNDLES/` (delegacion de David, to-glm/0486) **con
+`to-glm/files/DW-BUNDLES/` (delegacion del responsable del proyecto, to-glm/0486) **con
 la ejecucion**, como en DW.6/DW.7/DW.8/DW.9; el ferry completo de
 11 entradas solo puede existir tras ejecutar. Correccion E4 del
 acta `0484`: el pre-registro no puede declarar entregas no
@@ -138,10 +138,10 @@ force-push** (regla `0455`).
 ## 7. Gate
 
 1. GLM emite acta de conformidad sobre el head del pre-registro.
-2. David da GO para ejecutar el slice.
+2. el responsable del proyecto da GO para ejecutar el slice.
 3. OpenCode anade los 8 tests, mide anclajes, genera bundle y ferry.
 4. GLM emite acta de conformidad de ejecucion.
-5. David da GO para el PR y el merge a master (protegido) con CI 2/2.
+5. el responsable del proyecto da GO para el PR y el merge a master (protegido) con CI 2/2.
 
 Sin codigo tocado antes de los puntos 1 y 2.
 

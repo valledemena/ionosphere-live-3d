@@ -14,7 +14,7 @@ rama `dw.12-glotec-transporte-absoluto`, worktree limpio
   (P4 rev-0499) + `N6` (endoso + requisitos (i)-(vi)). `0497-VERIF`/
   `0498-VERIF` y `0499` (transcripcion non-canonical; canonico
   pendiente) sin conflicto con este contenido.
-- GO de David; GLM audita este pre-registro (esperado acta `0500`).
+- GO del responsable del proyecto; GLM audita este pre-registro (esperado acta `0500`).
   **Sin codigo antes de acta + GO de ejecucion.** No GO de codigo por
   GLM.
 - Protocolo sin cambio: pre-registro -> acta GLM -> GO de ejecucion ->
@@ -24,7 +24,7 @@ rama `dw.12-glotec-transporte-absoluto`, worktree limpio
 
 ## 1. Sintoma y causa (verificado, no heredado)
 
-Sintomas de produccion (David): `PROV_TEC` en **`stale`** y **replay
+Sintomas de produccion (el responsable del proyecto): `PROV_TEC` en **`stale`** y **replay
 no anima la capa TEC**. Causa verificada + reproducida:
 
 - `GloTecAdapter::fetchTEC` (`src/Data/GloTecAdapter.cpp`, master
@@ -194,9 +194,9 @@ intacta" l.38) **NO tiene call sites**; el replay TEC real usa
 ## 9. Gate
 
 1. GLM acta de conformidad sobre este pre-registro (esperado `0500`).
-2. David GO de ejecucion.
+2. el responsable del proyecto GO de ejecucion.
 3. OpenCode aplica **unico** cambio l.300 + mide + bundle + relay.
 4. GLM acta de ejecucion.
-5. David GO merge (CI 2/2, blobs, greps, cierre).
+5. el responsable del proyecto GO merge (CI 2/2, blobs, greps, cierre).
 
 Sin codigo antes de 1+2.

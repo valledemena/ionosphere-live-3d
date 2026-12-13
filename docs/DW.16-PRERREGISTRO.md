@@ -5,7 +5,7 @@ Estado: PRE-REGISTRO (sin codigo). Base `origin/master` =
 desplegada). Worktree `ionosphere-dw16-cpp`, rama
 `dw.16-hf-ruta-sin-datos`.
 
-Decision de David: **no ocultar la ruta**. El usuario puede querer ver
+Decision del responsable del proyecto: **no ocultar la ruta**. El usuario puede querer ver
 el trayecto aunque no haya valores frescos que modifiquen sus
 atributos. La ruta debe verse siempre, pero con un estilo gris
 inequivoco, distinto de verde/ambar/rojo.

@@ -426,7 +426,7 @@ int main() {
         const float rPk = hfc::traceColorOpen().r * totQ;
         const float gPk = hfc::traceColorOpen().g * totQ;
         const float bPk = hfc::traceColorOpen().b * totQ;
-        check_bool("Q10 pico NEVER-WHITE: R < 0.5 con R=0.10 a cualquier ganancia (veredicto DAVID)",
+        check_bool("Q10 pico NEVER-WHITE: R < 0.5 con R=0.10 a cualquier ganancia (veredicto el responsable del proyecto)",
                    rPk < 0.5f);
         check_bool("Q11 pico VERDE intenso: G >= 1 (satura como la demo)",
                    gPk >= 1.0f);

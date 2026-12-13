@@ -4,7 +4,7 @@ Estado: PRE-REGISTRO (sin codigo). Base `origin/master` =
 `6cadad24f895b159cfc0781266b87e507eb060aa`. Worktree
 `ionosphere-dw17-cpp`, rama `dw.17-tec-depth-max`.
 
-Decision de David: "el selector no lo necesitamos, siempre deberia
+Decision del responsable del proyecto: "el selector no lo necesitamos, siempre deberia
 reclamar el maximo que ofrezca el proveedor (72h o concretamente 69,6
 reales en este caso)".
 

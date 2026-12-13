@@ -8,8 +8,8 @@ repo C++ (`valledemena/ionosphere-live-3d`), tras DW.4 cerrada en
 
 - GLM recomendo C++ / siguiente extraccion de `App.cpp` en el acta `0464`
   seccion 4, registrada **como recomendacion**, no decision.
-- David decidio C++ / `App.cpp` en este turno. Su GO al pre-registro
-  ratifica la decision. Cadena: GLM recomendo, David decidio, OpenCode
+- el responsable del proyecto decidio C++ / `App.cpp` en este turno. Su GO al pre-registro
+  ratifica la decision. Cadena: GLM recomendo, el responsable del proyecto decidio, OpenCode
   ejecuta (tras GO), GLM audita.
 - Alternativas quedan registradas y auditables (web `IonosphereScene.tsx`
   con ancla 48/461/0, o slice de higiene que anada CI al repo web).
@@ -117,7 +117,7 @@ Ferry `to-glm/files/DW.5/` con: `01-grep-pre.txt`, `02-grep-post.txt`,
 Bundle delta `3716295..<head del change>` en
 `INTERCAMBIO/work/dw5-cpp-3716295-<head>.bundle`, sha256 publicado y
 verificado con `git bundle verify`. Mecanismo (acta `0452` B): OpenCode
-genera y publica sha256, David entrega manualmente a `upload/`, GLM
+genera y publica sha256, el responsable del proyecto entrega manualmente a `upload/`, GLM
 verifica a la llegada.
 
 PR a `master` con el checklist completo en el cuerpo; rama conservada;
@@ -127,9 +127,9 @@ no se reescriben).
 ## 7. Gate
 
 1. GLM emite acta de conformidad sobre el head del pre-registro.
-2. David da GO para ejecutar el slice.
+2. el responsable del proyecto da GO para ejecutar el slice.
 3. OpenCode ejecuta, mide anclajes y grep, genera bundle y ferry.
 4. GLM emite acta de conformidad de ejecucion.
-5. David da GO para el PR y el merge a master (protegido) con CI 2/2.
+5. el responsable del proyecto da GO para el PR y el merge a master (protegido) con CI 2/2.
 
 Sin ejecucion de codigo antes de los puntos 1 y 2.
