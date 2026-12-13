@@ -39,7 +39,7 @@
 // de latLonAltToPos, que esta 180 grados rotado sobre Y (bug del bucket en
 // vivo, corregido). La esfera es de radio 1 normalizado: el ancho del
 // ribbon 0.0075 (M9b: semiancho demo-verbatim, constante) es directo en unidades de mundo.
-// M9 (port demo->C++, peticion de DAVID): el arco acompana la altura
+// M9 (port demo->C++, peticion del responsable del proyecto): el arco acompana la altura
 // visual de las capas — la altitud de las patas se multiplica por
 // explodeFactor (slider «Explode» 1..5 del menú Ionosphere, default 1 =
 // escala fisica; h' SIGUE vivo del grid GIRO). El ancho es el de la demo:
@@ -47,13 +47,13 @@
 // demo no escala el tubo con la exageracion; hfc::ribbonHalfWidth).
 // Pulso a paridad de la demo (0.22/2.5/0.9/0.9).
 // Fisica del circuito, grids y matriz de bandas intactas.
-// M9fix (re-check de DAVID con la demo al lado): (1) el apice ADEMAS
+// M9fix (re-check del responsable del proyecto con la demo al lado): (1) el apice ADEMAS
 // sigue al slider «Altitude (km)» de Ionosphere — apice = (h' + altKm -
 // 300)·exag, offset en la firma P7 (la shell de color ya vive a
 // altKm·explode: el arco y la shell se mueven juntos, hueco (300-h')·
 // exag constante); (2) cursor del pulso MULTIPLICATIVO col*(0.55+
 // pulse) verbatim demo: el aditivo clipeaba a blanco. Fisica intacta.
-// M9c (comparativa lado a lado con la demo, peticion de DAVID): perfil
+// M9c (comparativa lado a lado con la demo, peticion del responsable del proyecto): perfil
 // transversal del trazo = tubo+halo — render() pasa el semiancho
 // GEOmetrico (hfc::ribbonHalfWidth x hfc::ribbonSpan: MISMO vertex
 // count y 1 draw) y el frag recorta nucleo/hombro/aura
@@ -61,7 +61,7 @@
 // M9e (hfc::pulseHeadBoost/Gate/Amplitude). Ancho nucleo M9b 0.0075 y
 // mezcla multiplicativa M9fix intactos; muestras y colores por tramo
 // intactos (P3/P4 sin cambio).
-// M9d (neon ambiental del cursor — fair shot M9c de DAVID: "en la demo
+// M9d (neon ambiental del cursor — fair shot M9c del responsable del proyecto: "en la demo
 // el cursor lleva un glow ambiental muy marcado; aqui solo brilla el
 // nucleo"; diseno MUSE sellado por GLM): el halo RESPIRA con la
 // envolvente del pulso (halo*(0.6+0.8*env) — hfc::haloPulseFloor/
@@ -75,7 +75,7 @@
 // solo el aura respira, solo la cabeza derrama (contraste dst del aura
 // cabeza/reposo ~21x en s=0.7, 2.6x en M9c). Twins: traceProfileBreath/
 // glowSpill (tests seccion P); el perfil M9c = breath(s, 0.5) exacto.
-// M9e (veredicto DAVID de la re-captura M9d: nucleo bien, "derrame
+// M9e (veredicto el responsable del proyecto de la re-captura M9d: nucleo bien, "derrame
 // exterior flojo... el cursor es blanco y en la demo es verde; el carril
 // siempre verde, el gloom avanza y SORESALE CON FUERZA del carril — nada
 // blanco"; + matizacion MUSE: cabeza tenida por col capada, spill 0.45,
@@ -291,13 +291,13 @@ inline double legAltitudeKm(double hVirtualKm, double legT, double heightExag,
 // M9b con la comparativa lado a lado demo/C++: la demo usa tubo de radio
 // 0.0075 fijo — el ancho NO escala con la exageracion). El escalado M9
 // (0.004@1 -> 0.012@5) se retira: preservaba un "look M8 @1.0" que
-// David nunca vio (el ribbon fue invisible hasta M8fix-2).
+// el responsable del proyecto nunca vio (el ribbon fue invisible hasta M8fix-2).
 inline float ribbonHalfWidth(float /*heightExag*/) {
     return 0.0075f;   // M9b: demo verbatim (tubo de radio 0.0075)
 }
 
 // --- M9c: perfil transversal del trazo (tubo+halo, paridad demo) ---
-// Comparativa lado a lado (DAVID via MUSE + VLM GLM): la demo es un
+// Comparativa lado a lado (el responsable del proyecto via MUSE + VLM GLM): la demo es un
 // tubo grueso de nucleo con caida suave y halo envolvente; el M9b era
 // cinta plana de corte duro lavada contra la textura diurna. M9c NO
 // anade geometria: render() pasa el semiancho geometrico (halfWidth x
@@ -344,7 +344,7 @@ inline float traceProfile(float s) {
 // M9e: el shader aplica la amplitud TENIDA por col (add = col*amp) —
 // la cabeza hereda el color del tramo como la demo. Con el verde demo
 // (R 0.10) el pico satura G/B (verde intenso) y R queda diminuto
-// (~0.32 incluso a la cima x3.16) — nunca blanco (veredicto DAVID).
+// (~0.32 incluso a la cima x3.16) — nunca blanco (veredicto el responsable del proyecto).
 inline float pulseHeadBoost(float absPhaseFromPeak) {
     return 1.0f - smoothstepf(0.12f, 0.16f, absPhaseFromPeak);  // M9h: flat-top
 }
@@ -399,7 +399,7 @@ inline float glowSpill(float s, float env) {
 // Colores de banda EXACTOS de la demo (shaders.ts:460-462). El punto
 // critico es el R del verde = 0.10: a cualquier ganancia multiplicativa
 // el canal R queda diminuto => el cursor lee VERDE saturado, nunca
-// lavado a blanco (veredicto DAVID de M9d; los (0.30,1.00,0.40) M8
+// lavado a blanco (veredicto el responsable del proyecto de M9d; los (0.30,1.00,0.40) M8
 // dejaban R=0.30 y, con el aditivo blanquecino, el pico se iba a
 // blanco-cian). Los marg/closed tambien demo-verbatim.
 inline glm::vec3 traceColorOpen()     { return glm::vec3(0.10f, 0.95f, 0.55f); }

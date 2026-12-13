@@ -2,13 +2,13 @@
 
 Materia: corregir la publicacion del estado del proveedor GloTEC y el
 etiquetado temporal del frame TEC, en el alcance consensuado con el
-auditor (actas `0492`, `0493`, `0494`) y aprobado por David. **Solo
+auditor (actas `0492`, `0493`, `0494`) y aprobado por el responsable del proyecto. **Solo
 pre-registro: sin codigo tocado** (los dos ficheros de produccion
 siguen byte-identicos a `master`).
 
 ## 0. Gobernanza y origen del alcance
 
-- Sintoma reportado por David: en "Provider status", GloTEC aparecia
+- Sintoma reportado por el responsable del proyecto: en "Provider status", GloTEC aparecia
   `off` en arranque con cache valida en disco, y mas tarde `ok` con
   razon `backfill: 3 fallos de transporte` sirviendo una grilla de
   hacia ~61 dias. El replay animaba el sol pero no la capa TEC.
@@ -23,10 +23,10 @@ siguen byte-identicos a `master`).
   a los 180 s sin reintento sigue como deuda declarada (era el antiguo
   "C" de `0491`; aqui se renombra **D2** para no colisionar con la C
   de `dataEpoch`).
-- David dio **GO** el 2026-11-26 para traer este pre-registro y para
+- el responsable del proyecto dio **GO** el 2026-11-26 para traer este pre-registro y para
   sustituir el binario obsoleto de su maquina. Cadena: GLM audita ->
-  David GO de ejecucion -> OpenCode ejecuta -> GLM audita ejecucion ->
-  David GO de merge.
+  el responsable del proyecto GO de ejecucion -> OpenCode ejecuta -> GLM audita ejecucion ->
+  el responsable del proyecto GO de merge.
 - **E5(iii) retirada** por el acta `0494` R3 y por bytes: el
   cruzamiento completo de los 88 ficheros `cache/tec_*.bin` (13 de
   hoy, 75 de septiembre, 13+75 hashes de contenido distintos,
@@ -188,7 +188,7 @@ No se localizan otros consumidores. La rama de cache no fresca
 - **D2**: el hilo de precarga se detiene a los 180 s sin reintento
   (deuda de `0491`).
 - **Tiempo de espera de 15 s vs frames de ~2,5 MB** (observacion F del
-  acta `0493`): no fue la causa del sintoma de David; no se toca.
+  acta `0493`): no fue la causa del sintoma del responsable del proyecto; no se toca.
 - **WAF**: fenomeno vantage-dependiente (acta `0493`); no se toca la
   app por ello. E' solo hace visible el no-200 si ocurre.
 - **Cache no fresca al arranque**: la fila no se publica hasta el
@@ -251,11 +251,11 @@ No se localizan otros consumidores. La rama de cache no fresca
 ## 8. Gate
 
 1. GLM emite acta de conformidad sobre el head de este pre-registro.
-2. David da GO para ejecutar el slice.
+2. el responsable del proyecto da GO para ejecutar el slice.
 3. OpenCode aplica A/B/C/D/E', mide anclajes, genera bundle y ferry,
    y hace la recaptura runtime con el binario de `cd65a7b`.
 4. GLM emite acta de conformidad de ejecucion.
-5. David da GO para el PR y el merge a `master` (protegido) con CI 2/2.
+5. el responsable del proyecto da GO para el PR y el merge a `master` (protegido) con CI 2/2.
 
 Sin codigo tocado antes de 1 y 2. El despliegue del binario
 (`4b1ada55` -> `2a4568b2`) es independiente del slice y se ejecuta con

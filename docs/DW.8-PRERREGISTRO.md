@@ -6,10 +6,10 @@ en el repo C++ (`valledemena/ionosphere-live-3d`), tras DW.7 cerrada en
 
 ## 0. Gobernanza
 
-- David pidio expresamente recomendacion; GLM la emitio en el acta
+- el responsable del proyecto pidio expresamente recomendacion; GLM la emitio en el acta
   `0476`: opcion (a) C++ `App.cpp`, familia de interpolacion IDW de
-  estaciones, registrada **como recomendacion**. David decidio aceptarla
-  y abrir este pre-registro. Cadena: GLM recomienda a peticion, David
+  estaciones, registrada **como recomendacion**. el responsable del proyecto decidio aceptarla
+  y abrir este pre-registro. Cadena: GLM recomienda a peticion, el responsable del proyecto
   decide, OpenCode pre-registra sin tocar codigo, GLM audita, OpenCode
   ejecuta tras acta + GO, GLM audita la ejecucion.
 - Checklist consolidado del acta `0473` seccion 9 aplicado: NA=0 en el
@@ -168,10 +168,10 @@ ni force-push** (regla del acta `0455`).
 ## 7. Gate
 
 1. GLM emite acta de conformidad sobre el head del pre-registro.
-2. David da GO para ejecutar el slice.
+2. el responsable del proyecto da GO para ejecutar el slice.
 3. OpenCode ejecuta, mide anclajes, cierra grep, genera bundle y ferry.
 4. GLM emite acta de conformidad de ejecucion.
-5. David da GO para el PR y el merge a master (protegido) con CI 2/2.
+5. el responsable del proyecto da GO para el PR y el merge a master (protegido) con CI 2/2.
 
 Sin ejecucion de codigo antes de los puntos 1 y 2.
 

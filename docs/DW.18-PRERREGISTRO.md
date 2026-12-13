@@ -4,7 +4,7 @@ Estado: PRE-REGISTRO (sin codigo). Base `origin/master` =
 `6cadad24f895b159cfc0781266b87e507eb060aa`. Worktree
 `ionosphere-dw18-cpp`, rama `dw.18-hf-luf-color`.
 
-Decision de David: opcion **A** — aplicar LUF al color del arco, para
+Decision del responsable del proyecto: opcion **A** — aplicar LUF al color del arco, para
 que la ruta roja/verde sea coherente con la matriz de bandas.
 
 ## 1. Problema medido (captura del usuario)

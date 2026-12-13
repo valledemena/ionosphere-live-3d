@@ -1,7 +1,7 @@
 # DW.11 EJECUCION - mediciones (no acta)
 
 Registro de lo **ejecutado y medido** para el slice DW.11, con el GO de
-David y bajo el dictamen `0495` del auditor (conformidad del
+el responsable del proyecto y bajo el dictamen `0495` del auditor (conformidad del
 pre-registro + errata E-1 vinculante + E-2 no vinculante). Las actas
 son del auditor; este documento solo lleva numeros, comandos y rutas.
 
@@ -46,7 +46,7 @@ Rama: `dw.11-glotec-honestidad`. Worktree:
 | 4 | diff vs plan | +22/-4 (desvio +1 documentado) |
 | 5 | runtime honesto | ver seccion 4 |
 | 6 | guardas | `provider_status` y `glo_backfill` verdes dentro de los 62 |
-| 7 | CI 2/2 | **pendiente**: requiere el PR (gate 5, GO de David) |
+| 7 | CI 2/2 | **pendiente**: requiere el PR (gate 5, GO del responsable del proyecto) |
 
 `ctest -N` = 62. `git status` del worktree limpio tras los commits.
 
@@ -107,7 +107,7 @@ es arbol + numstat + tests. El binario desplegado en esta corrida es
 
 ## 6. No verificado en esta ejecucion (declarado)
 
-1. **CI 2/2**: no hay PR todavia (gate 5: GO de David para PR y merge).
+1. **CI 2/2**: no hay PR todavia (gate 5: GO del responsable del proyecto para PR y merge).
 2. **P2 del acta `0495`** (indice 200 con `[]`): no ocurrio en estas
    corridas; la guarda esta en el codigo y su grep da 1, pero la
    firma en vivo no se reprodujo hoy. Queda como prediccion abierta.

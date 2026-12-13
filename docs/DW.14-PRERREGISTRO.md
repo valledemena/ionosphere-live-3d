@@ -2,7 +2,7 @@
 
 Estado: PRE-REGISTRO v2 - incorpora el veredicto `VEREDICTO_DW14.md`
 (CONFORME CON NOTAS CONDICIONANTES). Sin codigo, sin commit, sin merge.
-Pendiente: GO de David para ejecutar.
+Pendiente: GO del responsable del proyecto para ejecutar.
 
 Base: `origin/master` = `86a2a34` (merge PR #24, DW.12). Worktree
 `ionosphere-dw14-cpp`, rama `dw.14-tec-replay-gaps`, doc **untracked**.
@@ -158,7 +158,7 @@ Si cualquiera falla: NO conforme, sin merge.
   (1009 frames > 432; ~10.7 GB).
 - No descargar historia gruesa de 744 h (~900 MB) ni mezclar cadencias en
   el ring de 432: canibalizaria la cobertura reciente. Queda como slice
-  aparte solo si David lo pide.
+  aparte solo si el responsable del proyecto lo pide.
 - No fabricar frames ni re-estampar timestamps (eso es lo que hacia el
   playback por indice anterior a `40a26ea`; DW.11-D lo elimino).
 - No reabrir DW.13 ni mergearlo.
@@ -193,4 +193,4 @@ Si cualquiera falla: NO conforme, sin merge.
 
 - Pre-registro v1 relayado; veredicto `VEREDICTO_DW14.md`: CONFORME CON
   NOTAS CONDICIONANTES (las tres incorporadas en v2).
-- **Sin GO de codigo, commit ni merge.** David decide la ejecucion.
+- **Sin GO de codigo, commit ni merge.** el responsable del proyecto decide la ejecucion.

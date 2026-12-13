@@ -4,7 +4,7 @@ Estado: PRE-REGISTRO (sin codigo). Base `origin/master` =
 `dbbb4a4725c7de76d1050e72a97f66cc06cfec30`. Worktree
 `ionosphere-dw15-cpp`, rama `dw.15-hf-circuit-sin-datos`.
 
-Decision de David: opcion 1 (estado explicito "sin datos" / borde). No se
+Decision del responsable del proyecto: opcion 1 (estado explicito "sin datos" / borde). No se
 alimenta el circuito desde IRTAM ni desde TEC en este slice.
 
 Veredicto del pre-registro v1: **CONFORME CON NOTAS CONDICIONANTES**

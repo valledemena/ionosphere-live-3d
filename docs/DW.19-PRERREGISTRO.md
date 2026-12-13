@@ -5,7 +5,7 @@ Estado: PRE-REGISTRO (sin codigo). Base `origin/master` =
 `ionosphere-dw19-cpp`, rama `dw.19-belt-l-sign`.
 
 Origen: plan conjunto `PLAN-CONJUNTO.md`, item F2, veredicto CONFORME
-CON NOTAS. David ha dado autonomia total a los tres agentes; se sigue
+CON NOTAS. el responsable del proyecto ha dado autonomia total a los tres agentes; se sigue
 el gate pre-registro → veredicto → GO (general) → ejecucion.
 
 ## 1. Problema medido

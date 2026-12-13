@@ -5,7 +5,7 @@ Estado: PRE-REGISTRO (sin codigo). Base `origin/master` =
 `ionosphere-dw20-cpp`, rama `dw.20-l1-delay`.
 
 Origen: plan conjunto F3, veredicto CONFORME CON NOTAS; autonomia total
-de David para los tres agentes.
+del responsable del proyecto para los tres agentes.
 
 ## 1. Problema medido
 

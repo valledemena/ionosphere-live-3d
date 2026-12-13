@@ -1,6 +1,6 @@
 # Baseline FPS pre-M1 (16b6fa5 + Fase 0)
 
-**Fecha:** 2026-09-07. **Máquina:** la de David (Windows, pantalla 1360x768).
+**Fecha:** 2026-09-07. **Máquina:** la del responsable del proyecto (Windows, pantalla 1360x768).
 **Build:** Release MSYS2 UCRT64 + patch Fase 0. **Settings base:** toneMap 0,
 bloom ON (0.201/0.69/0.37), exposure 0.524, resto defaults del usuario.
 

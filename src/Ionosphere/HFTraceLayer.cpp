@@ -64,7 +64,7 @@ vec3 hsv2rgb(vec3 c) {
 }
 out vec4 fragColor;
 void main() {
-    // M9e (veredicto DAVID de M9d: "el cursor es blanco y en la demo es
+    // M9e (veredicto el responsable del proyecto de M9d: "el cursor es blanco y en la demo es
     // verde; el carril siempre verde — nada blanco en ningun punto"):
     // colores DEMO-VERBATIM (shaders.ts:460-462). El R del verde baja de
     // 0.30 a 0.10: con R diminuto el pico no puede lavarse a blanco a
@@ -98,7 +98,7 @@ void main() {
     float s = abs(vSide);
     float core = 1.0 - smoothstep(0.45, 0.55, s);
     float halo = 0.35 * (1.0 - smoothstep(0.55, 1.0, s));
-    // M9d (neon ambiental, peticion de DAVID tras la fair shot M9c): el
+    // M9d (neon ambiental, peticion del responsable del proyecto tras la fair shot M9c): el
     // halo RESPIRA con la envolvente del cursor — haloEff =
     // halo*(0.6+0.8*env) (twins hfc::haloPulseFloor/haloPulseGain):
     // x0.6 en reposo (aura tenue), x1.4 al paso de la cabeza (aura
@@ -109,7 +109,7 @@ void main() {
     float prof = core + haloEff;
     // M9c (P2): cabeza del pulso — aditivo ACOTADO a la cima (|p-0.5| <
     // 0.16, hfc::pulseHeadBoost) x pedestal del nucleo (s < 0.70,
-    // hfc::pulseHeadGate). M9e (matizacion de DAVID): la cabeza va TENIDA
+    // hfc::pulseHeadGate). M9e (matizacion del responsable del proyecto): la cabeza va TENIDA
     // por col — el verde del cursor sale del propio color del tramo como
     // en la demo, no de una suma blanquecina (el vec3(0.85,0.92,1.0) M9c
     // eliminado: con R=0.10 el pico satura G/B = verde intenso, nunca

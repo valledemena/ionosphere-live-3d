@@ -1,6 +1,6 @@
 # DW.4 — Pre-registro: extraer formateo de campos de `App.cpp` (C++)
 
-> Estado: **PRE-REGISTRO** — pendiente de acta de GLM y GO de David antes
+> Estado: **PRE-REGISTRO** — pendiente de acta de GLM y GO del responsable del proyecto antes
 > de tocar código.
 > Repo: `valledemena/ionosphere-live-3d`. Head exacto:
 > **`e680d018e15975f7434d86c2fc17cc4389b0a671`**, rama

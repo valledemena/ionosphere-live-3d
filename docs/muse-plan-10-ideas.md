@@ -3,14 +3,14 @@
 **Destinatario:** MUSE (agente revisor/implementador)
 **Base:** `ionosphere-live-3d` @ **16b6fa5** (ZIP «repo al día» recibido 2026-09-07)
 **Procedencia:** revisión en profundidad del motor + demo web de referencia (Next.js/Three.js) que valida las 10 ideas en vivo con datos reales
-**Autor del plan:** Super Z (asistente de David)
+**Autor del plan:** Super Z (asistente del responsable del proyecto)
 **Estado:** listo para revisión de MUSE antes de tocar código
 
 ---
 
 ## 0. Qué es este documento y qué pide el usuario
 
-David validó un catálogo de 21 ideas de mejora para su motor de simulación
+el responsable del proyecto validó un catálogo de 21 ideas de mejora para su motor de simulación
 ionosférica 3D. Una demo web construida al efecto demuestra **las 10 primeras
 en vivo** (marcadas `status: demo` en el catálogo). El usuario ha decidido:
 
@@ -127,7 +127,7 @@ r     = 1.0 + altKm / 6371.0
 - La forma `atan2(n.z, n.x)` a secas produce **longitudes espejadas** en este
   motor. Prohibido.
 
-### 1.4 Reglas de la casa (docs/visual-life-plan.md, del propio David)
+### 1.4 Reglas de la casa (docs/visual-life-plan.md, del propio responsable del proyecto)
 
 1. **Nada toca `evalNeTotal`/`DensityVolume`** salvo añadir un campo. Ninguna
    de las 10 ideas lo necesita (aurora y HF son capas nuevas; `grd` toca
@@ -596,7 +596,7 @@ foF2_cell = wG * foF2_IDW + (1.0 - wG) * modelFoF2(...);   // ídem hmF2
 `shaders/atmosphere.frag` (entero, 26 líneas): Fresnel `pow(3)` + dos colores
 constantes (dayColor/sunsetColor) mezclados por `sunAlign`. Sin profundidad
 óptica, sin dependencia de altura, sin vista. Es LA cáscara falsa que el
-propio David señala. Nunca recibe bloom coherente ni alimenta el halo.
+propio responsable del proyecto señala. Nunca recibe bloom coherente ni alimenta el halo.
 
 ### Diseño
 
@@ -807,7 +807,7 @@ TX **DB049** (Dourbes, Bélgica) → RX **EG931** (Fairford, UK), D ≈ 2511 km:
 3 saltos, h′≈310 km, elevación ≈ **7.9°**, MUF ≈ **15.3 MHz** con foF2 del
 grid del día de la validación. (La versión arccos del catálogo daba 1° y
 saltos de 15.000 km — el arcsin de arriba es el correcto; validar i contra
-tablas de Davids/ITU para D=3000/h′=300 → i≈74°, salto≈3900 km tangente.)
+tablas de Davies/ITU para D=3000/h′=300 → i≈74°, salto≈3900 km tangente.)
 
 **11.3 Geometría de render (ribbon camera-facing, patrón de la demo):**
 - Por salto: 2 patas × 14 muestras. Pata = interpolación slerp del punto de
@@ -868,14 +868,14 @@ Pulso = uniform `uTime`, sin rebuild.
 ## 12. Fase M9 — Aurora volumétrica con cortinas instanciadas (idea `aur`) (~1.5 días)
 
 ### Nota honesta (LEER — decisión explícita para MUSE)
-El propio plan visual de David (`docs/visual-life-plan.md`) dice: «Cortinas
+El propio plan visual del responsable del proyecto (`docs/visual-life-plan.md`) dice: «Cortinas
 de aurora verticales: nuestra aurora es una cáscara plana sin dimensión
 vertical → solo parpadeo de brillo, no scroll vertical. **Sin cortinas
 falsas**», y reserva para el futuro la producción E-region real dentro de
 `evalNeTotal`. La demo implementa cortinas 3D **instanciadas** como capa
 independiente plantadas en celdas OVATION reales (probabilidad NOAA). No es
 «scroll falso sobre cáscara plana»: es geometría 3D con datos debajo. Aún
-así, la objeción de David es legítima — el plan propone:
+así, la objeción del responsable del proyecto es legítima — el plan propone:
 
 - **Opción A (recomendada — lo que el usuario vio y aprobó en la demo):**
   capa nueva «Aurora curtains» instanciada, OFF por defecto, tooltip EN
@@ -886,9 +886,9 @@ así, la objeción de David es legítima — el plan propone:
   modulado por Kp a la cáscara existente (Fase 3.2 del visual-life-plan).
 - **Opción C (futura, fuera de alcance aquí):** producción E-region auroral
   en `evalNeTotal` modulada por Kp/AE → cortinas con física real (tocaría la
-  regla nº1 de la casa; David la tiene anotada como futuro).
+  regla nº1 de la casa; el responsable del proyecto la tiene anotada como futuro).
 
-Implementar **A** salvo indicación contraria de MUSE/David; documentar la
+Implementar **A** salvo indicación contraria de MUSE/el responsable del proyecto; documentar la
 decisión en el commit.
 
 ### Diseño (Opción A)
@@ -1082,7 +1082,7 @@ reescritos. `evalNeTotal`/`DensityVolume`: **intactos**.
 
 ## 15. Cuestiones abiertas para MUSE (decisiones de revisión)
 
-1. **M9 opción A/B/C** (§12): cortinas instanciadas (lo que David vio y
+1. **M9 opción A/B/C** (§12): cortinas instanciadas (lo que el responsable del proyecto vio y
    aprobó) vs. la letra del visual-life-plan («sin cortinas falsas»). El
    plan recomienda A con tooltip honesto; ¿confirma?
 2. **M4 opción A/B** (§7.1): 1 getbest/estación (foF2+historia, resto de
@@ -1093,7 +1093,7 @@ reescritos. `evalNeTotal`/`DensityVolume`: **intactos**.
    retune manual documentado en tooltip?
 4. **Tests**: los `test_*.cpp` citados en los docs (test_slice, test_profile,
    test_giro_cols, test_ebro_parse) NO están en el ZIP 16b6fa5. ¿Existen en
-   local de David? Si no: este plan sugiere crear `tests/` con al menos
+   local del responsable del proyecto? Si no: este plan sugiere crear `tests/` con al menos
    `test_hop_geometry` (elevación 7.9° para D=2511/h′=310 — validation de
    libro), `test_model_foF2` (rango nocturno Pacífico), `test_getbest_parse`
    (fixture de respuesta real) y un target CTest opcional.
@@ -1103,7 +1103,7 @@ reescritos. `evalNeTotal`/`DensityVolume`: **intactos**.
 6. **M10 layout de la ventana Sun** en ImGui: flotante libre vs. dock fijo.
    El motor no usa docking → flotante colapsable, ¿OK?
 7. **Presupuesto global**: el plan asume iGPU 1080p ≥45 FPS con todo ON
-   (volumen+MSAA 4+atm High+cortinas+HF). Si el objetivo real de David es
+   (volumen+MSAA 4+atm High+cortinas+HF). Si el objetivo real del responsable del proyecto es
    60 FPS duros, bajar defaults: MSAA 2, atm LUT, cortinas ON solo con Kp≥4
    (las demás veces la cáscara plana basta).
 
